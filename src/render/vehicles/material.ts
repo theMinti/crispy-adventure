@@ -92,9 +92,10 @@ vec3 kulCamo(vec3 p, float fac, float seed){
 const FRAG_BASE = /* glsl */`
 kulGlow = vec3(0.); kulRoughAdd = 0.; kulSoot = 0.;
 { float fac = floor(vSt.w), seed = fract(vSt.w), tag = vA.x, wk = vSt.z; vec3 c = diffuseColor.rgb, an = abs(vWn);
-  if (vMat.w > .01) { vec3 cm = kulCamo(vObj, fac, seed); float ws = uWinter * (1. - step(1.5, fac) * .6) * smoothstep(-.35, .15, kvNoise(vObj * 1.3 + 40.)); cm = mix(cm, vec3(.56, .58, .58), ws * .72); c = mix(c, c * cm, vMat.w); }
+  if (vMat.w > .01) { vec3 cm = kulCamo(vObj, fac, seed); float ws = uWinter * (1. - step(1.5, fac) * .6) * smoothstep(-.35, .15, kvNoise(vObj * 1.3 + 40.)); cm = mix(cm, vec3(.56, .58, .58), ws * .5); c = mix(c, c * cm, vMat.w); }
   bool band = (tag > 2.5 && tag < 3.5) || (tag > 10.5 && tag < 11.5), cloth = (tag > 8.5 && tag < 9.5) || (tag > 10.5 && tag < 11.5);
   if (band) c = uBand[int(fac)] * (.8 + .2 * texture2D(uNoise, vObj.xz * .9 + vObj.y).g);
+  if (tag > 3.5 && tag < 4.5) { vec3 V = normalize(cameraPosition - vWfx); float fr = pow(1. - clamp(dot(vWn, V), 0., 1.), 3.); c = vec3(.012, .02, .025); kulRoughAdd = -.72; kulGlow = uSkyColor * (.035 + .3 * fr) * (1. - wk); } // cam: koyu, gök yansıması
   float ed = min(min(vEdge.x, vEdge.y), vEdge.z), px = max(fwidth(ed), 1e-4), wn = texture2D(uNoise, vObj.xy * .7 + vObj.z * .31).g, wb = texture2D(uNoise, vObj.xz * .23 + vObj.y * .17).r;
   bool hard = tag < .5 || band || (tag > 9.5 && tag < 10.5);
   if (hard) {
@@ -112,13 +113,14 @@ kulGlow = vec3(0.); kulRoughAdd = 0.; kulSoot = 0.;
   float dmg = vSt.x; if (dmg > .25 || wk > 0.) {                                                                                // is / yanık
     float n = kvNoise(vObj * .55 + seed * 9.) * .5 + .5, n2 = kvNoise(vObj * 1.9 + 3.) * .5 + .5; float so = smoothstep(1.12 - dmg * .85, 1.34 - dmg * .85, n * .75 + n2 * .4);
     float burnt = smoothstep(0., .25, wk * 1.3 - n * .3 - n2 * .1); so = max(so * .85, burnt);
-    float ru = smoothstep(.42, .95, n * .8 + wn * .35) * .75, up = max(vWn.y, 0.);
+    float ru = smoothstep(.52, 1.02, n * .8 + wn * .35) * .7, up = max(vWn.y, 0.);
     vec3 ash = mix(vec3(.017, .016, .0155), vec3(.105, .052, .028), ru); ash = mix(ash, vec3(.17, .16, .15), smoothstep(.5, .95, n2 * .5 + wb * .6) * up * .6); ash *= .82 + .5 * smoothstep(.14, 0., ed) * (.4 + up); // pas, kül, kenar okunurluğu
-    float keep = band ? .16 : .06; c = mix(c, ash + c * keep, so * mix(.8, 1., wk)); kulSoot = so; kulRoughAdd += so * .3;
+    float keep = band ? .07 : .05; c = mix(c, ash + c * keep, so * mix(.8, 1., wk)); kulSoot = so; kulRoughAdd += so * .3;
     if (cloth && wk > 0. && wk * 1.05 > n * .8 + .12) discard;                                                                 // branda yandı
     if (vSt.y > 0.) { float zone = smoothstep(.56, .8, kvNoise(vObj * vec3(.6, .9, .7) + seed * 31.) * .5 + .5), fl = .65 + .35 * sin(uTime * 5. + n2 * 20.) * sin(uTime * 3.1 + n * 14.); // yer yer kor
-      vec2 wo = kvWorley(vObj * 3.6 + vec3(0., -uTime * .04, 0.)); float heat = vSt.y * so * zone * (smoothstep(.2, .02, wo.y - wo.x) * .75 + .35 * smoothstep(.5, .1, wo.x)) * fl;
-      if (tag > 11.5) heat = vSt.y * (.7 + .3 * fl) * (.5 + .6 * n2); kulGlow = kvBlackbody(850. + 900. * heat) * heat * heat * 3.2; }
+      vec2 wo = kvWorley(vObj * 4.6 + vec3(0., -uTime * .04, 0.)); float heat = vSt.y * so * zone * (smoothstep(.13, .0, wo.y - wo.x) * .6 + .4 * smoothstep(.42, .05, wo.x)) * fl;
+      if (tag > 11.5) heat = vSt.y * fl * (.25 + .75 * smoothstep(.35, .05, wo.x) + .3 * smoothstep(.12, 0., wo.y - wo.x)); kulGlow = kvBlackbody(780. + 620. * heat) * heat * heat * 3.2; }
+    if (tag > 11.5) c = vec3(.006);                                                                                            // taret boşluğu
   }
   diffuseColor.rgb = c;
 }`;
@@ -130,7 +132,8 @@ kulRough = clamp(kulRough + kulRoughAdd, .08, 1.); kulMetal *= 1. - kulSoot * .8
   if (tag > 4.5 && tag < 5.5) { kulEmis = step(.8, fract(uTime * 1.4 + vSt.w * 3.7)) * 3. * (1. - vSt.z) + .05; diffuseColor.rgb = mix(uBand[int(floor(vSt.w))], vec3(1.), .15); }
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.6, .49, .35), uDust * up * .4 * smoothstep(.3, .7, nn));
   diffuseColor.rgb *= 1. - .25 * uWet; kulRough = mix(kulRough, kulRough * .45, uWet * (.4 + .6 * up));
-  float sn = uSnow * smoothstep(.52 - vSt.z * .2, .68, vWn.y * .55 + nn * .55 - (1. - vSt.z) * .12) * (1. - vSt.y); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.8, .83, .88), sn * .85); kulRough = mix(kulRough, .9, sn);
+  // kar yalnız üstte ve öbek öbek: grup bandı temiz kalır, enkaz siyahı okunur
+  bool bnd = (tag > 2.5 && tag < 3.5) || tag > 10.5; float sn = bnd ? 0. : uSnow * up * smoothstep(.5, .66, nn) * mix(.8, .45, vSt.z) * (1. - vSt.y); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.8, .83, .88), sn); kulRough = mix(kulRough, .9, sn);
 }`;
 
 /** Tüm araç ve dronların paylaştığı tek malzeme + gölge malzemesi. */

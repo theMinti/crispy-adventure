@@ -7,3 +7,4 @@ import { fortModel } from './models';
 export function fortGeometry(type: FortType, faction: FactionId): THREE.BufferGeometry { return fortModel(type, faction, true); }
 export { FortsRenderer } from './forts';
 export { FlagsRenderer } from './flags';
+export { TunnelRenderer } from './tunnel';

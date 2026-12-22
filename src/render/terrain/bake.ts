@@ -53,7 +53,7 @@ vec4 layer(vec2 uv){
     float g = fb(uv, 4., 5, 30.), f = vn(uv * 190., vec2(190.), 31.); vec2 w = uv + (vec2(fb(uv, 10., 4, 70.), fb(uv, 10., 4, 74.)) - .5) * .13; V a = vor(w, 3., 33.), pt = vor(uv, 44., 34.); float ck = smoothstep(.022, .006, a.e) * smoothstep(.42, .55, fb(uv, 3., 2, 35.)); float pit = pt.id.x > .8 ? smoothstep(.2, .1, pt.d) : 0.;
     return vec4(clamp(.25 + g * .5 + (f - .5) * .22 - pit * .3, 0., 1.), clamp(ck + smoothstep(.55, .78, fb(uv + .4, 5., 4, 36.)) * .45, 0., 1.), .82, clamp(.7 + (f - .5) * .2 + (g - .5) * .2 - ck * .6 - pit * .45, 0., 1.)); }
   if (uL == 5) { // kum: rüzgâr dalgacığı
-    float w = fb(uv, 3., 4, 41.), a = smoothstep(.34, .62, fb(uv + .5, 4., 3, 42.)); float ph = uv.y * 21. + uv.x * 4. + (w - .5) * 7.; float q = fract(ph); float r = q < .68 ? q / .68 : (1. - q) / .32; r = r * r * (3. - 2. * r); float g = vn(uv * 230., vec2(230.), 43.);
+    float w = fb(uv, 3., 4, 41.), a = smoothstep(.26, .54, fb(uv + .5, 4., 3, 42.)); float ph = uv.y * 21. + uv.x * 4. + (w - .5) * 7.; float q = fract(ph); float r = q < .68 ? q / .68 : (1. - q) / .32; r = r * r * (3. - 2. * r); float g = vn(uv * 230., vec2(230.), 43.);
     return vec4(clamp(.36 + w * .3 + r * a * .24 + (g - .5) * .24, 0., 1.), step(.86, g) * .7, .92, clamp(.3 + r * a * .5 + (w - .5) * .3 + (g - .5) * .1, 0., 1.)); }
   if (uL == 6) { // çakıl
     V a = vor(uv, 19., 45.), b = vor(uv, 34., 46.); float s = stones(a, .3, .58), t = stones(b, .3, .55) * .6; float h = max(s, t), id = s > t ? a.id.y : b.id.y; return vec4(clamp(h * .35 + id * .65 * step(.05, h), 0., 1.), step(.8, fract(id * 5.3)) * step(.1, h), .85, h); }
@@ -63,7 +63,7 @@ vec4 layer(vec2 uv){
   if (uL == 8) { // moloz: eğik düzlemli kırık parçalar
     vec2 w = uv + (vec2(fb(uv, 14., 2, 90.), fb(uv, 14., 2, 91.)) - .5) * .03; V a = vor(w, 13., 92.), b = vor(w, 27., 93.), c = vor(uv, 60., 94.); float du = fb(uv, 6., 4, 95.);
     float ha = a.id.x > .42 ? smoothstep(.03, .09, a.e) * clamp(.35 + a.id.x * .5 + dot(a.r, a.id.yz - .5) * .9, 0., 1.) : 0., hb = b.id.x > .3 ? smoothstep(.04, .12, b.e) * clamp(.15 + b.id.x * .35 + dot(b.r, b.id.yz - .5) * .6, 0., 1.) : 0., hc = smoothstep(.45, .1, c.d) * .16;
-    float h = max(max(ha, hb), hc + du * .12), id = ha >= hb ? a.id.y : b.id.y; float on = step(.18, h); return vec4(clamp(mix(du * .6, .25 + id * .6, on) + h * .15, 0., 1.), on * step(.66, fract(id * 7.7 + a.id.z)), .9, h); }
+    float h = max(max(ha, hb), hc + du * .12), id = ha >= hb ? a.id.y : b.id.y; float on = step(.18, h); return vec4(clamp(mix(du * .6, .25 + id * .6, on) + h * .15, 0., 1.), on * step(.80, fract(id * 7.7 + a.id.z)), .9, h); }
   if (uL == 9) { // siper duvarı: bel izleri (u yatay, v düşey)
     float g = fb(uv, 6., 4, 100.); vec2 p = vec2(uv.x * 14. + (vn(uv * vec2(7., 14.), vec2(7., 14.), 101.) - .5) * .5, uv.y * 5.); float col = floor(p.x); p.y += h1(vec2(mod(col, 14.), 3.), 102.); vec2 c = vec2(mod(col, 14.), mod(floor(p.y), 5.)); vec4 k = h4(c, 103.); vec2 f = fract(p);
     float sc = 4. * f.x * (1. - f.x); sc = 1. - .75 * sc * (.5 + .5 * k.x); float lip = smoothstep(.86, 1., f.y) * .3; V s = vor(uv, 17., 104.); float st = s.id.x > .90 ? stones(s, .12, .34) : 0.; float ly = fb2(uv, vec2(2., 13.), 3, 105.);

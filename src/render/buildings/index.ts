@@ -17,9 +17,9 @@ const model = (t: BuildingType, v: number): Model => { const k = `${t}${v}`; let
 const ease = (t: number) => t * t * (3 - 2 * t);
 
 interface Bld {
-  s: Structure; type: BuildingType; m: Model; id: number; ruin: number;
+  s: Structure; type: BuildingType; m: Model; id: number; inner: number; ruin: number; row: number; rrow: number;
   dmg: number; col: number; cut: number; cutF: number; ghost: number; hover: number; open: number; vis: number; visT: number; flag: number;
-  hits: Site[]; cs: number; sn: number; lit: number; mainOn: boolean; ruinOn: boolean; flagKey: number; flagPlayer: number;
+  hits: Site[]; cs: number; sn: number; lit: number; mainOn: boolean; innerOn: boolean; ruinOn: boolean; flagKey: number; flagPlayer: number;
 }
 
 export class BuildingsRenderer implements RenderModule {
@@ -33,19 +33,19 @@ export class BuildingsRenderer implements RenderModule {
     this.dispose(); this.scene = scene; this.map = map; const ss = sim.structures.filter(s => s.isBuilding); if (!ss.length) return;
     this.night = map.time === 'night' ? 1 : map.time === 'dusk' ? 0.55 : 0;
     const plan = ss.map(s => { const type = (BUILDINGS as string[]).includes(s.type) ? s.type as BuildingType : 'house_a'; return { s, type, v: hash2(Math.floor(s.seed * 1e6), 17, 3) < 0.5 ? 0 : 1 }; });
-    const uniq = new Map<string, { m: Model; g: number; r: number }>(); let nv = 0, ni = 0;
-    for (const p of plan) { const k = p.type + p.v; if (!uniq.has(k)) { const m = model(p.type, p.v); uniq.set(k, { m, g: -1, r: -1 }); for (const g of [m.geo, m.ruin]) { nv += g.attributes.position.count; ni += g.index!.count; } } }
-    const cap = ss.length * 2; this.data = new Float32Array(ROW * cap * 4); this.tex = new THREE.DataTexture(this.data, ROW, cap, THREE.RGBAFormat, THREE.FloatType); this.tex.needsUpdate = true;
+    const uniq = new Map<string, { m: Model; g: number; n: number; r: number }>(); let nv = 0, ni = 0;
+    for (const p of plan) { const k = p.type + p.v; if (!uniq.has(k)) { const m = model(p.type, p.v); uniq.set(k, { m, g: -1, n: -1, r: -1 }); for (const g of [m.geo, m.inner, m.ruin]) { nv += g.attributes.position.count; ni += g.index!.count; } } }
+    const cap = ss.length * 2; /* veri satırı: bina başına sağlam+yıkıntı */ this.data = new Float32Array(ROW * cap * 4); this.tex = new THREE.DataTexture(this.data, ROW, cap, THREE.RGBAFormat, THREE.FloatType); this.tex.needsUpdate = true;
     this.u = { uBD: { value: this.tex }, uBSnow: { value: map.biome === 'winter' ? 0.85 : 0 }, uNight: { value: this.night } };
     const { main, depth } = buildingMaterials(this.u); this.mats = [main, depth];
-    const mesh = this.mesh = new THREE.BatchedMesh(cap, nv, ni, main); mesh.name = 'buildings'; mesh.customDepthMaterial = depth; mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false;
-    for (const e of uniq.values()) { e.g = mesh.addGeometry(e.m.geo); e.r = mesh.addGeometry(e.m.ruin); }
+    const mesh = this.mesh = new THREE.BatchedMesh(ss.length * 3, nv, ni, main); mesh.name = 'buildings'; mesh.customDepthMaterial = depth; mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false;
+    for (const e of uniq.values()) { e.g = mesh.addGeometry(e.m.geo); e.n = mesh.addGeometry(e.m.inner); e.r = mesh.addGeometry(e.m.ruin); }
     for (const p of plan) {
-      const e = uniq.get(p.type + p.v)!, s = p.s, id = mesh.addInstance(e.g), ruin = mesh.addInstance(e.r);
-      this._m.compose(this._p.set(s.x, s.y, s.z), this._q.setFromAxisAngle(this._up, -s.yaw), this._s.set(1, 1, 1)); mesh.setMatrixAt(id, this._m); mesh.setMatrixAt(ruin, this._m); mesh.setVisibleAt(ruin, false);
-      const b: Bld = { s, type: p.type, m: e.m, id, ruin, dmg: s.damage, col: s.alive ? 0 : 1, cut: 0, cutF: e.m.floors - 1, ghost: 0, hover: 0, open: s.garrison.length ? 1 : 0, vis: 0, visT: 0, flag: 0, hits: [], cs: Math.cos(s.yaw), sn: Math.sin(s.yaw), lit: 0, mainOn: true, ruinOn: false, flagKey: NaN, flagPlayer: -2 };
+      const e = uniq.get(p.type + p.v)!, s = p.s, k3 = this.list.length, id = mesh.addInstance(e.g), inner = mesh.addInstance(e.n), ruin = mesh.addInstance(e.r);   // sıra sabit: shader satırı id/3'ten bulur
+      this._m.compose(this._p.set(s.x, s.y, s.z), this._q.setFromAxisAngle(this._up, -s.yaw), this._s.set(1, 1, 1)); mesh.setMatrixAt(id, this._m); mesh.setMatrixAt(inner, this._m); mesh.setMatrixAt(ruin, this._m); mesh.setVisibleAt(ruin, false); mesh.setVisibleAt(inner, false);
+      const b: Bld = { s, type: p.type, m: e.m, id, inner, ruin, row: k3 * 2, rrow: k3 * 2 + 1, dmg: s.damage, col: s.alive ? 0 : 1, cut: 0, cutF: e.m.floors - 1, ghost: 0, hover: 0, open: s.garrison.length ? 1 : 0, vis: 0, visT: 0, flag: 0, hits: [], cs: Math.cos(s.yaw), sn: Math.sin(s.yaw), lit: 0, mainOn: true, innerOn: false, ruinOn: false, flagKey: NaN, flagPlayer: -2 };
       const pal = palette(p.type, map.biome, s.seed), j = 0.94 + 0.12 * hash2(s.id, 5, 5);
-      for (const r of [id, ruin]) { this.set(r, T_PAL, 1, 1, 1, 0); pal.forEach((c, i) => { this._c.set(c); const k = i === 0 || i === 4 ? j : 1; this.set(r, T_PAL + 1 + i, this._c.r * k, this._c.g * k, this._c.b * k, 0); }); this.set(r, 2, e.m.hw, e.m.hd, e.m.roofY, 0); }
+      for (const r of [b.row, b.rrow]) { this.set(r, T_PAL, 1, 1, 1, 0); pal.forEach((c, i) => { this._c.set(c); const k = i === 0 || i === 4 ? j : 1; this.set(r, T_PAL + 1 + i, this._c.r * k, this._c.g * k, this._c.b * k, 0); }); this.set(r, 2, e.m.hw, e.m.hd, e.m.roofY, 0); }
       this.list.push(b); this.byId.set(s.id, b);
     }
     scene.add(mesh); this.makeFlags(ss.length);
@@ -89,15 +89,16 @@ transformed.z += fk * (.16 + .12 * uWind.z) * sin(ft - position.x * 5.2); transf
       // ışıklar
       const busy = b.type === 'warehouse' || b.type === 'barn' ? 0.12 : 0.42; let lit = this.night * busy * (b.dmg > 0.55 ? 0.25 : 1) * (s.garrison.length ? 0.4 : 1); const since = ctx.time - s.lastHit; if (since >= 0 && since < 0.7 && hash2(Math.floor(ctx.time * 22), s.id, 1) < 0.5) lit = 0;
       // satırlar
-      this.set(b.id, 0, b.dmg, cutY, e, b.col < 1 ? b.col : 1); this.set(b.id, 1, 0, s.seed, lit, b.open); this.set(b.id, 2, m.hw, m.hd, m.roofY, fog ? b.vis : 0);
-      let nb = 0; if (mainOn) for (let i = 0; i < m.sites.length + b.hits.length && nb < MAX_BITE; i++) { const st = i < m.sites.length ? m.sites[i] : b.hits[i - m.sites.length]; if (b.dmg <= st.t) continue; const g = st.t < 0 ? 1 : 0.6 + 0.4 * clamp((b.dmg - st.t) / 0.28, 0, 1); this.set(b.id, T_BITE + nb++, st.x, st.y, st.z, st.r * g); }
+      this.set(b.row, 0, b.dmg, cutY, e, b.col < 1 ? b.col : 1); this.set(b.row, 1, 0, s.seed, lit, b.open); this.set(b.row, 2, m.hw, m.hd, m.roofY, fog ? b.vis : 0);
+      const innerOn = mainOn && (e > 0.001 || b.dmg > 0.19 || b.hits.length > 0 || b.col > 0); if (innerOn !== b.innerOn) { mesh.setVisibleAt(b.inner, innerOn); b.innerOn = innerOn; }
+      let nb = 0; if (mainOn) for (let i = 0; i < m.sites.length + b.hits.length && nb < MAX_BITE; i++) { const st = i < m.sites.length ? m.sites[i] : b.hits[i - m.sites.length]; if (b.dmg <= st.t) continue; const g = st.t < 0 ? 1 : 0.6 + 0.4 * clamp((b.dmg - st.t) / 0.28, 0, 1); this.set(b.row, T_BITE + nb++, st.x, st.y, st.z, st.r * g); }
       // kamera–birim hattı
       let nr = 0; if (mainOn) {
         if (e > 0.01) for (let i = 0; i < s.garrison.length && nOwn < 8; i++) { const un = sim.unit(s.garrison[i]); if (!un || (un.player !== ctx.viewer && !ctx.reveal) || un.y - s.y > floorCut - CUT_H - 0.6) continue; const k = nOwn++ * 4; this._own[k] = un.x; this._own[k + 1] = un.y + 0.95; this._own[k + 2] = un.z; this._own[k + 3] = 1.15 * e; }
         for (let i = 0; i < nOwn && nr < MAX_REV; i++) nr = this.reveal(b, cam, this._own, i, nr); for (let i = 0; i < this.nPts && nr < MAX_REV; i++) nr = this.reveal(b, cam, this.pts, i, nr);
       }
-      this.set(b.id, 3, nb, nr, b.ghost < 0.01 ? 0 : b.ghost, b.hover);
-      if (ruinOn) { this.set(b.ruin, 0, 1, 99, 0, b.col); this.set(b.ruin, 1, 1, s.seed, 0, 1); this.set(b.ruin, 2, m.hw, m.hd, m.roofY, fog ? b.vis : 0); this.set(b.ruin, 3, 0, 0, 0, 0); }
+      this.set(b.row, 3, nb, nr, b.ghost < 0.01 ? 0 : b.ghost, b.hover);
+      if (ruinOn) { this.set(b.rrow, 0, 1, 99, 0, b.col); this.set(b.rrow, 1, 1, s.seed, 0, 1); this.set(b.rrow, 2, m.hw, m.hd, m.roofY, fog ? b.vis : 0); this.set(b.rrow, 3, 0, 0, 0, 0); }
       this.flag(bi, b, ctx, cutY, e);
     }
     if (this.dirty) { this.tex.needsUpdate = true; this.dirty = false; }
@@ -106,7 +107,7 @@ transformed.z += fk * (.16 + .12 * uWind.z) * sin(ft - position.x * 5.2); transf
     const k = i * 4, r = P[k + 3], s = b.s, m = b.m; if (r <= 0.02) return n; const px = P[k] - s.x, pz = P[k + 2] - s.z, cx = cam.x - s.x, cz = cam.z - s.z;
     const lx = px * b.cs + pz * b.sn, lz = -px * b.sn + pz * b.cs, ly = P[k + 1] - s.y, ax = cx * b.cs + cz * b.sn, az = -cx * b.sn + cz * b.cs, ay = cam.y - s.y; let t0 = 0, t1 = 1;
     for (let a = 0; a < 3; a++) { const o = a === 0 ? lx : a === 1 ? ly : lz, d = (a === 0 ? ax : a === 1 ? ay : az) - o, hi = (a === 0 ? m.hw + 1.2 : a === 1 ? m.top : m.hd + 1.2) + r * 0.5, lo = a === 1 ? -0.5 : -hi; if (Math.abs(d) < 1e-6) { if (o < lo || o > hi) return n; continue; } let u = (lo - o) / d, v = (hi - o) / d; if (u > v) { const t = u; u = v; v = t; } if (u > t0) t0 = u; if (v < t1) t1 = v; if (t0 > t1) return n; }
-    this.set(b.id, T_REV + n, P[k], P[k + 1], P[k + 2], r); return n + 1;
+    this.set(b.row, T_REV + n, P[k], P[k + 1], P[k + 2], r); return n + 1;
   }
   private flag(i: number, b: Bld, ctx: FrameCtx, cutY: number, e: number): void {
     const f = this.flags!, s = b.s, show = s.alive && s.player >= 0 && (ctx.reveal || ctx.sim.structureVisible(ctx.viewer, s)) ? 1 : 0; b.flag = clamp(b.flag + (show ? ctx.dt : -ctx.dt) * 3, 0, 1);

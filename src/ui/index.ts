@@ -35,12 +35,9 @@ export class UI {
   setMapPreview(id: MapId, canvas: HTMLCanvasElement): void { this.previews.set(id, canvas); if (this.cur === 'setup') (this.scr as ReturnType<typeof M.setup>).refresh?.(); }
   toggleBuildMenu(): void { if (this.inPlay()) this.hud!.toggleBuild(); }
   toggleReinforce(): void { if (this.inPlay()) this.hud!.toggleReinforce(); }
-  togglePowers(): void { if (this.inPlay()) this.hud!.togglePowers(); }
-  /** 1–9 tuşu: açık bir liste rakamı kullandıysa true döner; false ise oyun birlik grubunu seçsin. */
-  digit(n: number): boolean { return this.inPlay() && this.hud!.digit(n); }
   /** Esc: açık listeyi ya da ekranı kapatır. false dönerse kapatacak bir şey yoktu → oyun aracı/seçimi bırakabilir ya da openPauseMenu() çağırabilir. */
   back(): boolean {
-    if (this.cur === 'none') { if (this.hud?.buildOpen) { this.hud.toggleBuild(false); return true; } if (this.hud && this.hud.armed !== 'none') { this.hud.arm('none'); return true; } return false; }
+    if (this.cur === 'none') { if (this.hud?.buildOpen) { this.hud.toggleBuild(false); return true; } return false; }
     if (this.cur === 'main' || this.cur === 'over' || this.cur === 'loading') return false; this.game.uiSound('close');
     if (this.cur === 'pause') { this.go('none'); this.game.setPaused(false); return true; } this.open(this.stack.pop() ?? (this.game.state === 'menu' ? 'main' : 'pause')); return true;
   }
@@ -61,18 +58,18 @@ export class UI {
   private onState() {
     const g = this.game, s = g.state; this.last = s;
     if (s === 'menu' || s === 'loading') { this.hud?.dispose(); this.hud = null; this.simRef = null; }
-    else if (g.sim && g.sim !== this.simRef) { this.hud?.dispose(); this.simRef = g.sim; this.hud = new Hud(this.ctx, g.sim, () => this.openPauseMenu()); this.el.prepend(this.hud.el); this.fit(); }
+    else if (g.sim && g.sim !== this.simRef) { this.hud?.dispose(); this.simRef = g.sim; this.fit(); this.hud = new Hud(this.ctx, g.sim, () => this.openPauseMenu(), this.el.classList.contains('narrow')); this.el.prepend(this.hud.el); this.fit(); }
     if (s === 'loading') this.open('loading'); else if (s === 'menu') { if (this.load.p < 1) this.open('loading'); else { this.stack = []; this.open('main'); } } else if (s === 'over') { this.stack = []; this.open('over'); } else if (s === 'playing') { this.stack = []; this.open('none'); }
   }
   private open(s: Screen) {
-    this.cur = s; this.ctx.tips.close(); this.scr?.remove(); this.scr = null; if (s === 'none') return;
+    this.cur = s; this.el.classList.toggle('acik', s !== 'none'); this.ctx.tips.close(); this.scr?.remove(); this.scr = null; if (s === 'none') return;
     const f: Record<Exclude<Screen, 'none'>, (c: Ctx) => HTMLElement> = { main: M.mainMenu, setup: M.setup, settings: M.settings, help: M.help, credits: M.credits, pause: M.pause, over: M.over, loading: M.loading };
-    this.scr = f[s](this.ctx); this.el.append(this.scr); if (s === 'loading') (this.scr as ReturnType<typeof M.loading>).set(this.load.p < 1 ? this.load.p : 0, this.load.s);
+    this.scr = f[s](this.ctx); this.el.append(this.scr); if (s === 'loading') (this.scr as ReturnType<typeof M.loading>).set(this.load.p < 1 ? this.load.p : -1, this.load.p < 1 ? this.load.s : undefined);
     this.scr.querySelector<HTMLElement>('.go, .big')?.focus({ preventScroll: true, focusVisible: false } as FocusOptions);
   }
   private fit() {
-    const w = this.el.clientWidth || 1280, ht = this.el.clientHeight || 720, raw = Math.min(w / 1280, ht / 720), narrow = w < 900; this.el.classList.toggle('narrow', narrow); this.el.classList.toggle('medium', !narrow && w < 1200);
+    const w = this.el.clientWidth || 1280, ht = this.el.clientHeight || 720, raw = Math.min(w / 1280, ht / 720), narrow = w < 960; this.el.classList.toggle('narrow', narrow);
     const z = narrow ? 1 : raw >= 1 ? 1 + (raw - 1) * .5 : Math.max(.78, Math.min(1, w / 1150, ht / 640)), m = narrow ? 1 : raw >= 1 ? 1 + (raw - 1) * .72 : Math.max(.8, Math.min(1, ht / 690)); this.z = z;
-    this.el.style.setProperty('--z', z.toFixed(3)); this.el.style.setProperty('--m', m.toFixed(3)); this.hud?.mini.resize((narrow ? 132 : 192) * z);
+    this.el.classList.toggle('dar', !narrow && w / z < 1270); this.el.style.setProperty('--z', z.toFixed(3)); this.el.style.setProperty('--m', m.toFixed(3)); this.el.style.setProperty('--ms', (narrow ? 1 : Math.min(m, (w - 14) / 1246, Math.max(.76, (ht - 14) / 650))).toFixed(3)); this.hud?.mini.resize((narrow ? 132 : 192) * z);
   }
 }

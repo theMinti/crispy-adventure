@@ -280,7 +280,7 @@ export class OverlayRenderer implements RenderModule {
   private points(): void {
     const P = this.sim.points, I = this.ink; for (let i = 0; i < P.length; i++) {
       const p = P[i]; if (!I.near(p.x, p.z, p.r + 3)) continue; const c = p.owner >= 0 ? this.pcol(p.owner) : CHALK, cc = p.capturing >= 0 ? this.pcol(p.capturing) : c, pulse = p.contested ? 0.5 + 0.5 * Math.sin(this.t * 8) : 0, lock = p.locked ? 0.42 : 1;
-      I.arc(p.x, p.z, p.r - 0.9, 0, TAU, c, (0.75 + pulse * 0.5) * lock, Rib.Fade, -1.8); I.dashRing(p.x, p.z, p.r + (p.contested ? 0.12 * Math.sin(this.t * 21) : 0), c, 0.92 * lock, 2.2, 2, 0.66);
+      I.arc(p.x, p.z, p.r - 0.9, 0, TAU, c, ((p.owner < 0 ? 0.38 : 0.62) + pulse * 0.4) * lock, Rib.Fade, -1.8); I.dashRing(p.x, p.z, p.r + (p.contested ? 0.12 * Math.sin(this.t * 21) : 0), c, 0.92 * lock, 2.2, 2, 0.66);
       if (p.locked) { I.patch(Sh.Lock, p.x, p.z, I.glyphYaw, p.r, p.r, CHALK, 0.4, p.r * 0.94); continue; }
       const moving = p.capturing >= 0 && (p.capturing !== p.owner || p.progress < 1);
       if (moving || (p.progress > 0 && p.progress < 0.999) || p.contested) { const ac = p.owner >= 0 ? c : cc, R = p.r + 0.95, sw = Math.max(0.001, Math.min(1, p.progress)) * TAU; I.ring(p.x, p.z, R, CHALK, 0.28, 1.1); I.arc(p.x, p.z, R, I.camYaw, sw, ac, 0.95, Rib.Solid, 4); if (moving) { const a = I.camYaw + sw; I.mark(p.x + Math.cos(a) * R, p.z + Math.sin(a) * R, 5, 1, cc, 1); } }

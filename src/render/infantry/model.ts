@@ -90,7 +90,7 @@ function body(b: Sb, f: FactionId, role: Role): void {
     const hc = f === 'rebel' ? { c: 0xc79a76, paint: SKIN } : { c: p.glove };
     b.on(fo).box(0.085, 0.115, 0.05, 0.005, 0.8, z, { ...hc, taper: [0.8, 0.9] }).box(0.035, 0.06, 0.035, 0.05, 0.82, z - s * 0.012, { ...hc, rz: 0.5 });
     // grup kol bandı (iki kolda, her açıdan görünsün)
-    b.on(up).loft([[1.355, 0, z * 1.035, 0.08 * slim, 0.07 * slim, up], [1.265, 0, z * 1.03, 0.074 * slim, 0.066 * slim, up]], 6, { c: accent, emis: 0.09, rough: 0.8, jit: 0, capA: true, capB: true });
+    b.on(up).loft([[1.37, 0, z * 1.035, 0.086 * slim, 0.076 * slim, up], [1.252, 0, z * 1.03, 0.08 * slim, 0.071 * slim, up]], 6, { c: accent, emis: 0.13, rough: 0.8, jit: 0, capA: true, capB: true });
     for (let k = 1; k <= 3; k++) b.on(B.chest, M.vet(k)).box(0.022, 0.014, 0.075, 0.035 - k * 0.032, 1.512, z * 0.72, { c: 0xe8d9a8, emis: 0.1, rx: s * 0.42 });
   });
 }
@@ -116,12 +116,15 @@ function vest(b: Sb, f: FactionId, role: Role): void {
   if (role === 'medic') b.on(B.pelvis).box(0.12, 0.15, 0.07, -0.02, 0.96, 0.2, { c: 0xd9d8cc }).box(0.07, 0.07, 0.012, -0.02, 0.965, 0.238, { c: 0x2f7d4a });
 }
 
-const face = (b: Sb, eyes = true): Sb => { b.loft([[1.45, -0.012, 0, 0.062, 0.062, B.chest, B.head, 0.3], [1.545, -0.004, 0, 0.058, 0.058, B.head], [1.57, 0.022, 0, 0.082, 0.062, B.head], [1.625, 0.014, 0, 0.105, 0.085, B.head], [1.7, 0.008, 0, 0.112, 0.092, B.head], [1.765, 0.0, 0, 0.095, 0.08, B.head], [1.8, -0.005, 0, 0.05, 0.045, B.head]], 7, { c: 0xc79a76, paint: SKIN, capB: true, jit: 0.015 }); if (eyes) b.box(0.03, 0.026, 0.115, 0.1, 1.678, 0, { c: 0x4a3426 }).box(0.04, 0.045, 0.028, 0.118, 1.645, 0, { c: 0xb98a66, paint: SKIN }); return b; };
+const face = (b: Sb, eyes = true): Sb => { b.loft([[1.45, -0.012, 0, 0.062, 0.062, B.chest, B.head, 0.3], [1.545, -0.004, 0, 0.058, 0.058, B.head], [1.57, 0.022, 0, 0.082, 0.062, B.head], [1.625, 0.014, 0, 0.105, 0.085, B.head], [1.7, 0.008, 0, 0.112, 0.092, B.head], [1.765, 0.0, 0, 0.095, 0.08, B.head], [1.8, -0.005, 0, 0.05, 0.045, B.head]], 7, { c: 0xc79a76, paint: SKIN, capB: true, jit: 0.015 }); if (eyes) b.box(0.03, 0.014, 0.1, 0.099, 1.696, 0, { c: 0x5a4030 }).box(0.016, 0.018, 0.026, 0.108, 1.677, 0.034, { c: 0x1e1712 }).box(0.016, 0.018, 0.026, 0.108, 1.677, -0.034, { c: 0x1e1712 }).box(0.04, 0.045, 0.028, 0.118, 1.645, 0, { c: 0xb98a66, paint: SKIN }); return b; };
 const dome = (b: Sb, y0: number, r: number, h: number, o: PrimOpts & { x?: number; wide?: number; flare?: number }) => { const x = o.x ?? -0.005, w = o.wide ?? 0.92, fl = o.flare ?? 1; return b.loft([[y0, x, 0, r * fl, r * w * fl, B.head], [y0 + h * 0.34, x, 0, r * 0.985, r * w * 0.985, B.head], [y0 + h * 0.7, x, 0, r * 0.8, r * w * 0.8, B.head], [y0 + h * 0.93, x, 0, r * 0.45, r * w * 0.45, B.head], [y0 + h, x, 0, r * 0.12, r * w * 0.12, B.head]], 9, { ...o, capA: true, capB: true, jit: 0.012, sq: 2.15 }); };
 /** gözlük bandı: up → alında, down → gözde (Operate) */
 function goggles(b: Sb, y: number, big: boolean): void { const h = big ? 0.085 : 0.05, x = big ? 0.15 : 0.125; b.box(big ? 0.085 : 0.05, h, big ? 0.17 : 0.15, x, y, 0, { c: DARK, taper: [0.9, 0.92] }).box(0.012, h * 0.55, big ? 0.13 : 0.12, x + (big ? 0.047 : 0.029), y, 0, { c: big ? 0x2f4a57 : 0x4a3d25, rough: 0.2, metal: 0.4 }).box(0.24, 0.028, 0.255, -0.005, y, 0, { c: 0x2c2b27 }); }
 function scarfWrap(b: Sb, c1: number, c2: number, faceUp: boolean): void { // puşi: baş sargısı + boyun yığını + sırt ucu
-  b.loft([[faceUp ? 1.56 : 1.7, 0.012, 0, 0.128, 0.112, B.head], [1.7, 0.006, 0, 0.133, 0.118, B.head], [1.77, -0.004, 0, 0.122, 0.108, B.head], [1.815, -0.012, 0, 0.075, 0.066, B.head], [1.83, -0.015, 0, 0.03, 0.028, B.head]], 8, { c: c1, capB: true, jit: 0.05 }); if (faceUp) b.box(0.02, 0.045, 0.14, 0.131, 1.68, 0, { c: 0x4a3426 });
+  // alın sargısı + ağız örtüsü ayrı; arada ten bandı ve gözler
+  b.loft([[1.7, 0.004, 0, 0.13, 0.116, B.head], [1.735, 0.002, 0, 0.14, 0.125, B.head], [1.785, -0.008, 0, 0.12, 0.106, B.head], [1.822, -0.02, 0, 0.07, 0.066, B.head], [1.835, -0.03, 0, 0.03, 0.03, B.head]], 8, { c: c1, capB: true, capA: true, jit: 0.07 });
+  b.box(0.275, 0.034, 0.262, 0.002, 1.742, 0, { c: c2, rx: 0.16, rz: 0.1, taper: [0.94, 0.94] }).box(0.05, 0.11, 0.07, -0.13, 1.68, 0.05, { c: c2, rx: 0.3, taper: [1, 0.7] });
+  if (faceUp) b.loft([[1.55, 0.02, 0, 0.1, 0.088, B.head], [1.6, 0.022, 0, 0.114, 0.1, B.head], [1.652, 0.014, 0, 0.12, 0.103, B.head]], 8, { c: c1, capB: true, jit: 0.05 }).box(0.03, 0.05, 0.12, 0.1, 1.678, 0, { c: 0xc79a76, paint: SKIN }).box(0.012, 0.02, 0.026, 0.115, 1.68, 0.034, { c: 0x1e1712 }).box(0.012, 0.02, 0.026, 0.115, 1.68, -0.034, { c: 0x1e1712 }).box(0.17, 0.1, 0.19, -0.02, 1.66, 0, { c: c1 });
   b.loft([[1.44, 0, 0, 0.13, 0.15, B.chest], [1.49, 0.005, 0, 0.135, 0.145, B.chest], [1.555, 0.01, 0, 0.105, 0.1, B.chest, B.head, 0.5]], 8, { c: c2, jit: 0.07, capB: true });
   b.b = B.chest; b.box(0.035, 0.24, 0.17, -0.14, 1.36, 0.02, { c: c1, jitter: 0.012, taper: [1, 0.7] }); b.b = B.head;
 }
@@ -153,10 +156,10 @@ function headgear(b: Sb, f: FactionId, role: Role): number {
     nv = 4; const h = (k: number) => b.on(B.head, M.head(k));
     if (role === 'droneop') { b.on(B.head); face(b); dome(b, 1.71, 0.128, 0.11, { c: 0x3b3a38, wide: 0.9 }); b.box(0.12, 0.014, 0.16, -0.15, 1.712, 0, { c: 0x3b3a38, rz: 0.15 }); h(2).box(0.05, 0.08, 0.14, 0.088, 1.6, 0, { c: 0x7c3f33, taper: [0.9, 0.8] }); return 2; }
     // 1: puşi, 2: bere + sakal, 3: kapüşon + yüz atkısı, 4: çıplak baş
-    const sc: [number, number][] = role === 'mg' ? [[0x6e6552, 0x57503f]] : role === 'at' ? [[0x8a6a3c, 0x6d5230]] : role === 'medic' ? [[0xc9c2ae, 0xaaa38f]] : [[0xb7ab8d, 0x8a6a3c]];
+    const sc: [number, number][] = role === 'mg' ? [[0x6e6552, 0x57503f]] : role === 'at' ? [[0x8a6a3c, 0x6d5230]] : role === 'medic' ? [[0xc9c2ae, 0xaaa38f]] : [[0xa8987a, 0x7d5f38]];
     h(1); face(b, false); scarfWrap(b, sc[0][0], sc[0][1], true);
     h(2); face(b); dome(b, 1.712, 0.127, 0.115, { c: role === 'mortar' ? 0x4a3a2c : 0x35343a, wide: 0.92 }); b.loft([[1.7, 0, 0, 0.127, 0.112, B.head], [1.735, 0, 0, 0.133, 0.117, B.head]], 8, { c: 0x2b2a2f, capA: true, capB: true }); b.box(0.06, 0.08, 0.13, 0.082, 1.592, 0, { c: 0x2e221a, taper: [0.9, 0.95] });
-    h(3); face(b); b.loft([[1.46, -0.03, 0, 0.12, 0.14, B.chest], [1.55, -0.035, 0, 0.11, 0.125, B.chest, B.head, 0.6], [1.64, -0.025, 0, 0.125, 0.122, B.head], [1.74, -0.018, 0, 0.13, 0.118, B.head], [1.81, -0.03, 0, 0.09, 0.08, B.head], [1.838, -0.045, 0, 0.035, 0.03, B.head]], 8, { c: 0xe0e0e0, paint: TOP, capB: true, jit: 0.04 }); b.box(0.07, 0.1, 0.14, 0.084, 1.597, 0, { c: 0x54483a, taper: [0.9, 0.85] }).box(0.025, 0.05, 0.12, 0.108, 1.68, 0, { c: 0x4a3426 });
+    h(3); face(b); b.loft([[1.46, -0.03, 0, 0.12, 0.14, B.chest], [1.55, -0.035, 0, 0.11, 0.125, B.chest, B.head, 0.6], [1.64, -0.025, 0, 0.125, 0.122, B.head], [1.74, -0.018, 0, 0.13, 0.118, B.head], [1.81, -0.03, 0, 0.09, 0.08, B.head], [1.838, -0.045, 0, 0.035, 0.03, B.head]], 8, { c: 0xe0e0e0, paint: TOP, capB: true, jit: 0.04 }); b.box(0.07, 0.1, 0.14, 0.084, 1.597, 0, { c: 0x54483a, taper: [0.9, 0.85] });
     h(4); face(b); b.loft([[1.665, -0.03, 0, 0.1, 0.103, B.head], [1.735, -0.012, 0, 0.118, 0.105, B.head], [1.795, -0.005, 0, 0.105, 0.09, B.head], [1.825, -0.01, 0, 0.055, 0.05, B.head]], 7, { c: 0x2a201a, capA: true, capB: true, jit: 0.06 }); b.b = B.chest; b.loft([[1.44, 0, 0, 0.125, 0.145, B.chest], [1.5, 0.005, 0, 0.125, 0.135, B.chest], [1.55, 0.005, 0, 0.095, 0.092, B.chest]], 8, { c: sc[0][1], jit: 0.07, capB: true });
   }
   if (role === 'medic') { b.on(B.head, 0); if (f !== 'rebel') patchG(f === 'west' ? 1.785 : 1.765, f === 'west' ? 0.121 : 0.14); }

@@ -22,11 +22,11 @@ if (mode === 'looks') {
   facs.forEach((f, j) => roles.forEach((r, i) => { const u = sold(r, f, 48 + (i - 3.5) * 1.5, 48 + (j - 1) * 2.1, { seed: +(q.get('seed') ?? 0) / 10 + 0.07 + i * 0.11 + j * 0.031, veterancy: i % 4 }); pose(u, Anim.Idle, { yaw: (back ? -1 : 1) * (Math.PI / 2 - 0.35), aimYaw: (back ? -1 : 1) * (Math.PI / 2 - 0.35) }); }));
   dist = 21; pitch = 0.5; look = [48, 0.7, 48];
 } else if (mode === 'anims') {
-  const role = (q.get('role') ?? 'rifle') as Role, fac = (q.get('fac') ?? 'west') as FactionId, W = 2.7, y0 = back ? -Math.PI / 2 - 0.6 : 0.55;
+  const role = (q.get('role') ?? 'rifle') as Role, fac = (q.get('fac') ?? 'west') as FactionId, W = 2.7, y0 = q.has('face') ? +q.get('face')! : back ? -Math.PI / 2 - 0.6 : 0.55;
   const list: [Anim, Partial<Unit>?][] = [[Anim.Idle], [Anim.Walk], [Anim.Run], [Anim.CrouchIdle], [Anim.CrouchWalk], [Anim.ProneIdle], [Anim.Crawl], [Anim.Aim, { aimYaw: y0 + 0.7, aimPitch: 0.1 }], [Anim.CrouchAim], [Anim.ProneAim], [Anim.LeanL], [Anim.LeanR], [Anim.Reload], [Anim.Throw], [Anim.Dig],
     [Anim.Build, { seed: 0.2 }], [Anim.Heal], [Anim.Drag], [Anim.Dragged], [Anim.Downed], [Anim.Dead, { deathVariant: 0, deathDir: y0 + Math.PI }], [Anim.Dead, { deathVariant: 1, deathDir: y0 }], [Anim.Dead, { deathVariant: 2, deathDir: y0 + Math.PI / 2 }], [Anim.Dead, { deathVariant: 3, deathDir: y0 + Math.PI }], [Anim.Operate], [Anim.MortarFire], [Anim.Pickup], [Anim.BlindFire], [Anim.Build, { seed: 0.8 }], [Anim.Reload, { stance: 2 }]];
   const a0 = +(q.get('a0') ?? 0), n = +(q.get('n') ?? 15), page = list.slice(a0, a0 + n); const T = +(q.get('t') ?? 0.5);
-  page.forEach(([a, o], k) => { const c = k % 5, r = Math.floor(k / 5), R: Role = a === Anim.Operate ? 'droneop' : a === Anim.MortarFire ? 'mortar' : a === Anim.Heal ? 'medic' : a === Anim.Dig || a === Anim.Build ? 'engineer' : a === Anim.ProneAim ? 'mg' : role; const u = sold(R, fac, 48 + (c - 2) * W, 48 + (r - 1) * W * 1.12, { seed: 0.13 + k * 0.057 });
+  page.forEach(([a, o], k) => { const c = k % 5, r = Math.floor(k / 5), R: Role = a === Anim.Operate ? 'droneop' : a === Anim.MortarFire ? 'mortar' : a === Anim.Heal ? 'medic' : a === Anim.Dig || a === Anim.Build ? 'engineer' : a === Anim.ProneAim ? 'mg' : role; const u = sold(R, fac, 48 + (c - 2) * W, 48 + (n <= 5 ? 0 : r - 1) * W * 1.12, { seed: 0.13 + k * 0.057 });
     pose(u, a, { yaw: y0, ...o }); if ([Anim.Aim, Anim.CrouchAim, Anim.ProneAim, Anim.LeanL, Anim.LeanR, Anim.BlindFire].includes(a)) fire.add(u); if (q.has('supp')) u.suppression = 1; if (a === Anim.Pickup) u.animTime = 0.45 - T; if (a === Anim.Throw) u.animTime = +(q.get('th') ?? 0.7) - T; if (a === Anim.Reload) u.animTime = 0.55 - T + 2.4 * 2; if (a === Anim.Dead) u.animTime = 5; if (a === Anim.MortarFire) u.lastShot = T - 1.9; });
   // sürükleyen + sürüklenen gerçek eş
   const dr = U.find(u => u.anim === Anim.Drag), dd = U.find(u => u.anim === Anim.Dragged); if (dr && dd) { dd.x = dr.x + Math.cos(dr.yaw) * 1.05; dd.z = dr.z + Math.sin(dr.yaw) * 1.05; dd.yaw = dd.pyaw = dr.yaw; dr.dragging = dd.id; dd.draggedBy = dr.id; }
@@ -42,3 +42,7 @@ if (mode === 'looks') {
 sim.step = dt => { step(dt); if (mode === 'fall') for (const u of U) if (u.alive && sim.time >= (u as any).dieAt) { u.alive = false; u.anim = Anim.Dead; u.animTime = 0; u.speed = 0; } };
 const h = await harness({ modules: [mod], sim, look, dist, yaw: camYaw, pitch, onFrame: () => { (window as any).__ms ??= []; } });
 h.scene.background = new THREE.Color(0x9aa0a3); (window as any).__mod = mod;
+if (q.has('bench')) { // CPU süresi: 150 canlı + 120 ceset
+  U.length = 0; for (let i = 0; i < 150; i++) { const a = i % 20, u = sold(roles[i % 8], facs[i % 3], 30 + i % 15 * 2, 30 + Math.floor(i / 15) * 3, { seed: i / 150 }); pose(u, a); } for (let i = 0; i < 120; i++) { const u = sold('rifle', facs[i % 3], 30 + i % 15 * 2, 60 + Math.floor(i / 15) * 2); pose(u, Anim.Dead, { deathVariant: i & 3 }); }
+  h.ctx.viewRadius = 80; const go = (n: number) => { const t = performance.now(); for (let i = 0; i < n; i++) { step(0.016); h.ctx.time = sim.time; h.ctx.simDt = h.ctx.dt = 0.016; mod.update(h.ctx); } return (performance.now() - t) / n; }; go(200); console.warn('bench ms/kare', go(400).toFixed(3), JSON.stringify(mod.stats));
+}

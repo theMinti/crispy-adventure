@@ -13,7 +13,7 @@ const hash = (n: number) => { const x = Math.sin(n * 12.9898) * 43758.5453; retu
 
 export class Loops {
   private cand: Cand[] = Array.from({ length: 96 }, () => ({ key: 0, name: '', g: 0, pan: 0, lp: 0, rate: 1, wet: 0, score: 0 })); private n = 0; private live: Loop[] = []; private dist = new Map<number, number>(); private seen = new Set<number>(); private sucked = -1;
-  private amb: { name: string; s: AudioBufferSourceNode; g: GainNode; vol: number }[] = []; private ambWant: [string, number][] = []; private ambUnder = false; private frontAt = 0; private birdAt = 0; private birds = 0; on = true;
+  private amb: { name: string; s: AudioBufferSourceNode; g: GainNode; vol: number }[] = []; private ambWant: [string, number][] = []; private ambUnder = false; private frontAt = 0; private birdAt = 0; private birds = 0; /** yalnız test: false → ortam ve uzak cephe sesi yok */ ambient = true;
   constructor(private m: Mixer, private bank: Bank) { }
   get count(): number { return this.live.length + this.amb.length; }
 
@@ -75,6 +75,7 @@ export class Loops {
   }
   /** Rüzgâr/yağmur/böcek düzeyi, yeraltı geçişi ve uzak cephe gümbürtüsü. heat: müzik yoğunluğu 0..1 */
   ambience(ctx: FrameCtx, heat: number): void {
+    if (!this.ambient) return;
     const now = this.m.c.currentTime, under = ctx.underground; if (under !== this.ambUnder) { this.ambUnder = under; this.stopAmb(0.5); } const want: [string, number][] = under ? CAVE : this.ambWant;
     for (const [n, v] of want) { let a = this.amb.find(x => x.name === n); if (!a) { const b = this.bank.get(n); if (!b || this.amb.length >= 3) continue; const s = this.m.c.createBufferSource(), g = this.m.c.createGain(); s.buffer = b; s.loop = true; g.gain.value = 0; s.connect(g); g.connect(this.m.amb); s.start(now, Math.random() * b.duration); a = { name: n, s, g, vol: 0 }; this.amb.push(a); } // yüksekten rüzgâr artar, yakından böcek
       const h = Math.min(1, lis.h / 150), k = n === 'a_wind' ? 0.6 + h * 0.7 : n === 'a_night' || n === 'a_day' ? 1.2 - h * 0.7 : 1; const t = v * k * (1 - heat * 0.3); if (Math.abs(t - a.vol) > 0.01) { a.vol = t; a.g.gain.setTargetAtTime(t, now, 0.7); } }
@@ -87,4 +88,4 @@ export class Loops {
   stopAmb(fade: number): void { const now = this.m.c.currentTime; for (const a of this.amb) { a.g.gain.cancelScheduledValues(now); a.g.gain.setTargetAtTime(0, now, fade / 3); a.s.stop(now + fade * 1.6); const g = a.g; a.s.onended = () => g.disconnect(); } this.amb.length = 0; }
   stopAll(fade = 0.08): void { for (const l of this.live) this.free(l, fade); this.live.length = 0; this.stopAmb(fade); this.dist.clear(); }
 }
-const CAVE: [string, number][] = [['a_cave', 0.75]];
+const CAVE: [string, number][] = [['a_cave', 0.55]];

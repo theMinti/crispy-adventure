@@ -24,11 +24,11 @@ const FS = /* glsl */`
 uniform float uTime; uniform sampler2D uNoise; varying vec4 vC; varying vec4 vP; varying vec3 vN, vV; varying float vKind;
 void main(){
   float a; vec3 c = vC.rgb; float t = vP.x, mode = vP.w;
-  if (vKind > .5) { float d = length(vP.yz); a = pow(max(0., 1. - d), 2.6) * .55; }
+  if (vKind > .5) { float d = length(vP.yz); a = pow(max(0., 1. - d), 3.2) * .3; }
   else {
     float f = abs(dot(normalize(vN), normalize(vV)));
-    if (mode < .5) { float n = texture2D(uNoise, vec2(t * .5 - uTime * 2.4, atan(vP.y, vP.z) * .16)).g; a = pow(f, 1.4) * smoothstep(1., .25, t + (n - .5) * .6); c = mix(c, vec3(1., .93, .75) * max(c.r, c.b), smoothstep(.38, .0, t) * f); }
-    else if (mode < 1.5) { a = f * pow(1. - t, 1.6); c = mix(c, vec3(max(c.r, c.b)), smoothstep(.22, 0., t) * .7); }
+    if (mode < .5) { float n = texture2D(uNoise, vec2(t * .5 - uTime * 2.4, atan(vP.y, vP.z) * .16)).g; a = pow(f, 1.4) * smoothstep(1., .25, t + (n - .5) * .6); c = mix(c, vec3(1., .88, .62) * max(c.r, c.b), smoothstep(.3, .0, t) * f * .8); }
+    else if (mode < 1.5) { a = f * pow(1. - t, 1.6); c = mix(c, vec3(max(c.r, c.b)), smoothstep(.14, 0., t) * .5); }
     else if (mode < 2.5) { a = pow(f, 2.2) * pow(1. - t, 1.7) * smoothstep(0., .03, t); }
     else { float dia = .55 + .45 * pow(.5 + .5 * cos(t * 34.), 3.) * (1. - t); a = pow(f, 1.6) * pow(1. - t, 1.3) * dia * 1.5; c = mix(c, vec3(1., .72, .42) * max(c.r, c.b), smoothstep(.12, .75, t)); }   // şok elmasları (kendi yazımı: eksen boyunca kosinüs)
   }

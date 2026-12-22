@@ -51,10 +51,10 @@ const TIME: Record<TimeOfDay, () => Look> = {
   }),
   // Akşam: oyunun kartvizit ışığı. Kor turuncusu güneş, lacivert gölge.
   dusk: () => ({
-    sunAz: 154, sunEl: 21, sun: C('#ffc384'), sunI: 7.8, sky: C('#86a0d8'), ground: C('#5a4a42'), skyI: 1.22, fill: C('#6a8ae0'), fillI: 0.6, envI: 0.36,
+    sunAz: 154, sunEl: 21, sun: C('#ffca90'), sunI: 7.8, sky: C('#86a0d8'), ground: C('#5a4a42'), skyI: 1.34, fill: C('#7391e0'), fillI: 0.78, envI: 0.36,
     shadowI: 1, shadowR: 1.8, haze: C('#c08a66'), hazeT: 0.05, hazeH: 0.07, cloudCover: 0.40, cloudI: 0.45, cloudSpeed: 0.009, windX: 0.8, windZ: 0.6, windS: 0.4,
     wet: 0, snow: 0, dust: 0.1, rain: 0, flakes: 0, motes: 1, ash: 0.4, sheets: 0.28, mote: C('#ffb469'), sheet: C('#d89a6c'), sheetA: 0.16,
-    table: C('#3a353e'), void: C('#0d0c12'), exposure: 1.62, wb: V(1.0, 1.0, 1.0), slope: V(1.03, 1.015, 0.96), offset: 0, power: 1.36, sat: 1.12,
+    table: C('#3a353e'), void: C('#0d0c12'), exposure: 1.86, wb: V(1.0, 1.0, 1.0), slope: V(1.03, 1.015, 0.96), offset: 0, power: 1.38, sat: 1.06,
     shadowTint: V(-0.030, -0.002, 0.056), highTint: V(0.040, 0.012, -0.034), split: 1, black: 0.020, white: 0.865, night: 0, vignette: 0.40, bloom: 0.62, bloomThr: 1.5, ao: 2.8, aoColor: C('#0b0a18'), grain: 0.014,
   }),
   // Gece: dolunay. Mavi ama okunur; sıcak ışıklar (ateş, pencere) parlar.

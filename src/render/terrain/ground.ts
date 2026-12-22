@@ -38,6 +38,9 @@ void kMix(float w, vec3 c, vec2 n, float r, float k, float h){ float e = w * w *
 void kLayer(float w, int l, vec2 p, vec2 dx, vec2 dy, vec3 c0, vec3 c1, vec3 c2, float hb, vec2 nAdd, float ns){
   vec4 a, b; kTile(l, p, dx, dy, a, b); kMix(w, mix(mix(c0, c1, a.x), c2, a.y), (b.xy * 2. - 1.) * ns + nAdd, b.z, a.z, clamp(a.w + hb, 0., 1.4)); }
 #define PAL(l) uPal[(l)*3], uPal[(l)*3+1], uPal[(l)*3+2]
+/** kraterin ikinci derece B-spline gradyanı: bilineer parçaların köşe kırıkları ışıkta görünmesin */
+vec2 kCraterGrad(vec2 p){ ivec2 i = ivec2(floor(p)), m = ivec2(uN) - 1; vec2 f = fract(p); vec3 wx = vec3(.5 * (1. - f.x) * (1. - f.x), .75 - (f.x - .5) * (f.x - .5), .5 * f.x * f.x), wy = vec3(.5 * (1. - f.y) * (1. - f.y), .75 - (f.y - .5) * (f.y - .5), .5 * f.y * f.y), dx = vec3(f.x - 1., 1. - 2. * f.x, f.x), dy = vec3(f.y - 1., 1. - 2. * f.y, f.y);
+  vec2 r = vec2(0.); for (int b = 0; b < 3; b++) for (int a = 0; a < 3; a++) { float v = texelFetch(uDyn, clamp(i + ivec2(a - 1, b - 1), ivec2(0), m), 0).g; r += v * vec2(dx[a] * wy[b], wx[a] * dy[b]); } return r; }
 /** yağmur halkaları: hücre başına zamanla açılan tek dalga */
 vec2 kRipple(vec2 p, float t){ vec2 i = floor(p), f = fract(p) - .5; float h = kh(i), q = fract(t * .9 + h * 7.); vec2 o = (vec2(kh(i + 3.1), kh(i + 7.7)) - .5) * .5; vec2 d = f - o; float r = length(d), w = r - q * .42; return d / max(r, 1e-3) * sin(w * 46.) * smoothstep(.09, .0, abs(w)) * (1. - q) * step(.15, h); }
 `;
@@ -48,7 +51,7 @@ const COLOR = /* glsl */`
   vec2 wp = vWfx.xz, uvN = wp / uN, dx = dFdx(wp), dy = dFdy(wp); float px = max(length(dx), length(dy)); float dYx = dFdx(vWfx.y), dYy = dFdy(vWfx.y);
   gC = vec3(0.); gD = vec2(0.); gR = gH = gK = 0.; gW = 1e-5; gRefl = 0.; gSpark = 0.;
   Splat s = kSplat(wp); vec4 sl = texture2D(uSlope, (wp + .5) / (uN + 1.)); vec4 mc = texture2D(uMisc, uvN); float pad = mc.a;
-  vec4 g; vec2 dc = kDyn(wp, g); float t = dc.x, c = dc.y, P = kulDigProfile(t), dP = kDigSlope(t); vec2 S = sl.xy + g.xy * dP - g.zw; float steep = length(g.xy) * abs(dP);
+  vec4 g; vec2 dc = kDyn(wp, g); float t = dc.x, c = dc.y, P = kulDigProfile(t), dP = kDigSlope(t); if (abs(c) + abs(g.z) + abs(g.w) > .002) g.zw = kCraterGrad(wp); vec2 S = sl.xy + g.xy * dP - g.zw; float steep = length(g.xy) * abs(dP);
   vec4 D = texture2D(uDecal, uvN); float nMix = s.n3.r * .6 + s.n1.r * .4;
   #if Q_LEVEL >= 2
   { float e = .11; vec2 dg = vec2(texture2D(uDecal, (wp + vec2(e, 0.)) / uN).g, texture2D(uDecal, (wp + vec2(0., e)) / uN).g) - D.g; S -= dg * .55 * (1. - s.road * .9) * (1. - s.conc * .9); }
@@ -76,17 +79,17 @@ const COLOR = /* glsl */`
     vec3 a0 = uPal[21], a1 = uPal[22], a2 = uPal[23]; float ridge = smoothstep(.1, .8, co + (s.n3.g - .5)); if (f.b > .62) { a0 = mix(a0, a2 * .55, .3 + .4 * ridge); a1 = mix(a1, a2, .25 + .5 * ridge); } else if (f.b < .3) { vec3 gr = uPal[0] * 1.5; a0 = mix(a0, gr, ridge * .55); a1 = mix(a1, uPal[1] * vec3(.62, .85, .5), ridge * .6 * smoothstep(.35, .55, s.n3.r + .1)); }
     a0 *= mix(.72, 1., .5 + .5 * co * fd); kLayer(s.field * und, 7, wp, dx, dy, a0, a1 * mix(.8, 1.05, .5 + .5 * co * fd), a2, co * .16 * fd, n * sin(ph) * .5 * fd, .8);
   }
-  if (s.rubble * und > .02) kLayer(s.rubble * und, 8, wp, dx, dy, PAL(8), .05, vec2(0.), 1.);
+  if (s.rubble * und > .02) { float ds = smoothstep(.40, .66, s.n1.r * .5 + s.n3.r * .5); vec3 dst = mix(uPal[4], uPal[25], .35) * .8; kLayer(s.rubble * und, 8, wp, dx, dy, mix(uPal[24], dst * .6, ds * .7), mix(uPal[25], dst, ds * .75), mix(uPal[26], dst * .9, .25 + ds * .6), .05, vec2(0.), 1.); }
   if (s.road * und > .01) {
     vec4 rv = texture2D(uRoad, uvN); float lat = length(rv.xy), aa = max(px, .02); float worn = smoothstep(.36, .6, s.n3.r * .55 + s.n1.r * .45 + .02);
     float st = smoothstep(.085 + aa, .085 - aa * .4, lat) * smoothstep(-.25, .1, rv.z) * rv.w * worn; float wh = exp(-pow((lat - .85) / .3, 2.)) + exp(-pow((lat - 2.35) / .34, 2.)); wh *= rv.w;
     float dusty = clamp((1. - s.road) + smoothstep(.5, .72, s.n1.r * .5 + s.n2.r * .5) * .55 + uDust * .3 + trk * .25, 0., 1.);
-    vec4 a, b; kTile(3, wp, dx, dy, a, b); vec3 col = mix(uPal[9], uPal[10], a.x) * mix(.86, 1.12, m1) * (1. - wh * .13); col = mix(col, uPal[12] * 1.1 * vec3(1.18, 1.12, .98), st * .8 * smoothstep(.2, .5, a.x + .15)); col = mix(col, uPal[4] * .9, dusty * .42 * (1. - a.w * .5)); col = mix(col, uPal[11], a.y * .85);
+    vec4 a, b; kTile(3, wp, dx, dy, a, b); vec3 col = mix(uPal[9], uPal[10], a.x) * mix(.86, 1.12, m1) * (1. - wh * .13); col = mix(col, uPal[12] * 1.1 * vec3(1.18, 1.12, .98), st * .8 * smoothstep(.2, .5, a.x + .15)); col = mix(col, uPal[4] * .9, dusty * .42 * (1. - a.w * .5)); col = mix(col, uPal[11], a.y * .62);
     kMix(s.road * und, col, b.xy * 2. - 1., b.z - wh * .12, a.z, a.w + .12);
   }
   if (s.conc * und > .01) {
     vec2 q = wp / 3.2, fq = fract(q), iq = floor(q); vec2 e2 = (.5 - abs(fq - .5)) * 3.2; float jd = min(e2.x, e2.y), h = kh(iq + 5.), jn = (1. - smoothstep(.018, .042 + px, jd + (s.n3.g - .5) * .03)) * min(1., .05 / max(px, .035)), chip = smoothstep(.16, .05, jd) * smoothstep(.62, .75, s.n3.r);
-    vec4 a, b; kTile(4, wp + iq * 3.7, dx, dy, a, b); float gr = smoothstep(.55, .0, jd) * .35 + smoothstep(.45, .7, s.n1.r) * .3; vec3 col = mix(uPal[12], uPal[13], a.x) * (.86 + h * .24); col = mix(col, uPal[14], clamp(a.y * .75 + gr * .5, 0., 1.)); col = mix(col, uPal[3] * .8, jn * .85); col = mix(col, uPal[1] * vec3(.6, .75, .45), jn * step(.62, s.n3.b) * .8); col = mix(col, uPal[4] * .85, chip * .7);
+    vec4 a, b; kTile(4, wp + iq * 3.7, dx, dy, a, b); float gr = smoothstep(.55, .0, jd) * .35 + smoothstep(.45, .7, s.n1.r) * .3; vec3 col = mix(uPal[12], uPal[13], a.x) * (.86 + h * .24); col = mix(col, uPal[14], clamp(a.y * mix(.18, .8, step(.58, kh(iq + 11.))) + gr * .5, 0., 1.)); col = mix(col, uPal[3] * .8, jn * .72); col = mix(col, uPal[1] * vec3(.6, .75, .45), jn * step(.62, s.n3.b) * .8); col = mix(col, uPal[4] * .85, chip * .7);
     kMix(s.conc * und, col, (b.xy * 2. - 1.) * 1. + (vec2(kh(iq), kh(iq + 9.)) - .5) * .05 + (e2.x < e2.y ? vec2(sign(fq.x - .5), 0.) : vec2(0., sign(fq.y - .5))) * smoothstep(.09, .03, jd) * .35, b.z, a.z * (1. - jn * .4), a.w - jn * .45 - chip * .3 + .1);
   }
   if (s.flr * und > .01) {
@@ -111,7 +114,7 @@ const COLOR = /* glsl */`
   // --- ortam kapanması
   float ao = mix(1., .42, smoothstep(.0, 1.35, -P)) * mix(1., .72, smoothstep(.1, 1.1, c)) * mix(.66, 1.16, gK) * (1. - .3 * smoothstep(.35, .95, pad)); ao *= 1. - .10 * smoothstep(.0, .5, -sl.z); C *= mix(.78, 1.12, gK);
   // --- toz
-  float du = uDust * smoothstep(.36, .66, s.n1.r * .6 + s.n3.r * .4 + .08) * (1. - .7 * digOn); C = mix(C, uPal[16] * .92, du * .55);
+  float du = uDust * smoothstep(.36, .66, s.n1.r * .6 + s.n3.r * .4 + .08) * (1. - .7 * digOn) * (1. - .62 * clamp(s.road + s.conc + s.flr, 0., 1.)); C = mix(C, uPal[16] * .92, du * .55);
   // --- su birikintisi, ıslaklık, kar
   vec3 N = normalize(vec3(-S.x, 1., -S.y)); float flat_ = smoothstep(.86, .985, N.y);
   float snow = 0.; if (uSnow > .003) {
@@ -119,22 +122,22 @@ const COLOR = /* glsl */`
     vec4 a, b; kTile(11, wp, dx, dy, a, b); vec3 sc3 = mix(uPal[33], uPal[34], a.x) * mix(.93, 1., m2); C = mix(C, sc3, snow * .97); gD = mix(gD, (b.xy * 2. - 1.) * 1.1, snow * .9); gR = mix(gR, .72, snow); ao = mix(ao, mix(1., ao, .6), snow); gSpark = snow * a.y;
   }
   if (uWet > .003 || s.mud > .05) {
-    float lvl = uWet * (.34 + .95 * smoothstep(.44, .66, s.n1.r * .55 + s.n2.r * .45)) + s.mud * (.42 + .22 * uWet) + sl.z * 1.2 * uWet + flo * .28 * uWet + max(c, 0.) * .7 * uWet + trk * .35 * uWet - s.sand * .5 - s.grass * .22 - s.flr * .3 - s.field * .05;
-    float pud = smoothstep(.0, .10, lvl - hb * .62 - .20) * flat_ * (1. - snow) * (1. - wall); float damp = clamp(max(uWet * .85, smoothstep(-.30, .02, lvl - hb * .62 - .2) * .75 * max(uWet, s.mud)), 0., 1.) * (1. - snow * .8);
+    float lvl = uWet * (.06 + .80 * smoothstep(.53, .72, s.n1.r * .55 + s.n2.r * .45)) + s.mud * (.42 + .08 * uWet) + sl.z * .8 * uWet + flo * .17 * uWet + smoothstep(.45, 1.1, c) * .45 * uWet + trk * .22 * uWet - s.sand * .5 - s.grass * .22 - s.flr * .3 - s.field * .05;
+    float pud = smoothstep(-px * .9, .10 + px * .9, lvl - mix(hb, .42, smoothstep(.05, .16, px) * .6) * .62 - .20) * flat_ * (1. - snow) * (1. - wall); float damp = clamp(max(uWet * .85, smoothstep(-.30, .02, lvl - hb * .62 - .2) * .75 * max(uWet, s.mud)), 0., 1.) * (1. - snow * .8);
     C *= mix(1., .56, damp); gR = mix(gR, gR * .5, damp * (.4 + .6 * uWet)); gR = clamp(gR, .3, 1.);
-    vec3 mur = mix(C * .5, uPal[6] * .55, .55); C = mix(C, mur, pud * .85); gR = mix(gR, .07, pud); vec2 rp = vec2(0.);
+    vec3 mur = mix(C * .45, uPal[6] * .5, .5); C = mix(C, mur, pud * .85); gR = mix(gR, .16, pud); vec2 rp = vec2(0.);
     #if Q_LEVEL >= 1
-    if (uRain > .01 && px < .12) rp = (kRipple(wp * 2.6, uTime) + kRipple(wp * 4.1 + 7.3, uTime * 1.13)) * .22 * uRain * (1. - smoothstep(.05, .12, px));
+    if (uRain > .01 && px < .12) rp = (kRipple(wp * 2.6, uTime) + kRipple(wp * 4.1 + 7.3, uTime * 1.13)) * .14 * uRain * (1. - smoothstep(.05, .12, px));
     #endif
-    vec2 wv = (texture2D(uNoise, wp * .33 + uWind.xy * uTime * .05).gb - .5) * .05; gD = mix(gD, rp + wv, pud); S = mix(S, S * .15, pud); gRefl = pud + damp * .10 * uWet;
+    vec2 wv = (texture2D(uNoise, wp * .33 + uWind.xy * uTime * .05).gb - .5) * .05; gD = mix(gD, rp + wv, pud); S *= 1. - pud; gRefl = pud + damp * .10 * uWet;
   }
   vec3 wn = normalize(vec3(-S.x, 1., -S.y) + vec3(gD.x, 0., gD.y) * (1. - wall) + wDet); gN = wn; gAO = clamp(ao, 0., 1.15);
   diffuseColor.rgb = C; kulRough = clamp(gR, .05, 1.); kulMetal = 0.; kulEmis = 0.;
 }
 `;
 const LIT = /* glsl */`
-{ vec3 V = normalize(cameraPosition - vWfx); vec3 R = reflect(-V, gN); float fr = .05 + .95 * pow(1. - max(dot(V, gN), 0.), 5.); float cl = texture2D(uNoise, vWfx.xz * .013 + R.xz * .22 + uWind.xy * uTime * .002).r;
-  vec3 sky = mix(uGroundColor, uSkyColor * (.75 + .6 * cl), smoothstep(-.1, .35, R.y)) + uSunColor * pow(max(dot(R, uSunDir), 0.), 24.) * .5; outgoingLight = mix(outgoingLight, sky, clamp(gRefl * (fr * 2. + .07), 0., .8));
+{ vec3 V = normalize(cameraPosition - vWfx); vec3 R = reflect(-V, gN); float fr = .05 + .95 * pow(1. - max(dot(V, gN), 0.), 5.); float cl = textureLod(uNoise, vWfx.xz * .020 + R.xz * .16 + uWind.xy * uTime * .003, 3.5).r;
+  vec3 sky = mix(uGroundColor * .6, uSkyColor * (.40 + .75 * smoothstep(.36, .66, cl)), smoothstep(-.1, .35, R.y)) + uSunColor * pow(max(dot(R, uSunDir), 0.), 24.) * .5; outgoingLight = mix(outgoingLight, sky, clamp(gRefl * (fr * 2. + .07), 0., .8));
   outgoingLight += uSunColor * gSpark * pow(max(0., fract(dot(floor(vWfx.xz * 40.), vec2(.754877, .569840)) + dot(V, vec3(3.1, 5.3, 2.7)))), 18.) * .9 * max(dot(gN, uSunDir), 0.); }
 `;
 
@@ -161,18 +164,20 @@ export function topoMaterial(u: Record<string, THREE.IUniform>, envU: Record<str
   return new THREE.ShaderMaterial({
     uniforms: { ...envU, ...u }, depthWrite: false, depthTest: false,
     vertexShader: /* glsl */`precision highp sampler2D; ${HEIGHT_GLSL}
-varying vec3 vP; varying float vB; void main(){ vec2 p = clamp(position.xz + instanceMatrix[3].xz, 0., uN); vB = kBase(p); vP = vec3(p.x, vB, p.y); gl_Position = projectionMatrix * viewMatrix * vec4(p.x, kHeight(p), p.y, 1.); }`,
+varying vec3 vP; varying float vB; void main(){ vec2 p = clamp(position.xz + instanceMatrix[3].xz, 0., uN); vB = kBase(p); vP = vec3(p.x, vB, p.y); gl_Position = projectionMatrix * viewMatrix * vec4(p.x, vB, p.y, 1.); }`,
     fragmentShader: /* glsl */`precision highp sampler2D; ${HEIGHT_GLSL}
 uniform sampler2D uSlope, uSplat0, uSplat1, uSplat2, uMisc, uFow, uNoise; uniform float uUnderground, uFowOn, uTime; varying vec3 vP; varying float vB;
 float tun(vec2 p){ p = clamp(p - .5, 0., uN - 1.001); ivec2 i = ivec2(p); vec2 f = p - vec2(i); return mix(mix(texelFetch(uDyn, i, 0).a, texelFetch(uDyn, i + ivec2(1, 0), 0).a, f.x), mix(texelFetch(uDyn, i + ivec2(0, 1), 0).a, texelFetch(uDyn, i + ivec2(1, 1), 0).a, f.x), f.y); }
+/** eş yükseltiler 1 m'lik üçgenlerde kırılmasın: köşe yüksekliğinin ikinci derece B-spline'ı */
+float smoothH(vec2 p){ ivec2 i = ivec2(floor(p + .5)), m = ivec2(uN); vec2 f = p + .5 - vec2(i); vec3 wx = vec3(.5 * (1. - f.x) * (1. - f.x), .75 - (f.x - .5) * (f.x - .5), .5 * f.x * f.x), wy = vec3(.5 * (1. - f.y) * (1. - f.y), .75 - (f.y - .5) * (f.y - .5), .5 * f.y * f.y); float r = 0.; for (int b = 0; b < 3; b++) for (int a = 0; a < 3; a++) r += texelFetch(uHeight, clamp(i + ivec2(a - 1, b - 1), ivec2(0), m), 0).r * wx[a] * wy[b]; return r; }
 float ln(float h, float st, float w){ float q = h / st, f = abs(fract(q - .5) - .5) / max(fwidth(q), 1e-4); return 1. - smoothstep(w - .5, w + .7, f); }
 void main(){
   float ign = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))); if (ign > uUnderground * 1.02) discard;
   vec3 V = normalize(vP - cameraPosition); float dn = ${(-tunnelY - tunnelH * 0.45).toFixed(2)}; vec2 Q = vP.xz + V.xz * dn / max(-V.y, .2), Q2 = vP.xz + V.xz * ${(-tunnelY).toFixed(2)} / max(-V.y, .2); float tn = max(tun(Q), tun(Q2));
   vec4 sl = texture2D(uSlope, (vP.xz + .5) / (uN + 1.)); vec2 uv = vP.xz / uN; vec4 a = texture2D(uSplat0, uv), b = texture2D(uSplat1, uv); vec4 g; vec2 dc = kDyn(vP.xz, g); float pad = texture2D(uMisc, uv).a;
-  float hs = .5 + dot(normalize(vec3(-sl.x, 1., -sl.y)), normalize(vec3(-.7, .5, -.35))) * .5; vec3 c = mix(vec3(.010, .017, .024), vec3(.034, .055, .070), smoothstep(.45, .95, hs));
+  float hs = .5 + dot(normalize(vec3(-sl.x, 1., -sl.y)), normalize(vec3(-.7, .5, -.35))) * .5; vec3 c = mix(vec3(.012, .021, .030), vec3(.046, .074, .093), smoothstep(.45, .95, hs));
   c = mix(c, c * vec3(1.5, 1.45, 1.35), smoothstep(.45, .55, a.a) * .8); c = mix(c, c * vec3(1.35), smoothstep(.45, .55, b.r) * .7); c = mix(c, vec3(.008, .030, .050), smoothstep(.45, .55, b.b)); 
-  float mn = ln(vB, .5, .55), mj = ln(vB, 2.5, 1.); c += vec3(.075, .135, .15) * mn * .55 + vec3(.16, .29, .31) * mj * .62;
+  float sH = smoothH(vP.xz), mn = ln(sH, .25, .45), mj = ln(sH, 1.25, 1.); c += vec3(.075, .135, .15) * mn * .5 + vec3(.16, .29, .31) * mj * .62;
   float te = smoothstep(.12, .0, abs(dc.x - .5)) * smoothstep(.0, .2, length(g.xy)); c = mix(c, c * .72, smoothstep(.45, .55, dc.x)); c += vec3(.16, .15, .11) * te * .28;
   float gr = max(ln(vP.x, 16., .5), ln(vP.z, 16., .5)); c += vec3(.04, .06, .07) * gr * .45; c += vec3(.10, .12, .12) * smoothstep(.06, .0, abs(pad - .84)) * .35;
   float gl = smoothstep(.02, .5, tn); c += vec3(.30, .19, .08) * gl * .30; c = mix(c, vec3(.004, .005, .007), smoothstep(.44, .56, tn));

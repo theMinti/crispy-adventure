@@ -42,12 +42,13 @@ export class PropsRenderer implements RenderModule {
   private group = new THREE.Group(); private sim!: SimView; private map!: MapData; private props: readonly Prop[] = []; private rec: Rec[] = []; private buckets = new Map<string, Bucket>(); private count = new Map<string, number>();
   private M = new Float32Array(0); private I = new Float32Array(0); private T = new Float32Array(0); private S = new Float32Array(0); // matris, aInst, aTint, dip matrisi
   private anim: number[] = []; private wires: Wires | null = null; private quality: Quality = 'high'; private low = false;
-  private solid = solidMaterial(); private fence = meshFenceMaterial(); private fenceD = meshFenceDepthMaterial(); private leaf!: THREE.MeshStandardMaterial; private leafD = foliageDepthMaterial();
+  private solid = solidMaterial(); private fence = meshFenceMaterial(); private fenceD = meshFenceDepthMaterial(); private leaf = foliageMaterial(); private leafD = foliageDepthMaterial();
+  private warm: [PropType | '_snag', number][] = []; // kırık haller ilk karelerde birer birer hazırlanır (yıkım anında takılma olmasın)
   private far = false; // uzak görünüm: yapraklılar düşük detaylı geometriyle
   private cx = 1e9; private cz = 1e9; private cr = 0; private dirty = true;
 
   init(scene: THREE.Scene, map: MapData, sim: SimView): void {
-    this.sim = sim; this.map = map; this.props = sim.props; this.group.name = 'props'; scene.add(this.group); this.leaf = foliageMaterial(!this.low); this.setup();
+    this.sim = sim; this.map = map; this.props = sim.props; this.group.name = 'props'; scene.add(this.group); this.setup();
   }
   private setup(): void {
     const { props, sim } = this, n = props.length; this.M = new Float32Array(n * 16); this.S = new Float32Array(n * 16); this.I = new Float32Array(n * 4); this.T = new Float32Array(n * 3); this.rec = []; this.anim.length = 0; this.count.clear();
@@ -59,6 +60,7 @@ export class PropsRenderer implements RenderModule {
       if (!p.alive) this.down(i, true); this.pose(i, sim.time);
     }
     this.wires.update(this.M, this.ground); this.dirty = true;
+    const seen = new Set<string>(); this.warm.length = 0; for (let i = 0; i < n; i++) { const t = props[i].type, k = t + this.rec[i].variant; if (seen.has(k)) continue; seen.add(k); if (!TREES[t]) this.warm.push([t, this.rec[i].variant]); else if (FALL[t] && !seen.has('_snag')) { seen.add('_snag'); this.warm.push(['_snag', 0]); } }
   }
   private ground = (x: number, z: number): number => this.sim.terrain.heightAt(x, z);
 
@@ -109,6 +111,8 @@ export class PropsRenderer implements RenderModule {
   update(ctx: FrameCtx): void {
     if (ctx.quality !== this.quality) this.setQuality(ctx.quality);
     this.group.visible = !ctx.underground; if (ctx.underground) return;
+    if (this.props.length !== this.rec.length) { this.clear(); this.setup(); }
+    const w = this.warm.pop(); if (w) this.bucket(w[0], w[1], w[0] !== '_snag');
     const { props, rec } = this, fx = ctx.focus.x, fz = ctx.focus.z, R = ctx.viewRadius * 1.15 + 14;
     for (let i = 0; i < props.length; i++) if (!props[i].alive && rec[i].alive) this.down(i); // olay kaçsa da yakala
     for (let k = this.anim.length - 1; k >= 0; k--) {
@@ -149,9 +153,9 @@ export class PropsRenderer implements RenderModule {
   }
   setQuality(q: Quality): void {
     this.quality = q; const low = q === 'low'; if (low === this.low) return; this.low = low; if (!this.sim) return;
-    const old = this.leaf; this.leaf = foliageMaterial(!low); this.clear(); old.dispose(); this.setup();
+    this.clear(); this.setup(); // geometri yarıya iner; malzeme aynı kalır, yeniden derleme yok
   }
   private clear(): void { for (const b of this.buckets.values()) b.dispose(); this.buckets.clear(); if (this.wires) { this.wires.mesh.removeFromParent(); this.wires.dispose(); this.wires = null; } }
-  dispose(): void { this.clear(); for (const m of [this.solid, this.fence, this.fenceD, this.leaf, this.leafD]) m?.dispose(); this.group.removeFromParent(); reveal.uRevN.value = 0; }
+  dispose(): void { this.clear(); for (const m of [this.solid, this.fence, this.fenceD, this.leaf, this.leafD]) m.dispose(); this.group.removeFromParent(); reveal.uRevN.value = 0; }
 }
 function copy(a: Float32Array, i: number, b: Float32Array, j: number, n: number): void { for (let k = 0; k < n; k++) b[j + k] = a[i + k]; }

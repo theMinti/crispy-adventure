@@ -41,16 +41,20 @@ export class Nav {
   cell(x: number, z: number): number { const n = this.n; const i = x < 0 ? 0 : x >= n ? n - 1 : x | 0, j = z < 0 ? 0 : z >= n ? n - 1 : z | 0; return j * n + i; }
   inside(x: number, z: number, m = 1): boolean { return x >= m && z >= m && x < this.n - m && z < this.n - m; }
 
+  /** Etkin güncelleme penceresi (hücre, uçlar dahil). */
+  private rx0 = 0; private rz0 = 0; private rx1 = 0; private rz1 = 0;
   private raster(x: number, z: number, yaw: number, w: number, d: number, pad: number, fn: (k: number) => void): void {
-    const c = Math.cos(yaw), s = Math.sin(yaw), hw = w / 2 + pad, hd = d / 2 + pad, R = Math.hypot(hw, hd), n = this.n; let any = false;
+    const hw = w / 2 + pad, hd = d / 2 + pad, R = Math.hypot(hw, hd); if (x + R < this.rx0 || z + R < this.rz0 || x - R > this.rx1 + 1 || z - R > this.rz1 + 1) return;
+    const c = Math.cos(yaw), s = Math.sin(yaw), n = this.n; let any = false;
     const x0 = Math.max(0, Math.floor(x - R)), x1 = Math.min(n - 1, Math.floor(x + R)), z0 = Math.max(0, Math.floor(z - R)), z1 = Math.min(n - 1, Math.floor(z + R));
-    for (let j = z0; j <= z1; j++) for (let i = x0; i <= x1; i++) { const dx = i + 0.5 - x, dz = j + 0.5 - z, lx = dx * c + dz * s, lz = -dx * s + dz * c; if (Math.abs(lx) <= hw && Math.abs(lz) <= hd) { fn(j * n + i); any = true; } }
-    if (!any && x >= 0 && z >= 0 && x < n && z < n) fn(this.cell(x, z));
+    for (let j = z0; j <= z1; j++) for (let i = x0; i <= x1; i++) { const dx = i + 0.5 - x, dz = j + 0.5 - z, lx = dx * c + dz * s, lz = -dx * s + dz * c; if (lx <= hw && lx >= -hw && lz <= hd && lz >= -hd) { any = true; if (i >= this.rx0 && i <= this.rx1 && j >= this.rz0 && j <= this.rz1) fn(j * n + i); } }
+    if (!any && x >= this.rx0 && z >= this.rz0 && x < this.rx1 + 1 && z < this.rz1 + 1) fn(this.cell(x, z));
   }
-  rebuild(props: readonly Prop[], structs: readonly Structure[], units: readonly Unit[]): void {
-    const n = this.n, m = n * n, t = this.terrain; this.inf.fill(0); this.veh.fill(0); this.sid.fill(-1); this.obH.fill(0); this.cov.fill(0); this.fol.fill(0);
-    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-      const k = j * n + i; this.ground[k] = t.heightAt(i + 0.5, j + 0.5); const s = t.surface[k] as Surface; let ci = 1, cv = 1;
+  /** Izgarayı yeniden kur. Dikdörtgen verilirse yalnızca o pencere güncellenir (krater, siper, devrilen ağaç). */
+  rebuild(props: readonly Prop[], structs: readonly Structure[], units: readonly Unit[], x0 = 0, z0 = 0, x1 = this.n - 1, z1 = this.n - 1): void {
+    const n = this.n, t = this.terrain; x0 = this.rx0 = Math.max(0, x0); z0 = this.rz0 = Math.max(0, z0); x1 = this.rx1 = Math.min(n - 1, x1); z1 = this.rz1 = Math.min(n - 1, z1); if (x1 < x0 || z1 < z0) return;
+    for (let j = z0; j <= z1; j++) for (let i = x0; i <= x1; i++) {
+      const k = j * n + i; this.inf[k] = this.veh[k] = 0; this.sid[k] = -1; this.obH[k] = this.cov[k] = this.fol[k] = 0; this.ground[k] = t.heightAt(i + 0.5, j + 0.5); const s = t.surface[k] as Surface; let ci = 1, cv = 1;
       switch (s) { case Surface.Road: case Surface.Concrete: case Surface.Floor: ci = 0.9; cv = 0.6; break; case Surface.Mud: ci = 1.3; cv = 1.7; break; case Surface.Water: this.inf[k] = 1; this.veh[k] = 1; break; case Surface.Rubble: ci = 1.4; cv = 1.6; break; case Surface.Field: ci = 1.1; cv = 1.2; break; case Surface.Sand: ci = 1.12; cv = 1.2; break; }
       if (t.dig[k] > 0.5) { ci = 0.95; cv = 4; } if (t.crater[k] > 0.5) { ci += 0.25; cv += 1.2; }
       if (i < 2 || j < 2 || i >= n - 2 || j >= n - 2) { this.inf[k] = 1; this.veh[k] = 1; }
@@ -63,7 +67,7 @@ export class Nav {
         this.obH[k] = Math.max(this.obH[k], o.h * sc); this.cov[k] = Math.max(this.cov[k], o.cov);
         if (o.inf === 1) this.inf[k] = 1; else if (o.inf === 2) this.costI[k] += 3.5; if (o.veh === 1) this.veh[k] = 1; else if (o.veh === 2) this.costV[k] += o.w < 0.8 ? 7 : 3;
       });
-      if (o.fol) { const r = o.folR! * sc; for (let j = Math.floor(p.z - r); j <= p.z + r; j++) for (let i = Math.floor(p.x - r); i <= p.x + r; i++) if (i >= 0 && j >= 0 && i < n && j < n && Math.hypot(i + 0.5 - p.x, j + 0.5 - p.z) <= r) this.fol[j * n + i] = Math.max(this.fol[j * n + i], o.fol); }
+      if (o.fol) { const r = o.folR! * sc, i1 = Math.min(x1, p.x + r), j1 = Math.min(z1, p.z + r); for (let j = Math.max(z0, Math.floor(p.z - r)); j <= j1; j++) for (let i = Math.max(x0, Math.floor(p.x - r)); i <= i1; i++) if (Math.hypot(i + 0.5 - p.x, j + 0.5 - p.z) <= r) this.fol[j * n + i] = Math.max(this.fol[j * n + i], o.fol); }
     }
     for (const s of structs) {
       if (s.isBuilding) {
@@ -80,12 +84,13 @@ export class Nav {
       }
     }
     for (const u of units) if (u.kind === 'vehicle' && !u.alive && u.layer === 0 && u.radius > 1) this.raster(u.x, u.z, u.yaw, u.radius * 2.7, u.radius * 1.4, 0, k => { this.inf[k] = this.veh[k] = 1; this.obH[k] = Math.max(this.obH[k], 1.5); this.cov[k] = Math.max(this.cov[k], 0.7); });
-    // araç açıklığı (chebyshev mesafe, en çok 4)
-    const c = this.clear, v = this.veh; for (let k = 0; k < m; k++) c[k] = v[k] ? 0 : 4;
-    for (let j = 1; j < n - 1; j++) for (let i = 1; i < n - 1; i++) { const k = j * n + i; if (c[k]) c[k] = Math.min(c[k], c[k - 1] + 1, c[k - n] + 1, c[k - n - 1] + 1, c[k - n + 1] + 1); }
-    for (let j = n - 2; j > 0; j--) for (let i = n - 2; i > 0; i--) { const k = j * n + i; if (c[k]) c[k] = Math.min(c[k], c[k + 1] + 1, c[k + n] + 1, c[k + n + 1] + 1, c[k + n - 1] + 1); }
-    const cn = this.coverNear, cv = this.cov; cn.fill(0);
-    for (let j = 2; j < n - 2; j++) for (let i = 2; i < n - 2; i++) { const k = j * n + i; if (this.inf[k]) continue; if (t.dig[k] > 0.5) cn[k] = 2; else if (cv[k - 1] > 0.3 || cv[k + 1] > 0.3 || cv[k - n] > 0.3 || cv[k + n] > 0.3 || t.crater[k] > 0.3) cn[k] = 1; }
+    // araç açıklığı (chebyshev mesafe, en çok 4): pencere 4 hücre genişler, dışındaki değerler zaten doğrudur
+    const c = this.clear, v = this.veh, ax = Math.max(1, x0 - 4), az = Math.max(1, z0 - 4), bx = Math.min(n - 2, x1 + 4), bz = Math.min(n - 2, z1 + 4);
+    for (let j = Math.max(0, z0 - 4); j <= Math.min(n - 1, z1 + 4); j++) for (let i = Math.max(0, x0 - 4); i <= Math.min(n - 1, x1 + 4); i++) { const k = j * n + i; c[k] = v[k] ? 0 : 4; }
+    for (let j = az; j <= bz; j++) for (let i = ax; i <= bx; i++) { const k = j * n + i; let q = c[k]; if (!q) continue; let e = c[k - 1] + 1; if (e < q) q = e; e = c[k - n] + 1; if (e < q) q = e; e = c[k - n - 1] + 1; if (e < q) q = e; e = c[k - n + 1] + 1; if (e < q) q = e; c[k] = q; }
+    for (let j = bz; j >= az; j--) for (let i = bx; i >= ax; i--) { const k = j * n + i; let q = c[k]; if (!q) continue; let e = c[k + 1] + 1; if (e < q) q = e; e = c[k + n] + 1; if (e < q) q = e; e = c[k + n + 1] + 1; if (e < q) q = e; e = c[k + n - 1] + 1; if (e < q) q = e; c[k] = q; }
+    const cn = this.coverNear, cv = this.cov, dig = t.dig, cr = t.crater;
+    for (let j = Math.max(2, z0 - 1); j <= Math.min(n - 3, z1 + 1); j++) for (let i = Math.max(2, x0 - 1); i <= Math.min(n - 3, x1 + 1); i++) { const k = j * n + i; cn[k] = this.inf[k] ? 0 : dig[k] > 0.5 ? 2 : cv[k - 1] > 0.3 || cv[k + 1] > 0.3 || cv[k - n] > 0.3 || cv[k + n] > 0.3 || cr[k] > 0.3 ? 1 : 0; }
   }
   /** (x,z) konumundaki askerin, (tx,tz) yönünden gelen ateşe karşı siper değeri 0..1 */
   coverAt(x: number, z: number, tx: number, tz: number): number {

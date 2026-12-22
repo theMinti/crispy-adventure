@@ -10,7 +10,7 @@ import { btn, seg, type Ctx } from './shared';
 import { placeholderMap } from './topo';
 
 const sheet = (ctx: Ctx, cls: string, ...k: (Node | null)[]) => { const e = h('section', { class: `sheet ${cls}` }, ...k); e.style.setProperty('--print', `url(${ctx.print})`); return e; };
-const head = (ctx: Ctx, title: string) => h('header', { class: 'sh-head' }, h('h2', null, title), btn(ctx, ctx.t('back'), () => ctx.back(), 'plain'));
+const head = (ctx: Ctx, title: string, mid?: Node) => h('header', { class: 'sh-head' }, h('h2', null, title), mid, btn(ctx, ctx.t('back'), () => ctx.back(), 'plain'));
 
 // ------------------------------------------------------------------ ana menü
 export function mainMenu(ctx: Ctx): HTMLElement {
@@ -69,7 +69,7 @@ export function settings(ctx: Ctx): HTMLElement {
   const slider = (label: string, k: 'master' | 'sfx' | 'music' | 'voice' | 'shake') => { const out = h('output', null, `${Math.round(s[k] * 100)}`), i = h('input', { type: 'range', min: 0, max: 100, step: 5, value: Math.round(s[k] * 100), 'aria-label': label }); css(i, '--v', String(s[k])); i.addEventListener('input', () => { const v = +i.value / 100; css(i, '--v', String(v)); out.textContent = i.value; up({ [k]: v }); }); i.addEventListener('change', () => game.uiSound('click')); return row(label, h('div', { class: 'sld' }, i, out)); };
   const tog = (label: string, k: 'edgeScroll' | 'grain') => row(label, seg(ctx, label, [{ v: '1', label: t('on') }, { v: '0', label: t('off') }], s[k] ? '1' : '0', v => up({ [k]: v === '1' })));
   const blk = (title: string, ...k: Node[]) => h('div', { class: 'sblk' }, h('h3', null, title), ...k);
-  return h('div', { class: 'scr' }, sheet(ctx, 'mid', head(ctx, t('settings')), h('div', { class: 'sgrid' },
+  return h('div', { class: 'scr' }, sheet(ctx, 'orta', head(ctx, t('settings')), h('div', { class: 'sgrid' },
     blk(t('picture'), row(t('quality'), seg(ctx, t('quality'), (['low', 'medium', 'high', 'ultra'] as const).map(v => ({ v, label: t(`q_${v}`) })), s.quality, v => up({ quality: v }))), tog(t('grain'), 'grain'), slider(t('shake'), 'shake')),
     blk(t('sound'), slider(t('master'), 'master'), slider(t('sfx'), 'sfx'), slider(t('voice'), 'voice'), slider(t('music'), 'music')),
     blk(t('play'), row(t('lang'), seg(ctx, t('lang'), [{ v: 'tr', label: 'Türkçe' }, { v: 'en', label: 'English' }], s.lang, v => up({ lang: v }))), tog(t('edge'), 'edgeScroll'), row(t('bars'), seg(ctx, t('bars'), (['always', 'selected', 'damaged'] as const).map(v => ({ v, label: t(`bar_${v}`) })), s.friendlyBars, v => up({ friendlyBars: v })))))));
@@ -78,9 +78,10 @@ export function settings(ctx: Ctx): HTMLElement {
 // ------------------------------------------------------------------ yardım, künye
 export function help(ctx: Ctx): HTMLElement {
   const { t, lang } = ctx;
-  return h('div', { class: 'scr' }, sheet(ctx, 'wide', head(ctx, t('howTo')), h('div', { class: 'hgrid', tabindex: 0 },
-    h('dl', { class: 'keys' }, KEYS.map(k => h('div', null, h('dt', { html: k.k.map(x => `<kbd>${KEYNAME[x] ? pick(lang, KEYNAME[x]) : x}</kbd>`).join('') }), h('dd', null, pick(lang, k.d))))),
-    h('div', { class: 'hblk' }, HELP.map(b => h('article', null, h('div', { class: 'hi', html: icon(b.icon) }), h('div', null, h('h3', null, pick(lang, b.h)), h('p', null, pick(lang, b.p)))))))));
+  const rules = h('div', { class: 'hblk' }, HELP.map(b => h('article', null, h('div', { class: 'hi', html: icon(b.icon) }), h('div', null, h('h3', null, pick(lang, b.h)), h('p', null, pick(lang, b.p))))));
+  const keys = h('div', { class: 'keys', hidden: true }, KEYS.map(g => h('section', null, h('h3', null, pick(lang, g.h)), h('dl', null, g.rows.map(k => h('div', null, h('dt', { html: k.k.map(x => `<kbd>${KEYNAME[x] ? pick(lang, KEYNAME[x]) : x}</kbd>`).join('') }), h('dd', null, pick(lang, k.d))))))));
+  const tabs = seg(ctx, t('howTo'), [{ v: 'r', label: t('tabPlay') }, { v: 'k', label: t('tabKeys') }], 'r', v => { rules.hidden = v !== 'r'; keys.hidden = v === 'r'; });
+  return h('div', { class: 'scr' }, sheet(ctx, 'wide help', head(ctx, t('howTo'), tabs), h('div', { class: 'body', tabindex: 0 }, rules, keys)));
 }
 export function credits(ctx: Ctx): HTMLElement {
   return h('div', { class: 'scr' }, sheet(ctx, 'wide', head(ctx, ctx.t('credits')), h('p', { class: 'lead' }, ctx.t('made')), h('div', { class: 'cred', tabindex: 0, html: ctx.credits || `<p>${ctx.t('noCredits')}</p>` })));
@@ -94,13 +95,13 @@ export function pause(ctx: Ctx): HTMLElement {
 export function over(ctx: Ctx): HTMLElement {
   const { t, game, lang } = ctx, sim = game.sim; if (!sim) return h('div', { class: 'scr' });
   const me = sim.players[game.me], w = sim.mode.winner, win = w === me?.team, m = sim.mode.id, title = w < 0 ? t('draw') : win ? t('victory') : t('defeat');
-  const rows = sim.players.map(p => h('tr', { class: `f-${p.faction}${p.id === game.me ? ' me' : ''}` }, h('th', { scope: 'row', html: `${emblem(p.faction)}<span>${nm(lang, FACTION[p.faction])}${p.id === game.me ? ` (${t('you')})` : ''}</span>` }), h('td', null, String(p.kills)), h('td', null, String(p.losses)), h('td', null, String(p.built)), sim.points.length ? h('td', null, String(sim.points.filter(q => q.owner === p.id).length)) : null));
-  return h('div', { class: 'scr' }, sheet(ctx, `end ${win ? 'win' : 'lose'}`, h('h2', { class: 'res' }, title), w < 0 ? null : h('p', { class: 'lead' }, t(`${win ? 'win' : 'lose'}_${m}`)),
+  const rows = sim.players.map(p => h('tr', { class: `f-${p.faction}${p.id === game.me ? ' me' : ''}` }, h('th', { scope: 'row', html: `<div>${emblem(p.faction)}<span>${nm(lang, FACTION[p.faction])}${p.id === game.me ? ` (${t('you')})` : ''}</span></div>` }), h('td', null, String(p.kills)), h('td', null, String(p.losses)), h('td', null, String(p.built)), sim.points.length ? h('td', null, String(sim.points.filter(q => q.owner === p.id).length)) : null));
+  return h('div', { class: 'scr' }, sheet(ctx, `end ${win ? 'win' : 'lose'}`, h('h2', { class: 'res' }, title), w < 0 ? null : h('p', { class: 'lead' }, t(m !== 'skirmish' ? `${win ? 'win' : 'lose'}_${m}` : win ? (sim.players.every(p => p.team === me.team || !sim.structure(p.hq)?.alive) ? 'win_skirmish' : 'win_resolve') : sim.structure(me.hq)?.alive ? 'lose_resolve' : 'lose_skirmish')),
     h('table', null, h('thead', null, h('tr', null, h('th', null, t('group')), h('th', null, t('s_kills')), h('th', null, t('s_losses')), h('th', null, t('s_built')), sim.points.length ? h('th', null, t('s_points')) : null)), h('tbody', null, rows)),
     h('footer', null, h('span', null, `${t('duration')}: ${mmss(sim.time)}`), btn(ctx, t('quit'), () => game.quitToMenu()), btn(ctx, t('again'), () => { ctx.go('none'); game.restart(); }, 'go'))));
 }
 export function loading(ctx: Ctx): HTMLElement & { set(p: number, s?: string): void } {
   const line = trace(0, 900, 40, 46, 26), msg = h('p', { class: 'lead' }, ctx.t('loading')), tip = pick(ctx.lang, TIPS[Math.floor(Math.random() * TIPS.length)]);
   const e = h('div', { class: 'scr load' }, sheet(ctx, 'full', h('div', { class: 'lg', html: logo() }), h('div', { class: 'prog', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': 100, html: `<svg viewBox="0 0 900 56" aria-hidden="true"><path class="bg" d="${line}" pathLength="1"/><path class="fg" d="${line}" pathLength="1"/></svg>` }), msg, h('p', { class: 'tipline' }, tip))) as unknown as HTMLElement & { set(p: number, s?: string): void };
-  const fg = e.querySelector<SVGPathElement>('.fg')!, bar = e.querySelector('.prog')!; e.set = (p, s) => { fg.style.strokeDashoffset = String(1 - Math.max(0, Math.min(1, p))); bar.setAttribute('aria-valuenow', String(Math.round(p * 100))); if (s) msg.textContent = s; }; e.set(0); return e;
+  const fg = e.querySelector<SVGPathElement>('.fg')!, bar = e.querySelector('.prog')!; e.set = (p, s) => { (bar as HTMLElement).style.visibility = p < 0 ? 'hidden' : ''; fg.style.strokeDashoffset = String(1 - Math.max(0, Math.min(1, p))); bar.setAttribute('aria-valuenow', String(Math.round(p * 100))); if (s) msg.textContent = s; }; e.set(0); return e;
 }

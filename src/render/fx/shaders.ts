@@ -28,7 +28,7 @@ export const PUFF_VERT = /* glsl */`
 ${COMMON_VERT}
 uniform vec4 uPL[8]; uniform vec3 uPLc[8];
 varying vec2 vP; varying vec3 vW;
-flat varying vec3 vC0, vC1, vC2, vC3, vC4, vC5; flat varying vec4 vA; flat varying vec4 vB; flat varying vec4 vF; flat varying vec2 vHaze;
+flat varying vec3 vC0, vC1, vC2, vC3, vC4, vC5; flat varying vec4 vA; flat varying vec4 vB; flat varying vec4 vF; flat varying vec3 vHaze;
 void main(){
   int i = int(aIdx + .5); vec4 a = D(i, 0), b = D(i, 1);
   float t = uT - a.w, u = t / b.w; if (t < 0. || u >= 1.) { kill(); return; }
@@ -60,7 +60,7 @@ void main(){
   float fade = smoothstep(0., max(g.y, .001), t) * (1. - smoothstep(loop ? .82 : .5, 1., u));
   float frame = loop ? 2.6 + 1.7 * sin(t * .42 + seed * 6.28) + 2.2 * smoothstep(.8, 1., u) : ${ATLAS_ROWS - 1}. * pow(u, .72);
   vA = vec4(col.rgb, col.a * fade * vis); vB = vec4(d.z * exp(-t / max(d.w, .01)) * mix(leak * .3, 1., vis), s, u, seed); vF = vec4(var, frame, float(kind), loop ? smoothstep(.75, 1., u) * .7 : u * u * .55);
-  vHaze.y = floor(g.z) * .1; vHaze.x = clamp((1. - exp(-uHaze.x * max(0., distance(p, cameraPosition) - 40.))) * exp(-max(p.y, 0.) * uHaze.y), 0., .85);
+  vHaze.y = floor(g.z) * .1; vHaze.z = min(st, 2.5); vHaze.x = clamp((1. - exp(-uHaze.x * max(0., distance(p, cameraPosition) - 40.))) * exp(-max(p.y, 0.) * uHaze.y), 0., .85);
   if (vA.a < .003 && vB.x < .02) { kill(); return; }
   gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.);
   vec4 o = projectionMatrix * viewMatrix * vec4(wp + normalize(cameraPosition - p) * s * .6, 1.); gl_Position.z = o.z / o.w * gl_Position.w; // hacmin ön yüzüne kaydır
@@ -70,7 +70,7 @@ export const PUFF_FRAG = /* glsl */`
 precision highp sampler2D;
 uniform sampler2D uA, uB, uHgt, uNoise, uDepth; uniform float uMapSize, uT, uUnderground, uSoftOn, uBlend; uniform vec2 uNF, uRes; uniform vec3 uHazeColor;
 varying vec2 vP; varying vec3 vW;
-flat varying vec3 vC0, vC1, vC2, vC3, vC4, vC5; flat varying vec4 vA; flat varying vec4 vB; flat varying vec4 vF; flat varying vec2 vHaze;
+flat varying vec3 vC0, vC1, vC2, vC3, vC4, vC5; flat varying vec4 vA; flat varying vec4 vB; flat varying vec4 vF; flat varying vec3 vHaze;
 ${BLACKBODY}
 void main(){
   float r2 = dot(vP, vP); if (r2 > 1.) discard;
@@ -83,8 +83,8 @@ void main(){
     vec2 uv = (vP / 1.04 * .5 + .5); float f0 = floor(vF.y), f1 = min(f0 + 1., ${ATLAS_ROWS - 1}.), ff = vF.y - f0; vec2 inv = vec2(1. / ${ATLAS_COLS}., 1. / ${ATLAS_ROWS}.);
     vec4 A = texture2D(uA, (uv + vec2(vF.x, f0)) * inv), B = texture2D(uB, (uv + vec2(vF.x, f0)) * inv);
     if (uBlend > .5) { vec2 u1 = (uv + vec2(vF.x, f1)) * inv; A = mix(A, texture2D(uA, u1), ff); B = mix(B, texture2D(uB, u1), ff); }
-    vec4 n = texture2D(uNoise, vP * .16 * (.6 + .12 * vB.y) + vB.w * vec2(3.1, 7.7) + vec2(0., -uT * .012));
-    float er = vF.w; float a0 = A.a * (.66 + .68 * n.r); al = clamp((a0 - er * .9) / vHaze.y, 0., 1.); al = al * al * (3. - 2. * al) * vA.a;
+    vec4 n = texture2D(uNoise, vP * vec2(1., vHaze.z) * .16 * (.6 + .12 * vB.y) + vB.w * vec2(3.1, 7.7) + vec2(0., -uT * .012));
+    float er = vF.w; float a0 = A.a * (.66 + .68 * n.r) - (vHaze.z - 1.) * .32 * smoothstep(-.2, 1., vP.y) * n.b; al = clamp((a0 - er * .9) / vHaze.y, 0., 1.); al = al * al * (3. - 2. * al) * vA.a;
     al = pow(max(al, 0.), mix(1., 1.4, 1. - part)) * part;
     lit = A.r * vC0 + A.g * vC1 + A.b * vC2 + B.r * vC3 + B.g * vC4 + B.b * vC5;
     lit *= vA.rgb * (.86 + .28 * n.g);
@@ -95,7 +95,7 @@ void main(){
     vec2 wq = texture2D(uNoise, q * .8 + sd).rg - .5; float n = texture2D(uNoise, q * 1.3 + sd + wq * .22).r * .75 + texture2D(uNoise, q * 3.1 - sd + wq * .1).g * .35;
     float x = vP.x + wq.x * 1.1 * y; float wid = .62 * pow(max(1. - y, 0.), .75) * smoothstep(-.02, .22, y) + .02;
     float f = (1. - abs(x) / wid) * .95 + (n - .56) * 2.3 - y * .42 ; f *= smoothstep(1., .8, abs(vP.x)) ; f = clamp(f, 0., 1.);
-    float T = f * (1.18 - y * .45) * vB.x; em = fireCol(T) * 2.6 * smoothstep(0., .12, f); al = smoothstep(.02, .4, f) * .35 * vA.a; lit = vec3(.02); em *= vA.a * part; al *= part;
+    float T = (.36 + .62 * f - y * .16) * vB.x; em = fireCol(T) * 1.5 * smoothstep(0., .22, f); al = smoothstep(.02, .5, f) * .45 * vA.a; lit = vec3(.02); em *= vA.a * part; al *= part;
   }
   lit = mix(lit, uHazeColor * .9, vHaze.x); em *= 1. - vHaze.x * .6;
   vec3 c = lit * al + em; float k = max(al, clamp(max(c.r, max(c.g, c.b)), 0., 1.)); if (k < .004) discard;
@@ -141,7 +141,7 @@ void main(){
   float I = 0., core = 0.; int k = int(vB.x + .5); float r = length(vP);
   if (k == 0) { float g = max(0., 1. - r); I = g * g * (.55 + 2.2 * g * g * g); core = g * g * g * g; }
   else if (k == 1) { float y = vP.y * .5 + .5; I = (1. - abs(vP.x)) * y * y; I *= smoothstep(1., .85, abs(vP.y)) * 1.4; core = I * y * .8; }
-  else if (k == 2) { float y = vP.y * .5 + .5, x = 1. - abs(vP.x); I = x * x * (.08 + y * y * 1.1) * smoothstep(1., .94, y); core = I * smoothstep(.45, .95, y); }
+  else if (k == 2) { float y = vP.y * .5 + .5, x = 1. - abs(vP.x); I = x * (.05 + y * y * 1.1) * smoothstep(1., .94, y); core = x * x * smoothstep(.7, .97, y) * .5; }
   else if (k == 3) { // yıldız biçimli namlu parlaması
     float a = atan(vP.y, vP.x), n = texture2D(uNoise, vec2(a * .16 + vB.y * 5., vB.y)).a, nn = vB.w; float ray = pow(abs(cos(a * nn * .5 + vB.y * 6.28)), 9.) * (.55 + .7 * texture2D(uNoise, vec2(floor(a * nn / 6.283 + .5) * .37, vB.y)).a);
     float g = max(0., 1. - r); I = smoothstep(1., 0., r / (.16 + .84 * ray)) * 1.1 + g * g * g * 1.8; core = pow(g, 5.) * 2.; }

@@ -24,10 +24,13 @@ class Buf<T extends Float32Array | Uint8Array | Int8Array | Uint32Array> {
   room(k: number): void { if (this.n + k > this.a.length) { const b = new (this.a.constructor as any)(this.a.length * 2) as T; b.set(this.a as any); this.a = b; } }
 }
 
+const mkSet = () => ({ P: new Buf(new Float32Array(48000)), N: new Buf(new Int8Array(64000)), C: new Buf(new Float32Array(48000)), M: new Buf(new Uint8Array(64000)), V: new Buf(new Float32Array(48000)), X: new Buf(new Uint8Array(64000)), I: new Buf(new Uint32Array(48000)), nv: 0 });
+
 export class BB {
-  private P = new Buf(new Float32Array(48000)); private N = new Buf(new Int8Array(64000)); private C = new Buf(new Float32Array(48000));
-  private M = new Buf(new Uint8Array(64000)); private V = new Buf(new Float32Array(48000)); private X = new Buf(new Uint8Array(64000)); private I = new Buf(new Uint32Array(48000));
-  private nv = 0; private stack: number[][] = [];
+  /** 0: dış kabuk (hep çizilir), 1: iç/hasar parçaları (yalnız kesit ya da hasarda çizilir) */
+  private sets = [mkSet(), mkSet()]; private cs = this.sets[0];
+  sect(i: 0 | 1): this { this.cs = this.sets[i]; return this; }
+  private stack: number[][] = [];
   /** 3x4 dönüşüm (satır öncelikli) */
   private t = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0];
   private st = { c: 0xffffff, slot: 0, kind: 0, rough: 0.9, metal: 0, emis: 0, smin: 0, smax: 1 };
@@ -51,7 +54,7 @@ export class BB {
 
   /** CCW dörtgen (yerel koordinat). */
   quad(ax: number, ay: number, az: number, bx: number, by: number, bz: number, cx: number, cy: number, cz: number, dx: number, dy: number, dz: number, shA = 1, shB = 1): void {
-    const { P, N, C, M, V, X, I, t, st } = this; P.room(12); N.room(16); C.room(12); M.room(16); V.room(12); X.room(16); I.room(6);
+    const q = this.cs, { P, N, C, M, V, X, I } = q, { t, st } = this; P.room(12); N.room(16); C.room(12); M.room(16); V.room(12); X.room(16); I.room(6);
     const put = (x: number, y: number, z: number, o: number) => { P.a[P.n + o] = t[0] * x + t[1] * y + t[2] * z + t[3]; P.a[P.n + o + 1] = t[4] * x + t[5] * y + t[6] * z + t[7]; P.a[P.n + o + 2] = t[8] * x + t[9] * y + t[10] * z + t[11]; };
     put(ax, ay, az, 0); put(bx, by, bz, 3); put(cx, cy, cz, 6); put(dx, dy, dz, 9);
     const a = P.a, o = P.n; const ux = a[o + 6] - a[o], uy = a[o + 7] - a[o + 1], uz = a[o + 8] - a[o + 2], vx = a[o + 9] - a[o + 3], vy = a[o + 10] - a[o + 4], vz = a[o + 11] - a[o + 5];
@@ -66,7 +69,7 @@ export class BB {
       V.a[V.n++] = pv[0]; V.a[V.n++] = pv[1]; V.a[V.n++] = pv[2];
       X.a[X.n++] = x0; X.a[X.n++] = x1; X.a[X.n++] = x2; X.a[X.n++] = st.kind;
     }
-    P.n += 12; const v = this.nv; const J = I.a, k = I.n; J[k] = v; J[k + 1] = v + 1; J[k + 2] = v + 2; J[k + 3] = v; J[k + 4] = v + 2; J[k + 5] = v + 3; I.n += 6; this.nv += 4;
+    P.n += 12; const v = q.nv; const J = I.a, k = I.n; J[k] = v; J[k + 1] = v + 1; J[k + 2] = v + 2; J[k + 3] = v; J[k + 4] = v + 2; J[k + 5] = v + 3; I.n += 6; q.nv += 4;
   }
   private autoPivot(x: number, y: number, z: number): void { if (!this.piv) { const t = this.t; this.cur[0] = t[0] * x + t[1] * y + t[2] * z + t[3]; this.cur[1] = t[4] * x + t[5] * y + t[6] * z + t[7]; this.cur[2] = t[8] * x + t[9] * y + t[10] * z + t[11]; this.prnd = this.rng.next(); } }
 
@@ -120,11 +123,11 @@ export class BB {
     }
     return this;
   }
-  get vertexCount(): number { return this.nv; }
-  build(): THREE.BufferGeometry {
-    const g = new THREE.BufferGeometry(), n = this.nv, A = (b: { a: any }, k: number, norm = false) => new THREE.BufferAttribute(b.a.slice(0, n * k), k, norm);
-    g.setAttribute('position', A(this.P, 3)); g.setAttribute('normal', A(this.N, 4, true)); g.setAttribute('color', A(this.C, 3)); g.setAttribute('aMat', A(this.M, 4, true)); g.setAttribute('aPiv', A(this.V, 3)); g.setAttribute('aFx', A(this.X, 4, true));
-    g.setIndex(new THREE.BufferAttribute(this.I.a.slice(0, this.I.n), 1)); g.computeBoundingSphere(); return g;
+  get vertexCount(): number { return this.sets[0].nv + this.sets[1].nv; }
+  build(sect: 0 | 1 = 0): THREE.BufferGeometry {
+    const o = this.sets[sect], g = new THREE.BufferGeometry(), n = o.nv, A = (b: { a: any }, k: number, norm = false) => new THREE.BufferAttribute(b.a.slice(0, n * k), k, norm);
+    g.setAttribute('position', A(o.P, 3)); g.setAttribute('normal', A(o.N, 4, true)); g.setAttribute('color', A(o.C, 3)); g.setAttribute('aMat', A(o.M, 4, true)); g.setAttribute('aPiv', A(o.V, 3)); g.setAttribute('aFx', A(o.X, 4, true));
+    g.setIndex(new THREE.BufferAttribute(o.I.a.slice(0, o.I.n), 1)); g.computeBoundingSphere(); return g;
   }
 }
 function pick(o: BoxOpts): Partial<{ c: number; slot: number; kind: number; rough: number; metal: number; emis: number; smin: number; smax: number }> {

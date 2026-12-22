@@ -42,7 +42,7 @@ export class Mixer {
     const G = (v: number, to?: AudioNode) => { const g = c.createGain(); g.gain.value = v; if (to) g.connect(to); return g; };
     // çıkış: sınırlayıcı → yumuşak kırpıcı (tavan 0.97)
     const clip = c.createWaveShaper(), n = 2049, cv = new Float32Array(n); for (let i = 0; i < n; i++) { const x = (i / (n - 1) * 2 - 1) * 2, a = Math.abs(x); cv[i] = Math.sign(x) * (a < 0.72 ? a : 0.72 + 0.25 * Math.tanh((a - 0.72) / 0.25)); } clip.curve = cv; clip.connect(c.destination);
-    const pre = G(0.5 * 0.77, clip), lim = c.createDynamicsCompressor(); lim.threshold.value = -5; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.001; lim.release.value = 0.09; lim.connect(pre); // 0.77: düğümün otomatik telafi kazancını geri alır
+    const pre = G(0.5 * 0.9, clip), lim = c.createDynamicsCompressor(); lim.threshold.value = -5; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.001; lim.release.value = 0.09; lim.connect(pre); // düğümün otomatik telafi kazancının (~1.39) çoğunu geri alır
     this.master = G(0.8, lim); this.sfx = G(1, this.master); this.voice = G(1, this.master); this.ui = G(0.5, this.master); this.musicF = c.createBiquadFilter(); this.musicF.type = 'lowpass'; this.musicF.frequency.value = 18000; this.musicF.connect(this.master); this.music = G(1, this.musicF);
     const comp = c.createDynamicsCompressor(); comp.threshold.value = -20; comp.knee.value = 14; comp.ratio.value = 3.2; comp.attack.value = 0.004; comp.release.value = 0.2; comp.connect(G(0.62, this.sfx));
     this.world = G(1, comp); this.duckF = c.createBiquadFilter(); this.duckF.type = 'lowpass'; this.duckF.frequency.value = 20000; this.duckF.connect(this.world); this.duckG = G(1, this.duckF); this.big = G(1, this.world); this.amb = G(0.5, this.duckG);
@@ -72,7 +72,7 @@ export class Mixer {
   }
   /** Büyük patlama: dünya kısılır ve boğulur, sonra açılır. k 0..1 */
   duck(k: number, delay = 0): void {
-    const t = this.c.currentTime + delay + 0.03, g = this.duckG.gain, f = this.duckF.frequency, hold = 0.1 + k * 0.35, back = 0.18 + k * 0.4; g.cancelScheduledValues(t); g.setTargetAtTime(1 - 0.72 * k, t, 0.02); g.setTargetAtTime(1, t + hold, back); f.cancelScheduledValues(t); f.setTargetAtTime(20000 * Math.pow(0.05, k), t, 0.02); f.setTargetAtTime(20000, t + hold, back * 1.4); const m = this.music.gain; void m;
+    const t = this.c.currentTime + delay + 0.03, g = this.duckG.gain, f = this.duckF.frequency, hold = 0.1 + k * 0.35, back = 0.18 + k * 0.4; g.cancelScheduledValues(t); g.setTargetAtTime(1 - 0.72 * k, t, 0.02); g.setTargetAtTime(1, t + hold, back); f.cancelScheduledValues(t); f.setTargetAtTime(20000 * Math.pow(0.05, k), t, 0.02); f.setTargetAtTime(20000, t + hold, back * 1.4);
   }
   /** Hafif kulak çınlaması: iki yakın ince ton, çok düşük düzey */
   ring(k: number): void {

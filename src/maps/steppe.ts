@@ -20,14 +20,14 @@ export function steppe(o: BuildOpts): MapData {
   for (let i = 0; i < balka.length; i += 3) k.hill(balka[i][0], balka[i][1], 9, 9, -0.52 * Math.min(1, i / 14, (balka.length - i) / 14));
 
   k.paint((x, z) => { const n = fbm(x * 0.05, z * 0.05, 3, 11); return n > 0.7 ? S.Dirt : S.Grass; });
-  k.start(27, 128, 0); k.start(181, 80, Math.PI); k.start(101, 181, -Math.PI / 2);
+  k.start(27, 128, 0); k.start(181, 80, Math.PI); k.start(110, 181, -Math.PI / 2);
 
   // --- yollar
   const dirt = { ragged: 0.8, grade: 8, shoulder: 1.2, patch: [S.Mud, 0.66] as [S, number] };
   const main = k.road(curve([[0, 147], [27, 145], [52, 133], [78, 117], [104, 104], [130, 91], [156, 75], [181, 63], [208, 61]]), 6.4, S.Dirt, dirt);
-  const ns = k.road(curve([[90, 0], [93, 20], [98, 40], [101, 62], [103, 84], [104, 104], [103, 122], [108, 144], [119, 164], [121, 186], [116, 208]]), 5.4, S.Dirt, dirt);
+  const ns = k.road(curve([[90, 0], [93, 20], [98, 40], [101, 62], [103, 84], [104, 104], [103, 122], [109, 144], [122, 164], [130, 185], [128, 208]]), 5.4, S.Dirt, dirt);
   k.road(curve([[44, 138], [47, 116], [36, 94], [23, 72], [28, 46], [50, 32], [78, 30], [98, 38], [122, 31], [146, 34], [164, 45], [172, 66]]), 5, S.Dirt, dirt);
-  k.road(curve([[164, 70], [163, 92], [172, 114], [185, 136], [180, 162], [158, 176], [134, 176], [119, 168], [96, 158], [70, 160], [50, 164], [36, 143]]), 5, S.Dirt, dirt);
+  k.road(curve([[164, 70], [163, 92], [172, 114], [185, 136], [180, 162], [158, 176], [138, 176], [121, 163], [98, 157], [70, 160], [50, 164], [36, 143]]), 5, S.Dirt, dirt);
   k.smoothRoads();
 
   // --- parseller: sürülü tarla ile anız dönüşümlü
@@ -84,6 +84,7 @@ export function steppe(o: BuildOpts): MapData {
     k.belt([g(-20, 41), g(33, 41)], TREES, { rows: 2, step: 2.8, under: UNDER, underP: 0.45, hole: 0.3 });
     k.belt([g(70, -62), g(70, 44)], TREES, { rows: 2, step: 2.9, under: UNDER, hole: 0.22 }); k.belt([g(38, -45), g(68, -45)], TREES, { rows: 2, step: 3, under: UNDER, underP: 0.5, hole: 0.25 });
     k.belt([g(-27, 81), g(32, 81)], TREES, { rows: 2, step: 3, under: UNDER, hole: 0.22 }); k.belt([g(30, 46), g(30, 84)], TREES, { rows: 2, step: 3, under: UNDER, underP: 0.4, hole: 0.25 });
+    k.belt([g(46, -67), g(94, -67)], TREES, { rows: 2, step: 3, under: UNDER, underP: 0.35, hole: 0.24 }); k.belt([g(-8, -120), g(-8, -86)], TREES, { rows: 2, step: 3, under: UNDER, underP: 0.35, hole: 0.24 }); k.belt([g(-102, 45), g(-58, 45)], TREES, { rows: 2, step: 3, under: UNDER, underP: 0.35, hole: 0.24 });
     k.belt([g(38, 44), g(66, 44)], TREES, { rows: 1, step: 2.8, under: UNDER, underP: 0.6, hole: 0.25 });
   }
   // --- küçük korular, balka çalıları, anız balyaları

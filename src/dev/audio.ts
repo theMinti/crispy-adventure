@@ -1,14 +1,81 @@
-// Ses tezgâhı. ?sheet=rifle_w,ex_he → spektrogram tablosu; ?bank → yalnız ölçüm.
-import { Bank } from '../audio/bank'; import { measure, similarity, drawCell, type Meas } from '../audio/analyze';
+// Ses tezgâhı. Parametresiz: düğmeli sayfa + canlı çatışma. ?sheet=rifle_w,ex_he&cols=6 → spektrogram tablosu; ?mix=battle → tüm motorun çevrimdışı karışımı; ?bank → yalnız ölçüm işlevleri (src/audio/test.mjs kullanır).
+import * as THREE from 'three';
+import { AudioEngine } from '../audio/index'; import { Bank } from '../audio/bank'; import { measure, stft, drawCell, type Meas } from '../audio/analyze';
+import type { FrameCtx } from '../render/shared/env'; import type { ProjectileKind, Projectile, SimEvent, VoiceLine, WeaponId } from '../core/types'; import { mockMap, mockSim, type MockSim } from './mock';
 const q = new URLSearchParams(location.search), W = window as unknown as Record<string, unknown>; document.body.style.cssText = 'margin:0;background:#1a1c1e;color:#ddd;font:12px monospace';
-const bank = new Bank(); W.__bank = bank;
-async function build(names: string[]): Promise<Meas[]> {
-  names.forEach(n => bank.want(n)); await bank.idle(); const out: Meas[] = []; for (const n of names) { const rc = bank.recipe(n)!; for (let v = 0; v < rc.n; v++) out.push(measure(n, v, bank.get(n, v)!, !!rc.loop)); } return out;
+
+// ---------------------------------------------------------------- banka ölçümü
+let bank: Bank | null = null; const B = () => (bank ??= new Bank());
+async function build(names: string[]): Promise<Meas[]> { const b = B(); names.forEach(n => b.want(n)); await b.idle(); return names.flatMap(n => { const rc = b.recipe(n)!; return Array.from({ length: rc.n }, (_, v) => measure(n, v, b.get(n, v)!, !!rc.loop)); }); }
+W.__measure = async (names?: string[]) => { const a = performance.now(), m = await build(names ?? B().names()); return { ms: performance.now() - a, stats: B().stats, m }; };
+/** Maç açılışı: silah + çekirdek sesler ne kadar sürede hazır, ana iş parçacığı en çok ne kadar takılıyor */
+W.__boot = async () => {
+  const g = new Bank(), G0 = ['rifle_w', 'rifle_e', 'rifle_r', 'lmg', 'hmg', 'dmr', 'smg', 'coax', 'autocannon', 'cannon']; let gt = performance.now(); G0.forEach(n => g.want(n)); await g.idle(); const only = performance.now() - gt; gt = g.stats.seconds;
+  const b = new Bank(), guns = ['rifle_w', 'rifle_e', 'rifle_r', 'lmg', 'hmg', 'dmr', 'smg', 'coax', 'autocannon', 'cannon'], t0 = performance.now(); let last = t0, block = 0, stop = false; const beat = () => { const n = performance.now(); block = Math.max(block, n - last); last = n; if (!stop) setTimeout(beat, 0); }; beat(); b.startMatch('west'); const sync = performance.now() - t0; let first = 0, full = 0;
+  while (!full) { await new Promise(r => setTimeout(r, 4)); if (!first && guns.every(n => b.ready(n))) first = performance.now() - t0; if (guns.every(n => b.count(n) >= b.recipe(n)!.n)) full = performance.now() - t0; } await b.idle(); stop = true; return { only, onlySec: gt, sync, first, full, all: performance.now() - t0, block, mb: b.stats.bytes / 1e6, n: b.stats.count, failed: b.stats.failed };
+};
+
+// ---------------------------------------------------------------- motor karışımı
+function makeCtx(sim: MockSim, dist = 60, ug = false): FrameCtx {
+  const camera = new THREE.PerspectiveCamera(26, 16 / 9, 1, 600), focus = new THREE.Vector3(48, sim.terrain.heightAt(48, 48), 48); camera.position.set(focus.x, focus.y + Math.sin(0.85) * dist, focus.z + Math.cos(0.85) * dist); camera.lookAt(focus); camera.updateMatrixWorld(); // kamera güneyde: ekran sağı = +X
+  return { dt: 0.05, simDt: 0.05, time: 0, alpha: 1, sim, viewer: 0, reveal: false, camera, focus, viewRadius: dist * 0.62, underground: ug, quality: 'high' };
 }
-W.__measure = async (names?: string[]) => { const l = names ?? bank.names(); const a = performance.now(), m = await build(l); return { ms: performance.now() - a, stats: bank.stats, m }; };
-W.__sim = (a: Meas, b: Meas) => similarity(a, b);
+const R = Math.random, guns: WeaponId[] = ['rifle_w', 'rifle_e', 'rifle_r', 'lmg', 'lmg', 'hmg', 'dmr', 'smg', 'coax', 'autocannon'];
+const shot = (weapon: WeaponId, x: number, z: number, tx: number, tz: number, layer: 0 | 1 = 0): SimEvent => ({ t: 'shot', weapon, unit: 1, faction: 'west', x, y: 1.4, z, tx, ty: 1, tz, hit: (['ground', 'wall', 'armor', 'flesh', 'sandbag', 'wood', 'none'] as const)[Math.floor(R() * 7)], tracer: false, layer });
+const boom = (kind: Extract<SimEvent, { t: 'explosion' }>['kind'], size: number, x: number, z: number, layer: 0 | 1 = 0): SimEvent => ({ t: 'explosion', kind, size, x, y: 0, z, surface: 1, layer });
+let pid = 1; function shell(sim: MockSim, kind: ProjectileKind, x: number, y: number, z: number, tx: number, tz: number, T: number): void { (sim.projectiles as Projectile[]).push({ id: pid++, kind, faction: 'east', player: 1, x, y, z, px: x, py: y, pz: z, vx: (tx - x) / T, vy: -y / T, vz: (tz - z) / T, tx, ty: 0, tz, age: 0, life: T, alive: true, weapon: null, source: -1, layer: 0 }); }
+/** ağır çatışma: saniyede ~45 atış, patlamalar, jet, füze, FPV, telsiz */
+function battle(sim: MockSim, t: number, dt: number, ev: SimEvent[]): void {
+  for (let i = 0; i < 45 * dt || R() < (45 * dt) % 1; i++) { const x = 10 + R() * 76, z = 25 + R() * 46; ev.push(shot(guns[Math.floor(R() * guns.length)], x, z, 96 - x, z + R() * 10 - 5)); if (i > 6) break; }
+  if (R() < dt * 1.6) ev.push(boom((['frag', 'he', 'at', 'fpv', 'cookoff', 'ied'] as const)[Math.floor(R() * 6)], 1 + R() * 4, 20 + R() * 56, 25 + R() * 46)); if (R() < dt * 0.8) ev.push({ t: 'launch', weapon: (['cannon', 'rpg', 'atgm', 'mortar82', 'howitzer', 'mlrs', 'rocketpod'] as WeaponId[])[Math.floor(R() * 7)], unit: 1, x: 15 + R() * 66, y: 1, z: 25 + R() * 46, dx: 1, dy: 0, dz: 0, layer: 0 });
+  if (R() < dt * 0.9) { const u = sim.units[Math.floor(R() * 24)]; ev.push({ t: 'voice', unit: u.id, line: (['contact', 'move', 'reload', 'mandown', 'incoming', 'drone', 'attack', 'medic'] as VoiceLine[])[Math.floor(R() * 8)], x: u.x, y: u.y, z: u.z }); }
+  if (Math.abs(t - 6) < dt / 2) shell(sim, 'jet', -40, 30, 40, 140, 56, 4.4); if (Math.abs(t - 8.5) < dt / 2) for (let i = 0; i < 3; i++) ev.push(boom('bomb', 6.5, 40 + i * 9, 48)); if (Math.abs(t - 11) < dt / 2) shell(sim, 'ballistic', 48, 160, -60, 52, 46, 3); if (Math.abs(t - 14) < dt / 2) { ev.push(boom('missile', 10, 52, 46)); ev.push({ t: 'collapse', structure: sim.structures[0].id, x: 40, y: 0, z: 52 }); }
+  if (R() < dt * 0.5) shell(sim, 'mortar', 0, 40, 0, 30 + R() * 36, 30 + R() * 36, 2);
+}
+function advance(sim: MockSim, dt: number): void { sim.step(dt); const P = sim.projectiles as Projectile[]; for (let i = P.length - 1; i >= 0; i--) { const p = P[i]; p.px = p.x; p.py = p.y; p.pz = p.z; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.age += dt; if (p.age >= p.life) P.splice(i, 1); } const f = sim.units.find(u => u.type === 'fpv'); if (f) { f.speed = 17; f.x = 48 + Math.cos(sim.time * 0.5) * 45; f.z = 48 + Math.sin(sim.time * 0.9) * 40; } const tk = sim.units.find(u => u.type === 'tank'); if (tk) tk.speed = 3 + 3 * Math.sin(sim.time * 0.4); }
+interface Scene { dur: number; dist?: number; ug?: boolean; music?: Parameters<AudioEngine['setMusic']>[0]; vol?: [number, number, number, number]; fill?: boolean; /** ortam sesi kapalı: tek sesi yalıtılmış ölç */ dry?: boolean; over?: Parameters<typeof mockMap>[1]; run?: (e: AudioEngine, sim: MockSim, t: number, dt: number, ev: SimEvent[], c: FrameCtx) => void }
+const once = (t: number, at: number, dt: number) => Math.abs(t - at) < dt / 2, SFX: [number, number, number, number] = [1, 1, 0, 0];
+const SCENES: Record<string, Scene> = {
+  battle: { dur: 24, vol: [1, 1, 1, 1], run: (_e, s, t, dt, ev) => { if (t < 18) battle(s, t, dt, ev); } },
+  battle_far: { dur: 12, dist: 150, vol: [1, 1, 1, 1], run: (_e, s, t, dt, ev) => battle(s, t, dt, ev) },
+  calm: { dur: 30, dist: 45, vol: [0.8, 0.9, 0.6, 0.8] }, rain_urban: { dur: 8, vol: SFX, fill: false, over: { biome: 'urban', weather: 'rain', time: 'night' } }, night: { dur: 8, vol: SFX, fill: false, over: { biome: 'forest', time: 'night' } },
+  under: { dur: 10, ug: true, vol: SFX, fill: false, run: (_e, _s, t, dt, ev) => { if (R() < dt * 9) ev.push(shot('rifle_r', 30 + R() * 36, 48, 60, 48, 1)); if (once(t, 5, dt)) ev.push(boom('he', 4, 55, 48, 0)); } },
+  m_menu: { dur: 36, music: 'menu', vol: [1, 0, 1, 0] }, m_calm: { dur: 34, music: 'calm', vol: [1, 0, 1, 0] }, m_tension: { dur: 24, vol: [1, 0, 1, 0], run: (e, _s, t, dt) => { if (once(t, dt, dt)) e.setMusic('tension'); } }, m_combat: { dur: 24, vol: [1, 0, 1, 0], run: (e, _s, t, dt) => { if (once(t, dt, dt)) e.setMusic('combat'); } },
+  m_victory: { dur: 9, vol: [1, 0, 1, 0], run: (e, _s, t, dt) => { if (once(t, dt, dt)) e.setMusic('victory'); } }, m_defeat: { dur: 10, vol: [1, 0, 1, 0], run: (e, _s, t, dt) => { if (once(t, dt, dt)) e.setMusic('defeat'); } },
+  left: { dry: true, dur: 1.5, vol: SFX, fill: false, run: (_e, _s, t, dt, ev) => { if (once(t, 0.5, dt)) ev.push(shot('rifle_w', 14, 48, 14, 40)); } }, right: { dry: true, dur: 1.5, vol: SFX, fill: false, run: (_e, _s, t, dt, ev) => { if (once(t, 0.5, dt)) ev.push(shot('rifle_w', 82, 48, 82, 40)); } },
+  near: { dry: true, dur: 2, dist: 40, vol: SFX, fill: false, run: (_e, _s, t, dt, ev) => { if (once(t, 0.5, dt)) ev.push(boom('he', 4, 50, 48)); } }, distant: { dry: true, dur: 3, dist: 140, vol: SFX, fill: false, run: (_e, _s, t, dt, ev) => { if (once(t, 0.5, dt)) ev.push(boom('he', 4, 48, -60)); } },
+  paused: { dur: 6, vol: SFX, run: (e, s, t, dt, ev) => { battle(s, t, dt, ev); if (once(t, 2.5, dt)) e.suspend(true); } }, auto: { dur: 60, vol: [1, 0, 1, 0], run: (_e, _s, t, dt, ev) => { if (t > 6 && t < 26 && R() < dt * 32) ev.push(shot('lmg', 40, 48, 60, 48)); } },
+  fpv: { dry: true, dur: 6, dist: 45, vol: SFX, fill: false, run: () => { } },
+};
+async function mix(name: string): Promise<{ buf: AudioBuffer; maxVoices: number; states: string[]; jsMs: number; steps: number }> {
+  const S = SCENES[name], dt = 0.05, sim = mockSim(mockMap(96, S.over), S.fill !== false), c = new OfflineAudioContext(2, Math.ceil(S.dur * 44100), 44100), e = new AudioEngine(c, B()), fc = makeCtx(sim, S.dist, S.ug); if (name === 'fpv') { const u = mockSim(mockMap(96), true).units.find(x => x.type === 'fpv')!; u.player = 1; sim.units.push(u); }
+  const v = S.vol ?? [1, 1, 1, 1]; e.setVolumes({ master: v[0], sfx: v[1], music: v[2], voice: v[3] }); e.init(sim); e.loops!.ambient = !S.dry; if (S.music) e.setMusic(S.music); await e.bank.idle(); if (S.fill !== false || S.over) { for (const n of ['a_wind', 'a_rain', 'a_night', 'a_day', 'a_cave']) e.bank.want(n); await e.bank.idle(); }
+  let max = 0, js = 0, k = 0; const states: string[] = []; const step = () => { const t0 = performance.now(), t = k * dt, ev: SimEvent[] = []; if (name === 'fpv') { const u = sim.units[0]; sim.time += dt; u.pz = u.z; u.py = u.y; u.z = 48 - 80 + t * 17; u.x = 50; u.y = Math.max(1, 9 - Math.max(0, t - 3.5) * 6); u.speed = 17; } else advance(sim, dt); S.run?.(e, sim, t, dt, ev, fc); fc.time = sim.time; for (const x of ev) e.onEvent(x, fc); e.update(fc); js += performance.now() - t0; max = Math.max(max, e.voices()); const st = e.music!.state; if (states[states.length - 1]?.split('@')[0] !== st) states.push(`${st}@${t.toFixed(1)}`); };
+  await new Promise<void>((ok, no) => { step(); const next = () => { k++; const t = k * dt; if (t >= S.dur - 0.01) return; c.suspend(t).then(() => { step(); next(); void c.resume(); }, no); }; next(); c.startRendering().then(b => { (W as { __buf?: AudioBuffer }).__buf = b; ok(); }, no); }); return { buf: (W as { __buf?: AudioBuffer }).__buf!, maxVoices: max, states, jsMs: js, steps: k };
+}
+W.__scenes = Object.keys(SCENES);
+W.__mix = async (name: string) => {
+  const r = await mix(name), b = r.buf, L = b.getChannelData(0), Rr = b.getChannelData(1), m = measure(name, 0, b); let el = 0, er = 0, tail = 0, jump = 0; const n = L.length; for (let i = 0; i < n; i++) { el += L[i] * L[i]; er += Rr[i] * Rr[i]; if (i > n * 0.75) tail += L[i] * L[i]; if (i) jump = Math.max(jump, Math.abs(L[i] - L[i - 1])); } // saniyelik RMS (dB)
+  const sec: number[] = []; for (let s = 0; s + 44100 <= n; s += 44100) { let a = 0; for (let i = s; i < s + 44100; i++) a += L[i] * L[i]; sec.push(Math.round(10 * Math.log10(a / 44100 + 1e-10))); } let on = -1; for (let i = 0; i < n && on < 0; i++) if (Math.abs(L[i]) + Math.abs(Rr[i]) > 0.02) on = i / 44100;
+  return { name, peak: m.peak, rms: m.rms, dc: m.dc, nan: m.nan, clip: m.clip, centroid: m.centroid, low: m.low, high: m.high, lr: 10 * Math.log10((el + 1e-9) / (er + 1e-9)), tail: 10 * Math.log10(tail / (n / 4) + 1e-10), jump, onset: on, sec, maxVoices: r.maxVoices, states: r.states, jsMs: r.jsMs / r.steps };
+};
+
+// ---------------------------------------------------------------- görünümler
 if (q.has('sheet')) {
-  const names = q.get('sheet')!.split(','), all = +(q.get('v') ?? 1), cells: [string, number][] = names.flatMap(n => Array.from({ length: Math.min(all, bank.recipe(n)?.n ?? 0) }, (_, v) => [n, v] as [string, number])); await build(names);
-  const cols = +(q.get('cols') ?? 6), cw = Math.floor(innerWidth / cols), ch = +(q.get('h') ?? 170), cv = document.createElement('canvas'); cv.width = innerWidth; cv.height = Math.ceil(cells.length / cols) * ch; document.body.append(cv); const c = cv.getContext('2d')!; cells.forEach(([n, v], i) => drawCell(c, (i % cols) * cw + 1, Math.floor(i / cols) * ch + 1, cw - 3, ch - 3, bank.get(n, v)!, `${n}#${v}`)); W.__ready = true;
-} else if (q.has('bank')) W.__ready = true;
-else W.__ready = true;
+  const b = B(), names = q.get('sheet')!.split(','), all = +(q.get('v') ?? 1); await build(names); const cells = names.flatMap(n => Array.from({ length: Math.min(all, b.recipe(n)?.n ?? 0) }, (_, v) => [n, v] as [string, number]));
+  sheet(cells.map(([n, v]) => [b.get(n, v)!, `${n}#${v}`])); W.__ready = true;
+} else if (q.has('mix')) { const out: [AudioBuffer, string][] = []; for (const n of q.get('mix')!.split(',')) { const r = await mix(n); out.push([r.buf, `${n} [${r.states.join(' ')}] ses:${r.maxVoices}`]); } sheet(out); W.__ready = true; }
+else if (q.has('bank')) W.__ready = true; else { page(); W.__ready = true; }
+function sheet(cells: [AudioBuffer, string][]): void { const cols = +(q.get('cols') ?? 6), cw = Math.floor(innerWidth / cols), ch = +(q.get('h') ?? 170), cv = document.createElement('canvas'); cv.width = innerWidth; cv.height = Math.ceil(cells.length / cols) * ch; document.body.append(cv); const c = cv.getContext('2d')!; cells.forEach(([b, l], i) => drawCell(c, (i % cols) * cw + 1, Math.floor(i / cols) * ch + 1, cw - 3, ch - 3, b, l)); }
+
+function page(): void {
+  const e = new AudioEngine(), sim = mockSim(), fc = makeCtx(sim), el = (tag: string, css = '', txt = '') => { const x = document.createElement(tag); x.style.cssText = css; x.textContent = txt; return x; }; document.body.style.padding = '12px'; W.__engine = e;
+  const info = el('div', 'position:sticky;top:0;background:#1a1c1ee0;padding:6px 0;color:#e6b13c', 'Başlamak için bir düğmeye bas.'), cv = el('canvas', 'display:block;margin:6px 0') as HTMLCanvasElement; cv.width = 900; cv.height = 190; document.body.append(info, cv); const g = cv.getContext('2d')!; let run = false, zoom = 60;
+  const row = (t: string) => { const d = el('div', 'margin:8px 0'); d.append(el('b', 'display:inline-block;width:110px;color:#9aa', t)); document.body.append(d); return d; }, btn = (d: HTMLElement, t: string, f: () => void) => { const b = el('button', 'margin:2px;background:#2b2f33;color:#ddd;border:1px solid #444;padding:3px 7px;font:11px monospace;cursor:pointer', t); b.onclick = () => { e.resume(); f(); }; d.append(b); };
+  const m = row('müzik'); for (const s of ['menu', 'calm', 'tension', 'combat', 'victory', 'defeat', 'none'] as const) btn(m, s, () => e.setMusic(s)); const u = row('arayüz'); for (const s of ['click', 'hover', 'open', 'close', 'error', 'buy', 'place', 'select', 'order']) btn(u, s, () => e.ui(s));
+  const s = row('sahne'); btn(s, 'çatışma aç/kapat', () => { if (!run) e.init(sim); run = !run; if (!run) e.stopAll(); }); btn(s, 'duraklat', () => e.suspend(true)); btn(s, 'sürdür', () => e.suspend(false)); btn(s, 'yeraltı', () => { fc.underground = !fc.underground; }); for (const z of [38, 70, 150]) btn(s, `uzaklık ${z}`, () => { zoom = z; });
+  const groups: [string, RegExp][] = [['silah', /^(rifle|lmg|hmg|dmr|smg|coax|autoc|cannon|how|rpg|atgm|mort|mlrs|rocketp|throw|fpvl|far)/], ['patlama', /^(ex_|splash|coll|struct|wreck|suck|siren)/], ['isabet', /^(hit|rico|whiz|snap)/], ['ayrıntı', /^(dig|build|built|reload|wire|step|body|door|hatch|hiss|pick|heal|tree|prop|bird)/], ['döngü', /^l_/], ['ortam', /^a_/], ['uyarı', /^(al_|cap|power|ui_)/], ['çalgı', /^m_/], ['telsiz batı', /^v_west/], ['telsiz doğu', /^v_east/], ['telsiz isyan', /^v_rebel/]];
+  for (const [t, re] of groups) { const d = row(t); for (const n of e.bank.names().filter(x => re.test(x))) btn(d, n.replace(/^v_[a-z]+_/, ''), () => { e.bank.want(n, 9); const go = (k = 0) => { const b = e.bank.get(n); if (!b) { if (k < 60) setTimeout(() => go(k + 1), 50); return; } e.mixer!.flat(n, /^v_/.test(n) ? e.mixer!.voice : e.mixer!.sfx, 0.7); g.clearRect(0, 0, 900, 190); drawCell(g, 0, 0, 900, 190, b, n); const x = measure(n, 0, b); info.textContent = `${n}: ${x.dur.toFixed(2)} sn, tepe ${x.peak.toFixed(2)}, RMS ${(20 * Math.log10(x.rms)).toFixed(1)} dB, ağırlık ${x.centroid.toFixed(0)} Hz`; }; go(); }); }
+  let last = performance.now(); setInterval(() => { const n = performance.now(), dt = Math.min(0.1, (n - last) / 1000); last = n; if (!run) return; const y = fc.focus.y + Math.sin(0.85) * zoom; fc.camera.position.set(48, y, 48 + Math.cos(0.85) * zoom); fc.camera.updateMatrixWorld(); fc.viewRadius = zoom * 0.62; fc.dt = fc.simDt = dt; advance(sim, dt); fc.time = sim.time; const ev: SimEvent[] = []; battle(sim, sim.time % 30, dt, ev); for (const x of ev) e.onEvent(x, fc); e.update(fc); info.textContent = `ses ${e.voices()}/48  müzik ${e.music?.state}  banka ${e.bank.stats.count}`; }, 33);
+}
+void stft;

@@ -14,7 +14,7 @@ import { Grass } from './grass';
 import { buildWater } from './water';
 import { buildEdge, type EdgeParts } from './edge';
 
-const CH = 8;                                   // parça boyu (m)
+const CH = 4;                                   // parça boyu (m)
 const LINES = [[0], [0, 0.5], [0, 0.17, 0.36, 0.64, 0.83]]; // metre başına ızgara çizgileri: düz / krater / siper (duvar kenarlarına hizalı)
 const LQ: Record<Quality, number> = { low: 0, medium: 1, high: 2, ultra: 3 };
 
@@ -23,8 +23,8 @@ function chunkGeo(lines: number[]): THREE.BufferGeometry {
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) P.push(c[i], 0, c[j]);
   for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) { const a = j * n + i, b = a + 1, d = a + n, e = d + 1; if ((i + j) & 1) I.push(a, d, b, b, d, e); else I.push(a, d, e, a, e, b); }
   // etek: parça sınırlarındaki T-birleşim çatlaklarını kapatır (position.y = -1 işareti)
-  const ring = (f: (k: number) => number, x: number, z: number) => { let o = -1; for (let k = 0; k < n; k++) { const v = f(k), q = P.length / 3; P.push(P[v * 3] + x * 0.001, -1, P[v * 3 + 2] + z * 0.001); if (k) { const p = f(k - 1); I.push(p, v, o, v, q, o, p, o, v, v, o, q); } o = q; } };
-  ring(k => k, 0, -1); ring(k => (n - 1) * n + k, 0, 1); ring(k => k * n, -1, 0); ring(k => k * n + n - 1, 1, 0);
+  const ring = (f: (k: number) => number, x: number, z: number, flip: boolean) => { let o = -1; for (let k = 0; k < n; k++) { const v = f(k), q = P.length / 3; P.push(P[v * 3] + x * 0.001, -1, P[v * 3 + 2] + z * 0.001); if (k) { const p = f(k - 1); if (flip) I.push(p, o, v, v, o, q); else I.push(p, v, o, v, q, o); } o = q; } };
+  ring(k => k, 0, -1, false); ring(k => (n - 1) * n + k, 0, 1, true); ring(k => k * n, -1, 0, true); ring(k => k * n + n - 1, 1, 0, false);
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); const N = new Float32Array(P.length); for (let i = 1; i < N.length; i += 3) N[i] = 1; g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setIndex(I); return g;
 }
 
@@ -48,7 +48,7 @@ export class TerrainRenderer implements RenderModule {
       const m = im.instanceMatrix.array as Float32Array; for (let k = 0; k < nc * nc; k++) { m[k * 16] = m[k * 16 + 5] = m[k * 16 + 10] = m[k * 16 + 15] = 1; }
       const tm = new THREE.InstancedMesh(g, this.topoMat, nc * nc); tm.instanceMatrix = im.instanceMatrix; tm.count = 0; tm.frustumCulled = false; tm.renderOrder = -10; tm.visible = false; tm.name = 'terrain-topo-' + i; scene.add(im, tm); this.meshes.push(im); this.topo.push(tm);
     });
-    this.edge = buildEdge(N, gm.minH, this.u); scene.add(this.edge.ground, this.edge.wall, this.edge.frame);
+    this.edge = buildEdge(N, gm.minH, this.u, !!scene.getObjectByName('post:table')); scene.add(this.edge.ground, this.edge.wall, this.edge.frame);
     // Doku pişirme ve leke biriktirme renderer ister; sahnenin en önce çizilen nesnesine bağlanır.
     this.edge.ground.onBeforeRender = r => { this.bake.run(r); this.decals.flush(r); };
     this.water = buildWater(map, gm, this.u); if (this.water) scene.add(this.water);

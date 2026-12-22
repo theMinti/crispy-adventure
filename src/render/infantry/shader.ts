@@ -31,7 +31,7 @@ if (infShown(aSkin.w, infA)) {
 
 export function bodyMaterial(bones: THREE.DataTexture): THREE.MeshStandardMaterial {
   const mat = uberMaterial({
-    objectNoise: true, grime: 0.42, key: 'infantry1', uniforms: { uBones: { value: bones }, uRim: { value: 1 } }, vertPars: SKIN_PARS + '\nvarying vec4 vInf;',
+    objectNoise: true, grime: 0.42, key: 'infantry2', uniforms: { uBones: { value: bones }, uRim: { value: 1 } }, vertPars: SKIN_PARS + '\nvarying vec4 vInf;',
     vertMain: /* glsl */`
 { vec4 tp = texelFetch(uBones, ivec2(${NB * 2 + 1}, infS), 0), pn = texelFetch(uBones, ivec2(${NB * 2 + 2}, infS), 0); float pc = aMat.w;
   vInf = vec4(pc < .1 ? vec3(1.) : pc < .3 ? mix(vec3(.3, .235, .2), vec3(1.12, 1.06, 1.02), pn.w) : pc < .55 ? tp.rgb : pn.rgb, tp.w); }`,
@@ -52,8 +52,10 @@ float infIgn(vec2 st){ st = floor(st); return fract(52.982919 * fract(dot(vec2(.
 }`.replace('n2.r', 'texture2D(uNoise, vObj.xz * 1.7 + vObj.y).r'),
     fragLit: /* glsl */`
 { vec3 V = normalize(cameraPosition - vWfx), N = normalize(vWn); float nv = clamp(dot(N, V), 0., 1.), rm = pow(1. - nv, 2.6), nl = dot(N, uSunDir), alive = 1. - vInf.a;
-  float pc = vMat.w; if (pc > .35) outgoingLight += diffuseColor.rgb * uSunColor * infCharlie(clamp(dot(N, normalize(V + uSunDir)), 0., 1.), .55) * clamp(nl, 0., 1.) * .55 * (1. - uWet * .8);
-  outgoingLight += (uSkyColor * .2 + uSunColor * .34 * clamp(nl * .7 + .35, 0., 1.)) * rm * (.4 + .6 * clamp(N.y * .5 + .6, 0., 1.)) * uRim * alive * mix(vec3(1.), diffuseColor.rgb * 3., .55); }`,
+  float pc = vMat.w, far = smoothstep(35., 95., distance(cameraPosition, vWfx)); // uzakta kenar ışığı ve bant güçlenir: siluet zeminden ayrılsın
+  if (vMat.z > .1) outgoingLight += diffuseColor.rgb * far * alive * .55;
+  if (pc > .35) outgoingLight += diffuseColor.rgb * uSunColor * infCharlie(clamp(dot(N, normalize(V + uSunDir)), 0., 1.), .55) * clamp(nl, 0., 1.) * .55 * (1. - uWet * .8);
+  outgoingLight += (uSkyColor * .2 + uSunColor * .34 * clamp(nl * .7 + .35, 0., 1.)) * rm * (.4 + .6 * clamp(N.y * .5 + .6, 0., 1.)) * uRim * (1. + far * 1.3) * alive * mix(vec3(1.), diffuseColor.rgb * 3., .55); }`,
   });
   const inner = mat.onBeforeCompile;
   mat.onBeforeCompile = (sh, r) => {

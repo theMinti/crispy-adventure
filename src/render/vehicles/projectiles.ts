@@ -22,8 +22,12 @@ export class ProjectilesRenderer implements RenderModule {
   }
   update(ctx: FrameCtx): void {
     for (const k of this.keys) this.meshes[k].count = 0; const G = this.glow; G.begin(); const P = ctx.sim.projectiles;
-    for (let i = 0; i < P.length; i++) { const p = P[i]; if (p.alive && (p.layer === 1) === ctx.underground) this.one(p, ctx); }
+    for (let i = 0; i < P.length; i++) { const p = P[i]; if (p.alive && (p.layer === 1) === ctx.underground && this.seen(p, ctx)) this.one(p, ctx); }
     for (const k of this.keys) { const m = this.meshes[k]; m.visible = m.count > 0; if (m.count) m.instanceMatrix.needsUpdate = true; } G.end();
+  }
+  /** sis altındaki mermi gizli; jet ve balistik füze gökte olduğundan hep görünür */
+  private seen(p: Projectile, ctx: FrameCtx): boolean {
+    if (ctx.reveal || p.kind === 'jet' || p.kind === 'ballistic') return true; const N = ctx.sim.map.size; return ctx.sim.fog(ctx.viewer)[clamp(p.z | 0, 0, N - 1) * N + clamp(p.x | 0, 0, N - 1)] === 2;
   }
   private one(p: Projectile, ctx: FrameCtx): void {
     const jet = p.kind === 'jet', key = jet ? (p.faction === 'west' ? 'jet_w' : 'jet_e') : this.meshes[p.kind] ? p.kind : 'shell', M = this.meshes[key], a = ctx.alpha, sd = hash2(p.id, 5), S = SCALE[key], G = this.glow;
@@ -37,15 +41,15 @@ export class ProjectilesRenderer implements RenderModule {
     const x = _p.x, y = _p.y, z = _p.z, dx = _d.x, dy = _d.y, dz = _d.z; const back = (o: number, L: number, R: number, r: number, g: number, b: number, I: number, h: number, mode: number = GLOW.flame) => G.add(mode, x - dx * o * S, y - dy * o * S, z - dz * o * S, -dx, -dy, -dz, L, R, r, g, b, I, sd, h);
     const burn = (t: number) => 1 - clamp((p.age - t) / 0.4, 0, 1);
     switch (p.kind) {
-      case 'rocket': back(0.78, 1.9, 0.13, 1, 0.5, 0.16, 3.2, 0.75); break;
-      case 'atgm': back(0.6, 1.1, 0.12, 1, 0.62, 0.3, 2.6, 0.55); break;
-      case 'mlrs': { const b = burn(2.2); if (b > 0) back(1.25, 4.2 * b, 0.22, 1, 0.52, 0.18, 4.5 * b, 1.4 * b); break; }
+      case 'rocket': back(0.78, 1.7, 0.12, 1, 0.45, 0.13, 2, 0.7); break;
+      case 'atgm': back(0.6, 1.0, 0.11, 1, 0.5, 0.2, 1.7, 0.5); break;
+      case 'mlrs': { const b = burn(2.2); if (b > 0) back(1.25, 4.2 * b, 0.2, 1, 0.45, 0.14, 2.6 * b, 1.3 * b); break; }
       case 'shell': back(-0.2, 7, 0.14, 1, 0.62, 0.25, 3.6, 0.7, GLOW.streak); break;
-      case 'howitzer': back(0.3, 3, 0.1, 1, 0.7, 0.45, 0.5, 0, GLOW.streak); break;
-      case 'mortar': back(0.4, 1.6, 0.07, 1, 0.8, 0.6, 0.3, 0, GLOW.streak); break;
-      case 'ballistic': { G.add(GLOW.flame, x + dx * 4.0 * S, y + dy * 4.0 * S, z + dz * 4.0 * S, -dx, -dy, -dz, 6.5, 0.62, 1, 0.42, 0.12, 1.6, sd, 2.6); if (p.vy > 0) back(3.8, 7, 0.55, 1, 0.6, 0.25, 5, 3.2); else back(3.6, 9, 0.5, 1, 0.45, 0.2, 0.7, 0, GLOW.streak); break; } // burunda plazma kılıfı
+      case 'howitzer': back(0.3, 2.2, 0.08, 1, 0.75, 0.5, 0.12, 0, GLOW.streak); break;
+      case 'mortar': back(0.4, 1.2, 0.05, 1, 0.85, 0.7, 0.08, 0, GLOW.streak); break;
+      case 'ballistic': { G.add(GLOW.beam, x + dx * 4.15 * S, y + dy * 4.15 * S, z + dz * 4.15 * S, -dx, -dy, -dz, 5.2, 2.1, 1, 0.4, 0.11, 1.5, sd, 1.8); if (p.vy > 0) back(3.8, 7, 0.55, 1, 0.6, 0.25, 5, 3.2); else back(3.6, 9, 0.4, 1, 0.45, 0.2, 0.3, 0, GLOW.streak); break; } // burunda plazma kılıfı
       case 'jet': { const J = this.jets[key]; for (const n of J.nozzles) { _u.set(n[0], n[1], n[2]).multiplyScalar(S).applyQuaternion(_q).add(_p); if (p.faction === 'west') G.add(GLOW.jet, _u.x, _u.y, _u.z, -dx, -dy, -dz, 4.6, J.nozzleR * S, 0.45, 0.62, 1, 2.4, sd, 1.1); else G.add(GLOW.jet, _u.x, _u.y, _u.z, -dx, -dy, -dz, 5.6, J.nozzleR * S, 1, 0.55, 0.3, 2.6, sd, 1.3); }
-        for (const n of J.tips) { _u.set(n[0], n[1], n[2]).multiplyScalar(S).applyQuaternion(_q).add(_p); G.add(GLOW.streak, _u.x, _u.y, _u.z, -dx, -dy, -dz, 15, 0.07, 0.8, 0.88, 1, 0.42, sd, 0); } break; } // kanat ucu yoğuşma izi
+        for (const n of J.tips) { _u.set(n[0], n[1], n[2]).multiplyScalar(S).applyQuaternion(_q).add(_p); G.add(GLOW.streak, _u.x, _u.y, _u.z, -dx, -dy, -dz, 15, 0.06, 0.8, 0.88, 1, 0.14, sd, 0); } break; } // kanat ucu yoğuşma izi
     }
   }
   dispose(): void { for (const k of this.keys) { this.meshes[k].geometry.dispose(); this.meshes[k].dispose(); } this.mat.dispose(); this.glow.dispose(); this.scene.remove(this.group); this.group.clear(); this.keys.length = 0; this.meshes = {}; }

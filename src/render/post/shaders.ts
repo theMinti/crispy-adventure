@@ -106,7 +106,7 @@ void main(){
   vec3 col = texture2D(tScene, uv).rgb;
   if (uCA + rim > .0004) { vec2 a = c * (uCA + rim * .22) * dot(c, c) * 4. + off * .18; col.r = texture2D(tScene, uv + a).r; col.b = texture2D(tScene, uv - a).b; }
 #ifdef SHARPEN
-  { // Kontrasta uyarlı keskinleştirme. Kaynak: lygia filter/sharpen/contrastAdaptive (deus0ww ← AMD FidelityFX CAS, MIT). Uyarlama: 5 örnek, HDR için c/(1+c) uzayı.
+  { // Kontrasta uyarlı keskinleştirme. Kaynak: lygia filter/sharpen/contrastAdaptive.glsl (deus0ww; kökü AMD FidelityFX CAS). lygia: Prosperity 3.0, yalnız ticari olmayan. Uyarlama: 5 örnek, HDR için c/(1+c) uzayı.
     vec3 e = col / (1. + col), b = texture2D(tScene, uv + vec2(0., -uTexel.y)).rgb, d = texture2D(tScene, uv + vec2(-uTexel.x, 0.)).rgb, f = texture2D(tScene, uv + vec2(uTexel.x, 0.)).rgb, h = texture2D(tScene, uv + vec2(0., uTexel.y)).rgb;
     b /= 1. + b; d /= 1. + d; f /= 1. + f; h /= 1. + h; vec3 mn = min(min(min(d, e), min(f, b)), h), mx = max(max(max(d, e), max(f, b)), h);
     vec3 w = sqrt(sat(min(mn, 1. - mx) / max(mx, 1e-4))) * (-1. / mix(8., 5., uSharp)); vec3 o = sat(((b + d + f + h) * w + e) / (1. + 4. * w)); col = o / max(1. - o, 1e-3);

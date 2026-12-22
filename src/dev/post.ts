@@ -1,10 +1,11 @@
 // Işık + hava + son-işlem tezgâhı (kendi render döngüsü; Pipeline'ı gerçek zinciriyle dener).
 // ?sheet=dusk-clear-steppe,night-rain-urban,...  → birleşik pafta (her hücre W/sütun)  | tekli: ?time=&weather=&biome=&dist=&q=
+// ?maps=steppe,city,desert,forest,factory[@dist=70;q=low;drone=1...]  → gerçek harita + gerçek sim + tüm render modülleri
 // ek: fog=1 | ug=1 | drone=1&signal=.6 | thermal=1 | flash=.4 | shock=1 | sup=.7 | raw=1 (son-işlemsiz) | frames=N
 import * as THREE from 'three';
 import { Atmosphere, Pipeline } from '../render/post';
 import { WeatherField } from '../render/post/weather';
-import { env, type FrameCtx, type Quality } from '../render/shared/env';
+import { env, type FrameCtx, type Quality, type RenderModule } from '../render/shared/env';
 import { applyWorldFx, uberMaterial } from '../render/shared/worldfx';
 import { GeoBuilder } from '../render/shared/geo';
 import { Rng } from '../core/rng';
@@ -57,7 +58,7 @@ let atmo: Atmosphere | null = null, t = 20;
 const setup = (c: [TimeOfDay, Weather, Biome]) => { atmo?.dispose(); const map: MapData = { ...base, time: c[0], weather: c[1], biome: c[2] }; atmo = new Atmosphere(); atmo.init(scene, map, sim); atmo.setQuality(ctx.quality); pipe.setMap(map); if (q.has('heat')) { const a: number[] = []; for (const [x, z] of men.slice(0, 21)) a.push(x, h(x, z), z, 0.8); a.push(50, h(50, 59), 59, 3.6, 58, h(58, 48), 48, 3.6); pipe.setHeat(a, a.length / 4); } };
 const frame = (dt: number) => { t += dt; ctx.dt = ctx.simDt = dt; ctx.time = t; atmo!.update(ctx); pipe.update({ underground: env.uUnderground.value, droneView: num('drone', 0), thermal: num('thermal', 0), suppress: num('sup', 0), signal: num('signal', 1), flash: num('flash', 0), shake: num('shake', 0), grain: !q.has('nograin'), paused: q.has('paused'), time: t, focusDist: cam.position.distanceTo(focus) }); if (q.has('raw')) { renderer.setRenderTarget(null); renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.25; renderer.render(scene, cam); } else pipe.render(dt); };
 const wait = () => new Promise(r => setTimeout(r, 120));
-(async () => {
+if (q.has('maps')) void real(); else (async () => {
   const pre = num('frames', 3);
   for (let i = 0; i < combos.length; i++) {
     for (const [k, v] of new URLSearchParams(extra[i].replace(/;/g, '&'))) q.set(k, v); { const d = num('dist', 78); place(d, num('yaw', Math.PI / 4), num('pitch', 0.85)); cam.fov = num('fov', 26); cam.updateProjectionMatrix(); ctx.viewRadius = d * 0.6; ctx.reveal = !+(q.get('fog') ?? 0); ctx.underground = !!+(q.get('ug') ?? 0); under(ctx.underground); }
@@ -68,3 +69,28 @@ const wait = () => new Promise(r => setTimeout(r, 120));
   Object.assign(window, { __info: { ...renderer.info.render }, __ready: true, __pipe: pipe, __atmo: atmo });
   if (!q.has('still')) { let last = performance.now(); const loop = (now: number) => { frame(Math.min(0.05, (now - last) / 1000)); last = now; requestAnimationFrame(loop); }; requestAnimationFrame(loop); }
 })();
+
+/** Gerçek haritalar: oyunun kullandığı modüllerin tümü, yapay zekâlı sim birkaç saniye ilerletilmiş hâlde. perf=1 → kademe başına kare süresi (yazılımsal GPU; yalnız oranlar anlamlı). */
+async function real(): Promise<void> {
+  const [{ buildMap }, { Sim }, { Commander }, T, P, B, F, I, V, X] = await Promise.all([import('../maps/index'), import('../sim/sim'), import('../sim/commander'), import('../render/terrain/index'), import('../render/props/index'), import('../render/buildings/index'), import('../render/forts/index'), import('../render/infantry/index'), import('../render/vehicles/index'), import('../render/fx/index')]);
+  const Tun = (F as unknown as { TunnelRenderer?: new () => RenderModule }).TunnelRenderer, list = q.get('maps')!.split(','), cols = list.length === 1 ? 1 : list.length <= 4 ? 2 : 3, rows = Math.ceil(list.length / cols), W = Math.floor(innerWidth / cols), H = Math.floor(innerHeight / rows);
+  WeatherField.viewH = H; const cv = Object.assign(document.createElement('canvas'), { width: innerWidth, height: innerHeight }), g = cv.getContext('2d')!; document.body.replaceChildren(list.length > 1 ? cv : renderer.domElement); const perf: string[] = [];
+  for (let c = 0; c < list.length; c++) {
+    const [id, e] = list[c].split('@'); for (const [k, v] of new URLSearchParams((e ?? '').replace(/;/g, '&'))) q.set(k, v);
+    const map = buildMap(id as never, { seed: 3, weather: (q.get('weather') ?? undefined) as Weather | undefined, time: (q.get('time') ?? undefined) as TimeOfDay | undefined } as never), sim = new Sim(map, { mode: 'skirmish', map: map.id, faction: 'west', enemies: ['east', 'rebel'], difficulty: 'hard', attacker: true, seed: 3 }); sim.commanders.push(new Commander(sim, 0)); for (const p of sim.players) p.supply = 900; for (let i = 0; i < 20 * num('t', 45); i++) { sim.step(); if (i < 20 * num('t', 45) - 40) sim.events.length = 0; }
+    const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(num('fov', 26), W / H, 2, 600), quality = str('q', 'high') as Quality, focus = new THREE.Vector3(num('x', map.size / 2), 0, num('z', map.size / 2));
+    if (!q.has('x')) { let best = 0; for (const u of sim.units) { if (!u.alive) continue; let n = 0; for (const o of sim.units) if (o.alive && Math.hypot(o.x - u.x, o.z - u.z) < 22) n += o.player === u.player ? 1 : 2; if (n > best) { best = n; focus.set(u.x, 0, u.z); } } } focus.y = sim.terrain.baseHeightAt(focus.x, focus.z) + (num('ug', 0) ? -5.2 : 0);
+    const D = num('dist', 78), yaw = num('yaw', Math.PI / 4), pt = num('pitch', 0.85); cam.position.set(focus.x + Math.cos(yaw) * Math.cos(pt) * D, focus.y + Math.sin(pt) * D, focus.z + Math.sin(yaw) * Math.cos(pt) * D); cam.lookAt(focus); cam.updateMatrixWorld();
+    const atmo = new Atmosphere(), mods: RenderModule[] = [atmo, new T.TerrainRenderer(), new P.PropsRenderer(), new B.BuildingsRenderer(), new F.FortsRenderer(), new F.FlagsRenderer(), ...(Tun ? [new Tun()] : []), new I.InfantryRenderer(), new V.VehiclesRenderer(), new V.ProjectilesRenderer(), new X.FxRenderer()];
+    for (const m of mods) { await m.init(scene, map, sim); m.setQuality?.(quality); }
+    const pipe = new Pipeline(renderer, scene, cam); pipe.setQuality(quality); pipe.setSize(W, H, 1); pipe.setMap(map); const ctx: FrameCtx = { dt: 0, simDt: 0, time: 0, alpha: 1, sim, viewer: 0, reveal: !num('fog', 0), camera: cam, focus, viewRadius: D * 0.62, underground: !!num('ug', 0), quality }; let clock = 5; const heat = new Float32Array(96);
+    const frame = (dt: number, draw: boolean) => { clock += dt; sim.step(); ctx.dt = ctx.simDt = dt; ctx.time = sim.time; for (const ev of sim.events) for (const m of mods) m.onEvent?.(ev, ctx); sim.events.length = 0; for (const m of mods) m.update(ctx);
+      let n = 0; if (num('thermal', 0)) for (const u of sim.units) if (n < 24 && u.alive && u.kind !== 'drone' && Math.hypot(u.x - focus.x, u.z - focus.z) < D * 0.6) { heat.set([u.x, u.y, u.z, u.kind === 'vehicle' ? 3.6 : 0.8], n * 4); n++; } pipe.setHeat(heat, n);
+      pipe.update({ underground: env.uUnderground.value, droneView: num('drone', 0), thermal: num('thermal', 0), suppress: num('sup', 0), signal: num('signal', 1), flash: num('flash', 0), grain: true, paused: false, time: clock, focusDist: D }); if (draw) pipe.render(dt); };
+    for (let i = 0; i < 14; i++) { frame(0.05, i > 10); if (i === 11) { await wait(); if (num('shock', 0)) pipe.addShockwave(new THREE.Vector3(focus.x, focus.y, focus.z), 1); } }
+    g.drawImage(renderer.domElement, (c % cols) * W, Math.floor(c / cols) * H, W, H); g.font = '600 13px sans-serif'; g.fillStyle = '#000a'; g.fillRect((c % cols) * W, Math.floor(c / cols) * H, 260, 20); g.fillStyle = '#fff'; g.fillText(`${id} ${map.time}/${map.weather} ${e ?? ''}`, (c % cols) * W + 6, Math.floor(c / cols) * H + 14);
+    if (q.has('perf')) { const gl = renderer.getContext(), px = new Uint8Array(4), sync = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); for (const t of ['low', 'medium', 'high', 'ultra'] as Quality[]) { ctx.quality = t; for (const m of mods) m.setQuality?.(t); pipe.setQuality(t); for (let i = 0; i < 3; i++) frame(0.05, true); sync(); const t0 = performance.now(); for (let i = 0; i < 5; i++) pipe.render(0.016); sync(); const all = (performance.now() - t0) / 5, i0 = { ...renderer.info.render }; perf.push(`${t}: ${all.toFixed(0)} ms, ${i0.calls} çağrı, ${(i0.triangles / 1e3).toFixed(0)}k üçgen`); } console.warn('PERF ' + id + '\n' + perf.join('\n')); }
+    Object.assign(window, { __info: { ...renderer.info.render } }); if (list.length > 1) { pipe.dispose(); for (const m of mods) m.dispose(); }
+  }
+  Object.assign(window, { __ready: true });
+}

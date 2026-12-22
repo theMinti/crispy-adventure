@@ -41,7 +41,7 @@ export class Sim implements SimView {
   tick = 0; time = 0; map: MapData; terrain: Terrain; nav: Nav; rng: Rng;
   units: U[] = []; squads: SQ[] = []; structures: S[] = []; projectiles: P[] = []; pickups: Pickup[] = []; props: Prop[]; points: CapturePoint[]; players: PlayerState[] = []; mode: ModeState; mi: ModeInternal;
   events: SimEvent[] = []; tasks: Task[] = []; strikes: Strike[] = []; commanders: Commander[] = []; rally: { x: number; z: number }[] = [];
-  private um = new Map<number, U>(); private sm = new Map<number, S>(); private qm = new Map<number, SQ>(); private uid = 1; navDirty = true; private navAt = 0;
+  private um = new Map<number, U>(); private sm = new Map<number, S>(); private qm = new Map<number, SQ>(); private uid = 1; private navRects: number[] = []; private navAt = 0;
   private fogs: Uint8Array[] = []; private fogN: Uint8Array[] = []; private fogI: number[] = []; private bucket: U[][]; private bn: number; private pathQ: U[] = [];
   constructor(map: MapData, public cfg: MatchConfig, public headless = false) {
     this.map = map; this.terrain = new Terrain(map); this.nav = new Nav(this.terrain); this.rng = new Rng(cfg.seed || 1);
@@ -56,7 +56,7 @@ export class Sim implements SimView {
     });
     for (const b of map.buildings) this.addStructure(b.type, b.x, b.z, b.yaw, -1, 1);
     for (const f of map.forts) this.addStructure(f.type, f.x, f.z, f.yaw, f.side >= 0 && f.side < this.players.length ? f.side : -1, 1);
-    this.nav.rebuild(this.props, this.structures, this.units); this.navDirty = false;
+    this.nav.rebuild(this.props, this.structures, this.units); this.navRects.length = 0;
     setupMode(this); for (let i = 1; i < this.players.length; i++) this.commanders.push(new Commander(this, i));
   }
   // ---------------------------------------------------------------- SimView
@@ -93,7 +93,7 @@ export class Sim implements SimView {
     const f = FOOTPRINT[type], b = !(type in FORT), hp = b ? BHP[type] : FORT[type as FortType].hp; const p = player >= 0 ? this.players[player] : null;
     const s: S = { id: this.uid++, type, isBuilding: b, faction: p?.faction ?? null, player, x, y: this.terrain.baseHeightAt(x, z), z, yaw, w: f.w, d: f.d, hp: built < 1 ? hp * 0.2 : hp, maxHp: hp, built, alive: true, destroyedAt: 0, damage: 0, garrison: [], capture: 0, capturingPlayer: -1, revealed: player < 0, charge: type === 'dronehub' ? 4 : type === 'ammo' ? 1200 : 0, seed: hash2(this.uid, 3, 1), lastHit: -99, slots: f.slots.map(() => -1), seen: 0, hubAt: 0, aliveAt: this.time, taskOf: null, armedAt: this.time + 3 };
     if (type === 'tunnel' && p === null) s.revealed = false;
-    this.structures.push(s); this.sm.set(s.id, s); this.navDirty = true; return s;
+    this.structures.push(s); this.sm.set(s.id, s); this.dirtyS(s); return s;
   }
   addUnit(kind: U['kind'], type: U['type'], player: number, x: number, z: number, yaw = 0, squad = -1): U {
     const f = this.players[player].faction; const hp = kind === 'soldier' ? ROLE[type as Role].hp : kind === 'vehicle' ? VEHICLE[type as VehicleType].hp : DRONE[type as DroneType].hp; const r = kind === 'soldier' ? ROLE[type as Role] : null;
@@ -159,7 +159,7 @@ export class Sim implements SimView {
   kill(u: U, by: number, fx: number, fz: number, violent = false): void {
     if (!u.alive) return; this.release(u); this.leave(u, true); this.reserve(u, -1, -1); u.alive = false; u.hp = 0; u.wreckTime = this.time; u.speed = 0; u.target = -1; const att = this.um.get(by); if (att && this.hostile(att.player, u.player)) { this.credit(att, u.kind === 'vehicle' ? 3 : 1); this.players[att.player].kills++; } if (u.kind !== 'drone') this.players[u.player].losses++;
     if (u.kind === 'soldier') { u.status = 'dead'; u.downed = false; u.anim = Anim.Dead; u.animTime = 0; u.deathVariant = this.rng.int(0, 3); u.deathDir = Math.atan2(u.z - fz, u.x - fx); this.emit({ t: 'death', unit: u.id, x: u.x, y: u.y, z: u.z, violent }); if (u.ammo > 40 || u.rockets > 0) this.dropPickup(u.x + 0.5, u.z + 0.3, Math.min(120, u.ammo), ROLE[u.type as Role].rockets && u.type === 'at' ? Math.min(2, u.rockets) : 0, u.layer); }
-    else if (u.kind === 'vehicle') { this.emit({ t: 'wreck', unit: u.id, x: u.x, y: u.y, z: u.z }); this.navDirty = true; u.burning = 50; if (u.type === 'ugv') this.explode(u.x, u.y + 0.4, u.z, 'ugvbomb', u.player, u.id, 'ied', 5, 0); else this.explode(u.x, u.y + 1, u.z, null, u.player, -1, 'cookoff', u.type === 'tank' ? 4.5 : 3, 0, 4.5, 70); const s = this.qm.get(u.squad); if (s && this.players[u.player].human) this.emit({ t: 'alert', kind: 'squadlost', player: u.player, x: u.x, z: u.z }); }
+    else if (u.kind === 'vehicle') { this.emit({ t: 'wreck', unit: u.id, x: u.x, y: u.y, z: u.z }); this.dirtyNav(u.x, u.z, u.radius * 1.6); u.burning = 50; if (u.type === 'ugv') this.explode(u.x, u.y + 0.4, u.z, 'ugvbomb', u.player, u.id, 'ied', 5, 0); else this.explode(u.x, u.y + 1, u.z, null, u.player, -1, 'cookoff', u.type === 'tank' ? 4.5 : 3, 0, 4.5, 70); const s = this.qm.get(u.squad); if (s && this.players[u.player].human) this.emit({ t: 'alert', kind: 'squadlost', player: u.player, x: u.x, z: u.z }); }
     else this.emit({ t: 'explosion', kind: 'fpv', size: 0.5, x: u.x, y: u.y, z: u.z, surface: Surface.Grass, layer: 0 });
     const q = this.qm.get(u.squad); if (q) { q.members = q.members.filter(i => i !== u.id); if (u.kind === 'soldier') { for (const i of q.members) { const m = this.um.get(i)!; m.morale = Math.max(0.2, m.morale - 0.1); } if (!q.members.length && this.players[u.player].human) this.emit({ t: 'alert', kind: 'squadlost', player: u.player, x: u.x, z: u.z }); } }
   }
@@ -191,11 +191,19 @@ export class Sim implements SimView {
     const w = wid ? WEAPON[wid] : null, r = r0 ?? w?.splash ?? 3, dmg = d0 ?? w?.splashDmg ?? 60, pen = w?.pen ?? 1; this.emit({ t: 'explosion', kind, size, x, y, z, surface: this.terrain.surfaceAt(x, z), layer });
     this.splash(x, y, z, r, dmg, pen, player, by, layer, direct);
     if (layer) return; const gy = this.terrain.heightAt(x, z);
-    if (size >= 1.6 && y < gy + 2.5) { const cr = clamp(r * 0.3, 0.7, 5), dep = clamp(size * 0.16, 0.2, 1.4); if (this.nav.sid[this.nav.cell(x, z)] < 0) { const b = this.terrain.addCrater(x, z, cr, dep); this.emit({ t: 'crater', x, z, r: cr, depth: dep }); this.emit({ t: 'terrain', x0: b[0], z0: b[1], x1: b[2], z1: b[3], tunnel: false }); this.navDirty = true; } }
+    if (size >= 1.6 && y < gy + 2.5) { const cr = clamp(r * 0.3, 0.7, 5), dep = clamp(size * 0.16, 0.2, 1.4); if (this.nav.sid[this.nav.cell(x, z)] < 0) { const b = this.terrain.addCrater(x, z, cr, dep); this.emit({ t: 'crater', x, z, r: cr, depth: dep }); this.emit({ t: 'terrain', x0: b[0], z0: b[1], x1: b[2], z1: b[3], tunnel: false }); this.dirtyNav((b[0] + b[2]) / 2, (b[1] + b[3]) / 2, (b[2] - b[0]) / 2 + 1); } }
     for (const s of this.structures) { if (!s.alive || Math.abs(s.x - x) > 24 + r || Math.abs(s.z - z) > 24 + r) continue; const l = toLocal(s.x, s.z, s.yaw, x, z), dx = Math.max(0, Math.abs(l.x) - s.w / 2), dz = Math.max(0, Math.abs(l.z) - s.d / 2), d = Math.hypot(dx, dz); if (d > r) continue; const own = s.player >= 0 && !this.hostile(s.player, player); let v = (dmg * 1.5 + (w?.dmg ?? 0) * (d < 0.6 ? 0.55 : 0)) * (1 - d / r) * (own ? 0.4 : 1); if (s.type === 'bunker') v *= pen >= 7 ? 0.7 : 0.35; if (s.isBuilding) v *= 0.9; this.hurtStruct(s, v, by, x, y, z); }
     const pr = r * 0.62; for (const p of this.props) { if (!p.alive) continue; const d = Math.hypot(p.x - x, p.z - z); if (d < pr && size >= propTough(p.type) * 0.75) this.downProp(p, Math.atan2(p.z - z, p.x - x)); }
   }
-  downProp(p: Prop, yaw: number): void { p.alive = false; p.destroyedAt = this.time; p.fallYaw = yaw; this.emit({ t: 'propDown', prop: p.id }); this.navDirty = true; }
+  /** Hareket ızgarasında değişen daireyi işaretle; birkaç tick'te bir toplu işlenir. Çakışan pencereler birleşir. */
+  dirtyNav(x: number, z: number, r: number): void {
+    let x0 = Math.floor(x - r) - 1, z0 = Math.floor(z - r) - 1, x1 = Math.ceil(x + r) + 1, z1 = Math.ceil(z + r) + 1; const q = this.navRects;
+    for (let i = 0; i < q.length; i += 4) if (q[i] <= x1 && q[i + 2] >= x0 && q[i + 1] <= z1 && q[i + 3] >= z0) { x0 = Math.min(x0, q[i]); z0 = Math.min(z0, q[i + 1]); x1 = Math.max(x1, q[i + 2]); z1 = Math.max(z1, q[i + 3]); q.splice(i, 4); i = -4; }
+    q.push(x0, z0, x1, z1);
+  }
+  dirtyS(s: S): void { this.dirtyNav(s.x, s.z, Math.hypot(s.w, s.d) / 2 + 0.3); }
+  private flushNav(): void { const q = this.navRects; for (let i = 0; i < q.length; i += 4) this.nav.rebuild(this.props, this.structures, this.units, q[i], q[i + 1], q[i + 2], q[i + 3]); q.length = 0; this.navAt = this.tick; }
+  downProp(p: Prop, yaw: number): void { p.alive = false; p.destroyedAt = this.time; p.fallYaw = yaw; this.emit({ t: 'propDown', prop: p.id }); this.dirtyNav(p.x, p.z, 6 * p.scale); }
   hurtStruct(s: S, v: number, by: number, x: number, y: number, z: number): void {
     if (!s.alive || v < 1 || (s.type === 'hq' && this.mode.id === 'frontlines')) return; s.hp -= v; s.lastHit = this.time; s.damage = clamp(1 - s.hp / s.maxHp, 0, 1); s.revealed = true; this.emit({ t: 'structHit', structure: s.id, x, y, z, big: v > 150 });
     if (s.type === 'hq' && s.player >= 0 && this.players[s.player].human && this.rng.chance(0.2)) this.emit({ t: 'alert', kind: 'hq', player: s.player, x: s.x, z: s.z });
@@ -203,7 +211,7 @@ export class Sim implements SimView {
     if (s.hp <= 0) this.destroyStruct(s, by);
   }
   destroyStruct(s: S, by = -1): void {
-    if (!s.alive) return; s.alive = false; s.hp = 0; s.damage = 1; s.destroyedAt = this.time; this.navDirty = true; for (const id of [...s.garrison]) { const g = this.um.get(id); if (!g) continue; this.leave(g, true); if (this.rng.chance(s.isBuilding ? 0.6 : 0.35)) this.hurt(g, 150, by, s.x, s.z, true); else this.hurt(g, 45, by, s.x, s.z); }
+    if (!s.alive) return; s.alive = false; s.hp = 0; s.damage = 1; s.destroyedAt = this.time; this.dirtyS(s); for (const id of [...s.garrison]) { const g = this.um.get(id); if (!g) continue; this.leave(g, true); if (this.rng.chance(s.isBuilding ? 0.6 : 0.35)) this.hurt(g, 150, by, s.x, s.z, true); else this.hurt(g, 45, by, s.x, s.z); }
     if (s.isBuilding) { this.emit({ t: 'collapse', structure: s.id, x: s.x, y: s.y, z: s.z }); const n = this.nav.n, R = Math.hypot(s.w, s.d) / 2; for (let j = Math.floor(s.z - R); j <= s.z + R; j++) for (let i = Math.floor(s.x - R); i <= s.x + R; i++) { if (i < 0 || j < 0 || i >= n || j >= n) continue; const l = toLocal(s.x, s.z, s.yaw, i + 0.5, j + 0.5); if (Math.abs(l.x) < s.w / 2 + 0.8 && Math.abs(l.z) < s.d / 2 + 0.8) this.terrain.surface[j * n + i] = Surface.Rubble; } this.emit({ t: 'terrain', x0: Math.max(0, Math.floor(s.x - R)), z0: Math.max(0, Math.floor(s.z - R)), x1: Math.min(n - 1, Math.ceil(s.x + R)), z1: Math.min(n - 1, Math.ceil(s.z + R)), tunnel: false }); }
     else if (s.type === 'ammo') this.explode(s.x, s.y + 0.6, s.z, null, s.player, by, 'cookoff', 4.5, 0, 7, 130);
     const a = this.um.get(by); if (a && s.player >= 0 && this.hostile(a.player, s.player)) this.credit(a, 1);
@@ -245,7 +253,7 @@ export class Sim implements SimView {
   /** Yeni girişi en yakın ağa bağla. */
   linkTunnel(s: S): void { this.carve(s.x, s.z, 2); const n = this.nav.n, T = this.terrain.tunnel; let bx = -1, bz = 0, bd = 70; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) if (T[j * n + i]) { const d = Math.hypot(i + 0.5 - s.x, j + 0.5 - s.z); if (d > 3.6 && d < bd) { bd = d; bx = i + 0.5; bz = j + 0.5; } } if (bx < 0) return; const steps = Math.ceil(bd * 1.5), nx = -(bz - s.z) / bd, nz = (bx - s.x) / bd, amp = this.rng.range(-3, 3); for (let i = 0; i <= steps; i++) { const t = i / steps, b = Math.sin(t * Math.PI) * amp; this.carve(s.x + (bx - s.x) * t + nx * b, s.z + (bz - s.z) * t + nz * b, 1); } }
   finishTask(t: Task): void { t.done = true; }
-  finishFort(s: S): void { s.built = 1; s.hp = s.maxHp; s.damage = 0; s.taskOf = null; s.armedAt = this.time + 2.5; this.navDirty = true; if (s.type === 'tunnel') this.linkTunnel(s); this.players[s.player].built++; this.emit({ t: 'built', structure: s.id, player: s.player }); }
+  finishFort(s: S): void { s.built = 1; s.hp = s.maxHp; s.damage = 0; s.taskOf = null; s.armedAt = this.time + 2.5; this.dirtyS(s); if (s.type === 'tunnel') this.linkTunnel(s); this.players[s.player].built++; this.emit({ t: 'built', structure: s.id, player: s.player }); }
   // ---------------------------------------------------------------- komutlar
   issue(c: Command): void {
     const t = this.time; const own = (ids: number[]) => ids.map(i => this.um.get(i)).filter((u): u is U => !!u && u.alive && u.kind !== 'drone');
@@ -282,7 +290,7 @@ export class Sim implements SimView {
   queueTask(us: U[], task: Task): void { this.tasks.push(task); for (const q of new Set(us.map(u => this.qm.get(u.squad)!))) { q.tasks.push(task); q.order = 'build'; for (const id of q.members) { const u = this.um.get(id)!; if (us.includes(u)) { if (u.job && u.job.k !== 'task') u.job = null; this.leave(u); u.think = 0; } } } }
   throwNade(u: U, x: number, z: number, smoke: boolean): void { const d = Math.hypot(x - u.x, z - u.z), max = 23; if (d > max) { x = u.x + (x - u.x) * max / d; z = u.z + (z - u.z) * max / d; } u.act = Anim.Throw; u.actUntil = this.time + 1.05; u.aimYaw = u.yaw = Math.atan2(z - u.z, x - u.x); u.stance = Stance.Stand; u.duck = false; u.nadeAt = this.time + this.rng.range(9, 16); if (!smoke) { u.grenades--; this.voice(u, 'grenade', 4); } u.actFn = () => { const e = smoke ? 0.6 : 0.7; this.launch(smoke ? 'smoke' : 'grenade', smoke ? 'smokegren' : 'grenade', u.player, u.id, u.x, u.y + 1.7, u.z, x + this.rng.gauss() * e, this.floorY(x, z, u.layer) + 0.05, z + this.rng.gauss() * e, { arc: u.layer ? 0.4 : 2.5 + d * 0.12, T: 0.7 + d * 0.055, layer: u.layer, size: 1, quiet: true }); }; }
   launchFpv(op: U | null, target: number, x: number, z: number, from?: S): U { const px = op ? op.x : from!.x, pz = op ? op.z : from!.z, pl = op ? op.player : from!.player; const d = this.addUnit('drone', 'fpv', pl, px + 0.8, pz, 0); d.y = d.py = (op ? op.y : from!.y + 1.5) + 1; d.target = target; d.gx = x; d.gz = z; d.sx = x; d.sz = z; d.owner = op ? op.id : -(from!.id) - 1; d.battery = 1; d.yaw = d.pyaw = Math.atan2(z - pz, x - px); if (op) { op.rockets--; op.owner = d.id; op.rocketAt = this.time + WEAPON.fpvwar.pause[0]; this.voice(op, 'drone', 4); } this.emit({ t: 'launch', weapon: 'fpvwar', unit: d.id, x: d.x, y: d.y, z: d.z, dx: 0, dy: 1, dz: 0, layer: 0 }); return d; }
-  blowMine(s: S): void { if (!s.alive) return; s.alive = false; s.destroyedAt = this.time; this.navDirty = true; const ied = s.type === 'ied'; const w = WEAPON[ied ? 'iedwar' : 'minewar']; let v: U | null = null; this.near(s.x, s.z, ied ? 3.4 : 2.6, o => { if (o.kind === 'vehicle' && (!v || o.radius > v.radius)) v = o; }, 0); if (v) this.hurt(v, w.dmg, -1, s.x, s.z); this.explode(s.x, s.y + 0.2, s.z, w.id, s.player, -1, 'ied', ied ? 4.6 : 2.2, 0, undefined, undefined, (v as U | null)?.id ?? -1); }
+  blowMine(s: S): void { if (!s.alive) return; s.alive = false; s.destroyedAt = this.time; this.dirtyS(s); const ied = s.type === 'ied'; const w = WEAPON[ied ? 'iedwar' : 'minewar']; let v: U | null = null; this.near(s.x, s.z, ied ? 3.4 : 2.6, o => { if (o.kind === 'vehicle' && (!v || o.radius > v.radius)) v = o; }, 0); if (v) this.hurt(v, w.dmg, -1, s.x, s.z); this.explode(s.x, s.y + 0.2, s.z, w.id, s.player, -1, 'ied', ied ? 4.6 : 2.2, 0, undefined, undefined, (v as U | null)?.id ?? -1); }
   usePower(p: number, id: PowerId, x: number, z: number, yaw: number): boolean { const P = this.players[p], d = POWER[id]; if (!d.factions.includes(P.faction) || P.command < d.cost || (P.cooldowns[id] ?? 0) > 0 || this.mode.phase === 'over') return false; P.command -= d.cost; P.cooldowns[id] = d.cd; this.emit({ t: 'power', power: id, player: p, x, z, yaw }); this.strikes.push({ id, player: p, x, z, yaw, t: 0, n: 0, next: 0 }); if (id === 'artillery' || id === 'airstrike' || id === 'mortars') { for (const o of this.players) if (o.human && this.hostile(o.id, p)) this.emit({ t: 'alert', kind: 'incoming', player: o.id, x, z }); } if (id === 'ballistic') for (const o of this.players) this.emit({ t: 'alert', kind: 'ballistic', player: o.id, x, z }); return true; }
   /** Manga üyelerine hedef çevresinde siperli yerler dağıt. */
   assignStations(q: SQ, us: U[], x: number, z: number, yaw: number, layer?: 0 | 1): void {
@@ -321,7 +329,7 @@ export class Sim implements SimView {
   step(): void {
     if (this.mode.phase === 'over') { this.tick++; this.time += TICK; this.updateProjectiles(TICK); return; }
     const dt = TICK; this.tick++; this.time += dt;
-    if (this.navDirty && this.tick - this.navAt > 8) { this.nav.rebuild(this.props, this.structures, this.units); this.navDirty = false; this.navAt = this.tick; }
+    if (this.navRects.length && this.tick - this.navAt > 4) this.flushNav();
     for (const b of this.bucket) b.length = 0; const bn = this.bn; for (const u of this.units) { u.px = u.x; u.py = u.y; u.pz = u.z; u.pyaw = u.yaw; u.paimYaw = u.aimYaw; if (u.alive) this.bucket[clamp(u.z / 8 | 0, 0, bn - 1) * bn + clamp(u.x / 8 | 0, 0, bn - 1)].push(u); }
     this.updateVision(); this.runPaths();
     for (const q of this.squads) if (q.members.length && this.time >= q.think) { q.think = this.time + 0.8 + this.rng.next() * 0.4; updateSquad(this, q); }

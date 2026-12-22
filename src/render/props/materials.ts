@@ -40,10 +40,10 @@ const WIND_APPLY = /* glsl */`
 /** Jimenez 2014 aralıklı gradyan gürültüsü; sabitler lygia `color/dither/interleavedGradientNoise.glsl` (P. Gonzalez Vivo, Prosperity/ticari olmayan) dosyasından. */
 const IGN_GLSL = /* glsl */`float kulIgn(vec2 p){ return fract(52.982919 * fract(dot(vec2(.06711, .00584), floor(p)))); }`;
 
-export function foliageMaterial(leafDetail: boolean): THREE.MeshStandardMaterial {
+export function foliageMaterial(): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, side: THREE.DoubleSide });
   applyWorldFx(m, {
-    uber: true, grime: 0.35, key: 'props-fol' + (leafDetail ? 'D' : 'L'), uniforms: reveal as any,
+    uber: true, grime: 0.35, weather: false, key: 'props-fol', uniforms: reveal as any,
     vertPars: /* glsl */`
 attribute vec4 aSway; attribute vec2 aLeafUv; attribute vec4 aInst; attribute vec3 aTint;
 varying vec4 vLeaf; varying float vRev;
@@ -65,9 +65,15 @@ if (uRevN > 0 && aMat.w > .01) {
 #endif`,
     fragPars: /* glsl */`varying vec4 vLeaf; varying float vRev; ${IGN_GLSL}`,
     fragColor: /* glsl */`
-{ ${leafDetail ? /* glsl */`
+{ 
   float cell = texture2D(uNoise, vLeaf.xy).b;
-  if (vLeaf.w > .01) { if (vLeaf.z + cell * .85 > 1.08) discard; diffuseColor.rgb *= mix(1.22, .66, smoothstep(.12, .62, cell)); }` : ''}
+  if (vLeaf.w > .01) { if (vLeaf.z + cell * .85 > 1.08) discard; diffuseColor.rgb *= mix(1.22, .66, smoothstep(.12, .62, cell)); }
+  // Ortak hava katmanının yapraklara özel hali: kar dalın sırtında birikir, uçlar yeşil kalır
+  float lf = step(.01, vLeaf.w), up = smoothstep(.3, .8, vWn.y), nz = texture2D(uNoise, vWfx.xz * .31 + vWfx.y * .17).g, ns = texture2D(uNoise, vWfx.xz * .05).r;
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.62, .5, .36), uDust * up * smoothstep(.35, .7, ns + nz * .3) * .5);
+  diffuseColor.rgb *= 1. - .25 * uWet; kulRough = mix(kulRough, .5, uWet * .5);
+  float snL = smoothstep(.8, .3, vLeaf.z + (nz - .5) * 1.1) * up * .85, snB = smoothstep(.38, .62, vWn.y + (nz - .5) * .5);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.84, .87, .92), uSnow * mix(snB, snL, lf));
   if (vRev > .01 && kulIgn(gl_FragCoord.xy) < vRev * .88) discard;
 }`,
     // Yaprak ışık geçirgenliği: three.js örneklerindeki SubsurfaceScatteringShader (MIT) — Barré-Brisebois & Bouchard, GDC 2011 yaklaşımı.

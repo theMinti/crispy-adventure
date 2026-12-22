@@ -33,7 +33,7 @@ export class Atmosphere implements RenderModule {
     env.uCloud.value.set(0.011, L.cloudSpeed * (1 + L.windS), L.cloudCover, L.cloudI); env.uUnderground.value = 0; env.uHazeColor.value.copy(L.haze);
     this.fog = new FogTexture(map.size); env.uFow.value = this.fog.tex; env.uFowOn.value = 0;
     this.sky = makeSkyTexture(L, this.dir); this.weather = new WeatherField(scene, sim, L);
-    this.table = makeTable(map.size, lo - 3, L); this.bg.copy(L.void); scene.background = this.bg;
+    this.table = makeTable(map.size, lo - 9.14, L) /* arazi kaidesinin (minH-9.2) hemen üstü */; this.bg.copy(L.void); scene.background = this.bg;
     scene.add(this.sun, this.sun.target, this.fill, this.fill.target, this.hemi, this.table);
     this.ug = -1; this.sw = this.sh = 0; this.q = null; this.setQuality('high'); this.blend(0);
   }

@@ -1,9 +1,11 @@
+// Gerçek harita: ?map=forest|city|...  &full (arazi+bina modülleriyle)  &stat (modülün kendi çizim/üçgen/süre dökümü)
 // Tezgâh: ?scene=grid|forest|city|fall  &biome=steppe|forest|winter|desert|urban  &broken=1  &only=pine,oak  &q=low  &rev=1  &snow=0.8
 import * as THREE from 'three';
-import type { Biome, MapData, PropType, SimEvent } from '../core/types';
+import type { Biome, MapData, MapId, PropType, SimEvent } from '../core/types';
 import { hash2, Rng } from '../core/rng';
 import { env, type Quality } from '../render/shared/env';
 import { PropsRenderer } from '../render/props';
+import { buildMap } from '../maps'; import { BuildingsRenderer } from '../render/buildings'; import { TerrainRenderer } from '../render/terrain';
 import { harness } from './harness'; import { mockMap, mockSim } from './mock';
 
 const q = new URLSearchParams(location.search), scene = q.get('scene') ?? 'grid', biome = (q.get('biome') ?? 'steppe') as Biome, broken = q.has('broken');
@@ -21,11 +23,19 @@ else if (scene === 'forest' || scene === 'fall') {
   put('container', 36, 62, 0); put('container', 36.6, 65.2, 0.1); put('crates', 42, 61); put('barrels', 44, 62); put('tires', 46, 61); put('pipes', 51, 63, 0.2); put('dumpster', 34, 54.5, Math.PI); put('bench', 40, 42, 0); put('bench', 48, 42, 0); put('sign', 54, 43, 1.57); put('sign', 30, 43, 1.57); put('market_stall', 40, 38, 0.1); put('market_stall', 44, 37.6, -0.1); put('market_stall', 48, 38, 0); put('well', 55, 37); put('watertower', 62, 64); put('silo', 68, 58); put('rubble_pile', 54, 57.8); put('tank_wreck', 64, 44, 2.2); for (const [x, z] of [[30, 38], [36, 36], [60, 36], [66, 38], [28, 61]]) put('oak', x, z, x, 0.9); for (const [x, z] of [[33, 39], [58, 39]]) put('birch', x, z, x); for (let i = 0; i < 8; i++) put('grave', 68 + (i % 4) * 2, 34 + (i >> 2) * 3.2, 0);
 }
 const over: Partial<MapData> = { props, buildings: [], biome, time: (q.get('time') ?? 'morning') as any }; if (flat) over.height = new Float32Array((N + 1) * (N + 1)); const m0 = mockMap(N, over); m0.dig.fill(0);
-const sim = mockSim(m0, false), mod = new PropsRenderer(), all: SimEvent[] = []; let done = false;
+const real = q.get('map') ? buildMap(q.get('map') as MapId) : null, full = q.has('full'); if (real) { look = [real.size / 2, 0, real.size / 2]; dist = 75; }
+const sim = mockSim(real ?? m0, false), mod = new PropsRenderer(), all: SimEvent[] = []; let done = false;
 if (q.has('snow')) env.uSnow.value = +q.get('snow')!; if (q.has('wind')) env.uWind.value.z = +q.get('wind')!;
 const fallAt = +(q.get('fallAt') ?? 0.2), pts = new Float32Array([48, 1, 48, 3.2, 40, 1, 40, 3]);
+const raw = mod.init.bind(mod), upd = mod.update.bind(mod); let tInit = 0, tUpd = 0, nUpd = 0;
+mod.init = (a, b, c) => { const t = performance.now(); raw(a, b, c); tInit = performance.now() - t; }; mod.update = c => { const t = performance.now(); upd(c); tUpd += performance.now() - t; nUpd++; };
+if (real) look[1] = sim.terrain.heightAt(+(q.get('x') ?? look[0]), +(q.get('z') ?? look[2]));
 harness({
-  modules: [mod], sim, look, dist, quality: (q.get('q') ?? 'high') as Quality,
+  modules: full ? [new TerrainRenderer(), new BuildingsRenderer(), mod] : [mod], ground: !full, sim, look, dist, quality: (q.get('q') ?? 'high') as Quality,
   events: t => { all.length = 0; if (!done && t >= fallAt && (broken || scene === 'fall')) { done = true; sim.props.forEach((p, i) => { if (scene === 'fall' && Math.hypot(p.x - 48, p.z - 48) > 14) return; p.alive = false; p.destroyedAt = sim.time; p.fallYaw = scene === 'fall' ? Math.atan2(p.z - 48, p.x - 48) : +(q.get('fy') ?? 0.4); all.push({ t: 'propDown', prop: p.id }); void i; }); } return all; },
   onFrame: (ctx, sc) => { if (q.has('rev')) { pts[1] = sim.terrain.heightAt(48, 48) + 1; pts[5] = sim.terrain.heightAt(40, 40) + 1; mod.setRevealPoints(pts, 2); if (!(window as any).__mk) { (window as any).__mk = 1; for (let i = 0; i < 2; i++) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 1.7), new THREE.MeshStandardMaterial({ color: 0xff4020 })); b.position.set(pts[i * 4], pts[i * 4 + 1], pts[i * 4 + 2]); sc.add(b); } } } void ctx; },
+}).then(({ scene: sc }) => {
+  if (!q.has('stat')) return; let calls = 0, tris = 0; const top: [string, number, number][] = [];
+  sc.getObjectByName('props')!.traverse(o => { const m = o as THREE.InstancedMesh; if (!m.geometry || !m.visible) return; calls++; if (m.isInstancedMesh) { const t = m.geometry.attributes.position.count / 3 * m.count; tris += t; top.push([m.name.slice(6), m.count, t | 0]); } });
+  top.sort((a, b) => b[2] - a[2]); console.warn(`props: ${sim.props.length} nesne, görünür çizim ${calls} (gölgeyle ~x2), üçgen ${tris | 0}, init ${tInit.toFixed(0)}ms, update ort ${(tUpd / Math.max(1, nUpd)).toFixed(2)}ms\n` + top.slice(0, 12).map(t => t.join(' ')).join(' | '));
 });

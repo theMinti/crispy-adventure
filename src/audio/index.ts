@@ -1,6 +1,6 @@
 // KÜL HATTI — ses ve müzik motoru. Dış ses dosyası yok; her şey WebAudio ile üretilir.
 // Kullanım: const a = new AudioEngine(); (ilk tıklama) a.resume(); a.setMusic('menu'); maç: a.init(sim); olay: a.onEvent(e, ctx); kare: a.update(ctx).
-import { Anim, Surface, type SimEvent, type SimView, type Unit, type VoiceLine, type WeaponId, type Biome, type Projectile } from '../core/types';
+import { Anim, Surface, type SimEvent, type SimView, type Unit, type VoiceLine, type WeaponId, type Biome } from '../core/types';
 import type { FrameCtx } from '../render/shared/env';
 import { Bank } from './bank';
 import type { Space } from './dsp';
@@ -27,13 +27,13 @@ const clamp = (x: number, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 export class AudioEngine {
   readonly bank: Bank; mixer: Mixer | null = null; music: Music | null = null; loops: Loops | null = null;
   private c: BaseAudioContext | null = null; private sim: SimView | null = null; private vol: Volumes = { master: 0.8, sfx: 0.9, music: 0.6, voice: 0.8 }; private want: MusicState = 'none'; private auto = false; private hold = 0; private since = 0; private heat = 0; private paused = false; private under = false; private dead = false; private timer = 0;
-  private acc = 0; private simAcc = 0; private slow = 0; private stepAt = 0; private wires: { x: number; z: number; r: number }[] = []; private relAt = new Map<number, number>(); private voiceEnd = 0; private voicePr = 0; private unitSaid = new Map<number, number>(); private lineSaid = new Map<string, number>(); private alertAt = new Map<string, number>(); private worldMul = 1; private foeSaid = 0;
+  private acc = 0; private simAcc = 0; private slow = 0; private stepAt = 0; private wires: { x: number; z: number; r: number }[] = []; private relAt = new Map<number, number>(); private voiceEnd = 0; private unitSaid = new Map<number, number>(); private lineSaid = new Map<string, number>(); private alertAt = new Map<string, number>(); private worldMul = 1; private foeSaid = 0;
 
-  /** ctx yalnız test içindir (OfflineAudioContext); oyunda boş bırakın, bağlam ilk resume() ile açılır. */
-  constructor(ctx?: BaseAudioContext) { this.bank = new Bank(); if (ctx) this.open(ctx); this.bank.startMenu(); }
+  /** ctx ve bank yalnız test içindir (OfflineAudioContext, paylaşılan banka); oyunda boş bırakın, bağlam ilk resume() ile açılır. */
+  constructor(ctx?: BaseAudioContext, bank?: Bank) { this.bank = bank ?? new Bank(); if (ctx) this.open(ctx); this.bank.startMenu(); }
   /** İlk kullanıcı tıklamasında (ve istenirse her tıklamada) çağrılır. */
   resume(): void {
-    if (this.dead) return;
+    if (this.dead) return; // WebAudio yok ya da açılamadı: oyun sessiz sürer
     try {
       if (!this.c) { const A = typeof AudioContext !== 'undefined' ? AudioContext : (globalThis as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext; if (!A) { this.dead = true; return; } this.open(new A({ latencyHint: 'interactive' })); this.timer = window.setInterval(() => this.tickMusic(), 110); document.addEventListener('visibilitychange', () => { const c = this.c as AudioContext; if (document.hidden) void c.suspend().catch(() => { }); else void c.resume().catch(() => { }); }); }
       const c = this.c as AudioContext; if (c.state !== 'running' && typeof c.resume === 'function' && !document.hidden) void c.resume().catch(() => { });
@@ -42,7 +42,7 @@ export class AudioEngine {
   private open(c: BaseAudioContext): void { this.c = c; this.mixer = new Mixer(c, this.bank); this.music = new Music(c, this.bank, this.mixer.music); this.loops = new Loops(this.mixer, this.bank); this.applyVol(0); if (this.sim) this.enter(this.sim); if (this.want !== 'none') this.music.set(this.want); }
 
   init(sim: SimView): void {
-    this.sim = sim; this.heat = 0; this.acc = this.simAcc = 0; this.relAt.clear(); this.unitSaid.clear(); this.lineSaid.clear(); this.alertAt.clear(); this.voiceEnd = 0; this.voicePr = 0; this.paused = false; this.bank.startMatch(sim.cfg.faction); if (this.want === 'none') this.setMusic('calm'); if (this.mixer) this.enter(sim);
+    this.sim = sim; this.heat = 0; this.acc = this.simAcc = 0; this.relAt.clear(); this.unitSaid.clear(); this.lineSaid.clear(); this.alertAt.clear(); this.voiceEnd = 0; this.paused = false; this.bank.startMatch(sim.cfg.faction); if (this.want === 'none') this.setMusic('calm'); if (this.mixer) this.enter(sim);
   }
   private enter(sim: SimView): void { const m = this.mixer!; m.stopWorld(); this.loops!.stopAll(); this.loops!.setMap(sim.map); m.setSpace(SPACE[sim.map.biome] ?? 'field'); this.under = false; this.applyVol(0.05); }
 
@@ -66,7 +66,7 @@ export class AudioEngine {
   }
   private tickMusic(): void { try { this.music?.tick(0.45); } catch { /* müzik oyunu durdurmasın */ } }
   private steer(dt: number): void {
-    this.heat *= Math.exp(-dt / 7); const m = this.music; if (!m) return; const E = this.heat, now = m['c'].currentTime, held = now - this.since; m.intensity = clamp((E - 1) / 7); if (!this.auto || now < this.hold) return; const st = m.state; let n: MusicState = st;
+    this.heat *= Math.exp(-dt / 7); const m = this.music; if (!m) return; const E = this.heat, now = this.c?.currentTime ?? 0, held = now - this.since; m.intensity = clamp((E - 1) / 7); if (!this.auto || now < this.hold) return; const st = m.state; let n: MusicState = st;
     if (st === 'calm') { if (E > 3.6) n = 'combat'; else if (E > 0.9) n = 'tension'; } else if (st === 'tension') { if (E > 3.6) n = 'combat'; else if (E < 0.3 && held > 14) n = 'calm'; } else if (st === 'combat' && E < 1.5 && held > 12) n = 'tension'; if (n !== st) { this.since = now; m.set(n); }
   }
 
@@ -75,7 +75,7 @@ export class AudioEngine {
   private warned = false;
   private cell(ctx: FrameCtx, x: number, z: number): boolean { if (ctx.reveal) return true; const N = ctx.sim.map.size, i = x | 0, j = z | 0; return i >= 0 && j >= 0 && i < N && j < N && ctx.sim.fog(ctx.viewer)[j * N + i] === 2; }
   private event(e: SimEvent, ctx: FrameCtx, m: Mixer): void {
-    const sim = ctx.sim, layer = ctx.underground ? 1 : 0;
+    const sim = ctx.sim, layer = ctx.underground ? 1 : 0; if (this.want === 'menu' && (e.t === 'alert' || e.t === 'captured' || e.t === 'power' || e.t === 'structCaptured' || e.t === 'voice' || e.t === 'gameover')) return; // menü arkasındaki gösteri maçı yalnız uzak dünya sesi verir
     switch (e.t) {
       case 'shot': {
         const g = GUN[e.weapon], muf = e.layer !== layer; if (!g) { const l = LAUNCH[e.weapon]; if (l) this.launch(l, e.weapon, e.x, e.y, e.z, muf, ctx); break; }
@@ -110,7 +110,7 @@ export class AudioEngine {
     if (heavy && lis.detail > 0.2 && !hid) m.play('reload_t', x, y, z, { delay: 2.4, vol: lis.detail }); if (name === 'mortar82' && lis.detail > 0.2) m.play('reload_t', x, y, z, { delay: 1.6, vol: lis.detail * 0.4, rate: 1.6 });
   }
   private boom(e: Extract<SimEvent, { t: 'explosion' }>, ctx: FrameCtx, m: Mixer, muf: boolean): void {
-    const b = BOOM[e.kind] ?? BOOM.he, small = e.size > 0 && e.size < 2 && (e.kind === 'he' || e.kind === 'frag'), hid = !this.cell(ctx, e.x, e.z), k = clamp(e.size / 9, 0.45, 1.25); place(e.x, e.y, e.z, 3000, hid, muf); const eff = spat.eff, d = spat.d; this.heat += b[1] * clamp(1.15 - d / 130, 0.12);
+    const b = BOOM[e.kind] ?? BOOM.he, small = e.size < 0.75 && e.kind === 'he', hid = !this.cell(ctx, e.x, e.z), k = clamp(0.5 + e.size * 0.12, 0.55, 1.25); place(e.x, e.y, e.z, 3000, hid, muf); const eff = spat.eff, d = spat.d; this.heat += b[1] * clamp(1.15 - d / 130, 0.12);
     if (small) { m.play('hit_ac', e.x, e.y, e.z, { late: true }); return; } const far = eff > 190 && e.kind !== 'missile'; m.play(far ? 'far_boom' : b[0], e.x, e.y, e.z, { late: true, hidden: hid, muffled: muf, vol: 0.72 + k * 0.32, rate: far ? 1 : e.kind === 'missile' ? 1 : 1.16 - k * 0.16 }); if (e.surface === Surface.Water && !muf) m.play('splash', e.x, e.y, e.z, { late: true });
     if (muf) return; const big = e.kind === 'missile' ? 1 : e.kind === 'bomb' ? 0.8 : e.kind === 'ied' ? 0.7 : e.kind === 'he' ? 0.5 * k : 0.25, close = clamp(1.25 - eff / (e.kind === 'missile' ? 220 : 75)), q = big * close; if (q > 0.12) { m.duck(Math.min(1, q), e.kind === 'missile' ? 0.2 : 0); if (q > 0.42) m.ring(clamp(q * 1.1)); }
   }
@@ -124,10 +124,10 @@ export class AudioEngine {
     if (p === 'artillery') for (let i = 0; i < 4; i++) m.play('far_boom', bx, 0, bz, { delay: 0.5 + i * 0.55 + Math.random() * 0.2, vol: 0.9 }); else if (p === 'mortars' || p === 'smoke') for (let i = 0; i < 4; i++) m.play('mortar82', x + dx / l * 90, 0, z + dz / l * 90, { delay: 0.4 + i * 0.42, vol: 0.6, hidden: true }); else if (p === 'ambush') m.play('hatch', x, ctx.focus.y, z); else if (p === 'fpvswarm') for (let i = 0; i < 3; i++) m.play('fpvlaunch', x + dx / l * 60, 0, z + dz / l * 60, { delay: 0.3 + i * 0.35 }); else if (p === 'detonate' && own) m.flat('ui_click', m.ui, 0.8);
   }
   private say(id: number, line: VoiceLine, x: number, y: number, z: number, ctx: FrameCtx, m: Mixer): void {
-    const u = ctx.sim.unit(id); if (!u || !SAY[line] || ctx.reveal && this.want === 'menu') return; const now = m.c.currentTime, name = voiceName(u.faction, line);
+    const u = ctx.sim.unit(id); if (!u || !SAY[line]) return; const now = m.c.currentTime, name = voiceName(u.faction, line);
     if (u.player !== ctx.viewer) { if (lis.detail < 0.25 || now - this.foeSaid < 5 || SAY[line][0] < 1.5 || !this.cell(ctx, x, z)) return; if (m.play(name, x, y, z, { vol: lis.detail, hidden: true })) this.foeSaid = now; return; } // düşman telsizi: yalnız yakındayken, kısık
     const [pr, gap] = SAY[line], reply = line === 'ack' || line === 'move' || line === 'attack', key = reply ? 'reply' : line; if (now < this.voiceEnd + (pr >= 2 ? 0.25 : reply ? 0.35 : 1.6)) return; if (now - (this.lineSaid.get(key) ?? -99) < gap || (!reply && now - (this.unitSaid.get(id) ?? -99) < 8)) return;
-    const seed = Math.floor(u.seed * 997), off = clamp(((x - lis.x) * lis.rx + (z - lis.z) * lis.rz) / (lis.r * 2), -0.35, 0.35), len = m.flat(name, m.voice, 0.8 + (pr >= 2 ? 0.15 : 0), { pan: off, rate: 0.95 + (seed % 11) * 0.01 }); if (len) { this.voiceEnd = now + len; this.voicePr = pr; this.lineSaid.set(key, now); this.unitSaid.set(id, now); }
+    const seed = Math.floor(u.seed * 997), off = clamp(((x - lis.x) * lis.rx + (z - lis.z) * lis.rz) / (lis.r * 2), -0.35, 0.35), len = m.flat(name, m.voice, 0.8 + (pr >= 2 ? 0.15 : 0), { pan: off, rate: 0.95 + (seed % 11) * 0.01 }); if (len) { this.voiceEnd = now + len; this.lineSaid.set(key, now); this.unitSaid.set(id, now); }
   }
 
   // ------------------------------------------------------------------ kare
@@ -153,4 +153,3 @@ export class AudioEngine {
   /** Hata ayıklama: o an çalan kaynak sayısı (tavan 48) */
   voices(): number { return (this.mixer?.active() ?? 0) + (this.loops?.count ?? 0) + (this.music?.voices ?? 0) + (this.c && this.c.currentTime < this.voiceEnd ? 1 : 0); }
 }
-export type { Projectile };

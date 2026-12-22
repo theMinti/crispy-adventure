@@ -27,11 +27,12 @@ export class Bank {
     const e = this.e.get(n); if (!e) return null; if (e.asked < e.rc.n) this.want(n, 9); const k = e.bufs.length; if (!k) return null;
     if (v >= 0) return e.bufs[v % k]; let i = Math.floor(Math.random() * k); if (i === e.last && k > 1) i = (i + 1) % k; e.last = i; return e.bufs[i];
   }
+  count(n: string): number { return this.e.get(n)?.bufs.length ?? 0; }
   ready(n: string): boolean { return (this.e.get(n)?.bufs.length ?? 0) > 0; }
   want(n: string, p = 0): void {
     const e = this.e.get(n); if (!e || !this.ok) return;
     if (e.asked >= e.rc.n) { if (e.pending && p > 0) for (const q of this.queue) if (q.n === n && q.p < p) q.p = p; return; }
-    while (e.asked < e.rc.n) { const v = e.asked++; e.pending++; this.queue.push({ n, v, p: p - v * 0.9 }); } this.pump(); // önce her sesin ilk varyantı
+    while (e.asked < e.rc.n) { const v = e.asked++; e.pending++; this.queue.push({ n, v, p: p - v * 0.5 }); } this.pump(); // önce her sesin ilk varyantı
   }
   startMenu(): void { CORE.forEach((n, i) => this.want(n, 8 - i * 0.01)); MENU.forEach((n, i) => this.want(n, 7 - i * 0.1)); }
   startMatch(f: FactionId): void {

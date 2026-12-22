@@ -8,9 +8,9 @@ export type MusicState = 'menu' | 'calm' | 'tension' | 'combat' | 'victory' | 'd
 let HALL: AudioBuffer | null = null; const hall = () => (HALL ??= impulse('hall'));
 /** Uyumsuz telli, iki teli birbirinden kaymış eski piyano */
 const piano = (f0: number): Recipe => ({ dur: 5, n: 1, ch: 2, peak: 0.8, build: k => {
-  const out = k.reverb(hall(), 0.5), lp = k.filter('lowpass', Math.min(5200, f0 * 14), 0.5, out), B = 0.0011;
-  for (let n = 1; n <= 9; n++) { const f = f0 * n * Math.sqrt(1 + B * n * n); if (f > 9000) break; const d = 4.2 / Math.pow(n, 0.75) * Math.pow(220 / f0, 0.35), g = 0.5 / Math.pow(n, 1.15) * (n % 7 === 0 ? 0.3 : 1); k.tone({ f: f * 1.0032, d, g, a: 0.003, to: lp }); k.tone({ f: f * 0.9961, d: d * 0.85, g: g * 0.8, a: 0.004, to: lp }); }
-  k.noise({ d: 0.05, g: 0.22, type: 'bandpass', f: f0 * 5, q: 0.8, to: out }); k.tone({ f: 92, f1: 60, d: 0.1, g: 0.25, to: out });
+  const out = k.reverb(hall(), 0.5), lp = k.filter('lowpass', Math.min(7500, f0 * 20), 0.5, out), B = 0.0011;
+  for (let n = 1; n <= 9; n++) { const f = f0 * n * Math.sqrt(1 + B * n * n); if (f > 9000) break; const d = 4.2 / Math.pow(n, 0.75) * Math.pow(220 / f0, 0.35), g = 0.5 / Math.pow(n, 0.92) * (n % 7 === 0 ? 0.3 : 1); k.tone({ f: f * 1.0032, d, g, a: 0.003, to: lp }); k.tone({ f: f * 0.9961, d: d * 0.85, g: g * 0.8, a: 0.004, to: lp }); }
+  k.noise({ d: 0.05, g: 0.3, type: 'bandpass', f: f0 * 5, q: 0.8, to: out }); k.tone({ f: 92, f1: 60, d: 0.1, g: 0.25, to: out });
 } });
 export const INSTRUMENTS: Record<string, Recipe> = {
   m_pno_lo: piano(110), m_pno: piano(293.66), m_pno_hi: piano(587.33),
@@ -87,11 +87,11 @@ export class Music {
     // seyrek piyano: motifin parçaları, bazen ters ya da kaydırılmış
     if (!combat) { const seedBar = Math.floor(bar / 2), rr = rng(seedBar * 97 + 5), on = rr() < (tense ? 0.4 : 0.55), src = rr() < 0.6 ? MOTIF_A : MOTIF_B, cut = 2 + Math.floor(rr() * 3), inv = rr() < 0.3 ? -1 : 1, oct = rr() < 0.25 ? 12 : 0; if (on) src.slice(0, cut).forEach(([b, n, g]) => { if (Math.round(b * 4) + 4 === two) this.piano(t, n * inv + oct, (tense ? 0.2 : 0.26) * g, rr() * 0.6 - 0.3); }); }
     if (two === 0 && bar % 4 === 2) this.note('m_bow', t, combat ? 0.16 : 0.2, semi(root + [0, 3, 1, 6][Math.floor(bar / 4) % 4]), -0.35); if (tense && two === 16) this.note('m_bow', t, 0.13, semi(root + 7.1), 0.4);
-    if (tense) { if (q % 8 === 0) this.note('m_heart', t, 0.36); if (q % 2 === 0 && OST[q] > -50) this.note('m_pluck', t, 0.15 + k * 0.08, semi(root + OST[q]), 0.12); if (q % 4 === 2 && r() < 0.6) this.note('m_tick', t, 0.1, 1, r() - 0.5); if (two === 31 && r() < 0.5) this.note('m_metal', t, 0.12, 0.8 + r() * 0.4, -0.5); }
+    if (tense) { if (q % 8 === 0) this.note('m_heart', t, 0.36); if (q % 2 === 0 && OST[q] > -50) this.note('m_pluck', t, 0.15 + k * 0.08, semi(root + OST[q]), 0.12); if (q % 4 === 2 && r() < 0.6) this.note('m_tick', t, 0.17, 1, r() - 0.5); if (two === 31 && r() < 0.5) this.note('m_metal', t, 0.12, 0.8 + r() * 0.4, -0.5); }
     if (combat) {
       const pat = (Math.floor(bar / 2) * 3 + (bar % 2)) % 4, fill = bar % 8 === 7;
-      if (KICK[pat][q] === 'x') this.note('m_drum', t, 0.42 + k * 0.12); if (TOM[fill ? 3 : pat][q] === 'x' && (fill || r() < 0.55 + k * 0.4)) this.note('m_tom', t, 0.2 + r() * 0.1, 0.85 + (q % 5) * 0.07, (q % 3 - 1) * 0.35); if (SNR[pat][q] === 'x') this.note('m_snare', t, 0.2 + k * 0.08, 1, 0.1);
-      if (OST[q] > -50) this.note('m_pluck', t, 0.26, semi(root + OST[q]), -0.1); if (q % 2 === 1 && r() < 0.35 + k * 0.4) this.note('m_tick', t, 0.09, 1.1, r() - 0.5);
+      if (KICK[pat][q] === 'x') this.note('m_drum', t, 0.42 + k * 0.12); if (TOM[fill ? 3 : pat][q] === 'x' && (fill || r() < 0.55 + k * 0.4)) this.note('m_tom', t, 0.2 + r() * 0.1, 0.85 + (q % 5) * 0.07, (q % 3 - 1) * 0.35); if (SNR[pat][q] === 'x') this.note('m_snare', t, 0.3 + k * 0.1, 1, 0.1);
+      if (OST[q] > -50) this.note('m_pluck', t, 0.26, semi(root + OST[q]), -0.1); if (q % 2 === 1 && r() < 0.35 + k * 0.4) this.note('m_tick', t, 0.2, 1.1, r() - 0.5);
       if (two === 0 && bar % 4 === 0) this.note('m_metal', t, 0.2, 0.75, 0.4); if (two === 16 && bar % 4 >= 2) for (const n of [0, 6]) this.piano(t, n - 12 + root, 0.24, 0.2); // tritonlu alçak vuruş
     }
   }

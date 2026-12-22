@@ -167,7 +167,7 @@ void main(){
     ink(r - p1 * mix(1.05, .95, sin(uT * 3.) * .5 + .5), 1.5, dashM(atan(p.y, p.x) / TAU * 4. + uT * .35, .5, .03));
   }
   else if (sh == 10) { // alan dolgusu. p0 yarıçap, p1 tarama aralığı, p2 tür (0 tarama, 1 nokta, 2 çift tarama)
-    if (r > p0) discard; float e = smoothstep(.1, 1., r / p0), q = dot(vWp, vec2(.94, .342)), q2 = dot(vWp, vec2(-.342, .94)); wash = mix(.06, .17, e * e);
+    if (r > p0) discard; float e = smoothstep(.1, 1., r / p0), q = dot(vWp, vec2(.94, .342)), q2 = dot(vWp, vec2(-.342, .94)); wash = mix(.03, .12, e * e);
     if (p2 > .5 && p2 < 1.5) { vec2 g = (fract(vWp / p1) - .5) * p1; blot(length(g) - 1.3 * mpp, .7 * e); }
     else { inkPx(abs(mod(q, p1) - .5 * p1) / pxw(q), 1.1, .5 * e); if (p2 > 1.5) inkPx(abs(mod(q2, p1) - .5 * p1) / pxw(q2), 1.1, .5 * e); }
     halo *= .45;
@@ -200,7 +200,7 @@ void main(){
     float m = step(d, -.4) * smoothstep(p1 * .72, p1 * .5, abs(p.y)); inkPx(abs(mod(q, 6.) - 3.) / pxw(q), 1.7, .75 * m); wash = .1 * step(d, 0.) * mix(.6, 1.4, smoothstep(-p0, p0, p.x)); halo *= .7;
   }
   else if (sh == 18) { // geri sayım dilimi. p1 kalan 0..1
-    if (r > p0) discard; float a = fract(atan(p.x, -p.y) / TAU + 1.); wash = step(a, p1) * mix(.08, .24, r / p0); ink(kSeg(p, vec2(0.), vec2(sin(p1 * TAU), -cos(p1 * TAU)) * p0), 1.6, .8);
+    if (r > p0) discard; float a = fract(atan(p.x, -p.y) / TAU + 1.); wash = step(a, p1) * mix(.03, .13, r / p0); ink(kSeg(p, vec2(0.), vec2(sin(p1 * TAU), -cos(p1 * TAU)) * p0), 1.6, .8);
   }
   put(col, A, vWp);
 }`;

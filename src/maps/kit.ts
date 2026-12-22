@@ -74,7 +74,7 @@ export function spot(p: readonly P[], t: number, off = 0): { x: number; z: numbe
   const i = clamp(Math.round(t * (p.length - 1)), 1, p.length - 2), a = p[i - 1], b = p[i + 1], yaw = Math.atan2(b[1] - a[1], b[0] - a[0]); return { x: p[i][0] - Math.sin(yaw) * off, z: p[i][1] + Math.cos(yaw) * off, yaw };
 }
 export function inPoly(poly: readonly P[], x: number, z: number): boolean {
-  let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, zi] = poly[i], [xj, zj] = poly[j]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) c = !c; } return c;
+  let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const a = poly[i], b = poly[j], xi = a[0], zi = a[1], xj = b[0], zj = b[1]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) c = !c; } return c;
 }
 export const ellipse = (x: number, z: number, rx: number, rz = rx, rot = 0, n = 20): P[] => Array.from({ length: n }, (_, i) => { const a = i / n * Math.PI * 2, u = Math.cos(a) * rx, v = Math.sin(a) * rz; return [x + u * Math.cos(rot) - v * Math.sin(rot), z + u * Math.sin(rot) + v * Math.cos(rot)] as P; });
 export const quad = (x: number, z: number, w: number, d: number, yaw = 0): P[] => ([[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]] as const).map(([a, b]) => { const p = toWorld(x, z, yaw, a, b); return [p.x, p.z] as P; });
@@ -154,10 +154,10 @@ export class Kit {
   private along(path: readonly P[], R: number, vert: boolean, fn: (k: number, d: number, i: number) => void): void {
     const o = vert ? 0 : 0.5, n = vert ? this.W : this.N, D = this.dist, Q = this.near, T = this.touched; T.length = 0;
     for (let i = 0; i < path.length; i++) {
-      const [x, z] = path[i]; const x1 = Math.min(n - 1, x + R), z1 = Math.min(n - 1, z + R);
-      for (let b = Math.max(0, Math.floor(z - R)); b <= z1; b++) for (let a = Math.max(0, Math.floor(x - R)); a <= x1; a++) { const d = Math.hypot(a + o - x, b + o - z), k = b * n + a; if (d < R && d < D[k]) { if (D[k] > 1e8) T.push(k); D[k] = d; Q[k] = i; } }
+      const x = path[i][0], z = path[i][1], x0 = Math.max(0, Math.floor(x - R)), x1 = Math.min(n - 1, x + R), z1 = Math.min(n - 1, z + R), R2 = R * R;
+      for (let b = Math.max(0, Math.floor(z - R)); b <= z1; b++) { const dz = b + o - z, dz2 = dz * dz; for (let a = x0; a <= x1; a++) { const dx = a + o - x, d = dx * dx + dz2, k = b * n + a; if (d < R2 && d < D[k]) { if (D[k] > 1e8) T.push(k); D[k] = d; Q[k] = i; } } }
     }
-    for (const k of T) { const d = D[k]; D[k] = 1e9; fn(k, d, Q[k]); }
+    for (let i = 0; i < T.length; i++) { const k = T[i], d = Math.sqrt(D[k]); D[k] = 1e9; fn(k, d, Q[k]); }
   }
   /** Yol: araziyi tesviye eder, boyar, araç koridoru olarak işaretler. */
   road(path: readonly P[], w: number, surf: Surface, o: { shoulder?: number; shoulderSurf?: Surface; ragged?: number; grade?: number; flag?: number; patch?: [Surface, number]; over?: boolean } = {}): P[] {
@@ -258,7 +258,7 @@ export class Kit {
   }
   /** Tel örgü hattı (5 m parçalar, yerel Z hat boyunca). skip: boş bırakılacak parça oranı. */
   wire(path: readonly P[], skip = 0.12): void { const pl = line(path, 0.5); let a = 0; for (let i = 1; i < pl.length; i++) { if (Math.hypot(pl[i][0] - pl[a][0], pl[i][1] - pl[a][1]) < 5) continue; const [x0, z0] = pl[a], [x1, z1] = pl[i]; a = i; if (this.rng.chance(skip)) continue; const w = this.warn.length; this.fort('wire', (x0 + x1) / 2, (z0 + z1) / 2, Math.atan2(z1 - z0, x1 - x0) - Math.PI / 2); this.warn.length = w; } }
-  private cells(b: Box, pad: number, fn: (k: number) => void): void { const R = Math.hypot(b.w, b.d) / 2 + pad + 1, c = Math.cos(b.yaw), s = Math.sin(b.yaw); for (let j = Math.floor(b.z - R); j <= b.z + R; j++) for (let i = Math.floor(b.x - R); i <= b.x + R; i++) { if (!this.inside(i, j)) continue; const dx = i + 0.5 - b.x, dz = j + 0.5 - b.z; if (Math.abs(dx * c + dz * s) <= b.w / 2 + pad + 0.35 && Math.abs(-dx * s + dz * c) <= b.d / 2 + pad + 0.35) fn(j * this.N + i); } }
+  private cells(b: Box, pad: number, fn: (k: number) => void): void { if (this.inside(b.x, b.z)) fn(this.cell(b.x, b.z)); /* çapraz küçük kutu hiçbir hücre merkezine denk gelmeyebilir */ const R = Math.hypot(b.w, b.d) / 2 + pad + 1, c = Math.cos(b.yaw), s = Math.sin(b.yaw); for (let j = Math.floor(b.z - R); j <= b.z + R; j++) for (let i = Math.floor(b.x - R); i <= b.x + R; i++) { if (!this.inside(i, j)) continue; const dx = i + 0.5 - b.x, dz = j + 0.5 - b.z; if (Math.abs(dx * c + dz * s) <= b.w / 2 + pad + 0.35 && Math.abs(-dx * s + dz * c) <= b.d / 2 + pad + 0.35) fn(j * this.N + i); } }
 
   // ---------------------------------------------------------------- prop
   prop(type: PropType, x: number, z: number, yaw = 0, o: PropOpts = {}): boolean {
@@ -297,7 +297,7 @@ export class Kit {
   /** Yol boyu direk. faceRoad: direğin +X'i yola dönük. */
   poles(type: PropType, path: readonly P[], off: number, step = 24, o: { start?: number; faceRoad?: boolean; allow?: number } = {}): void {
     const q = offset(path, off); let last: P | null = null, s = 0, need = o.start ?? 4;
-    for (let i = 1; i < q.length; i++) { s += Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]); if (s < need) continue; const a = path[i - 1], b = path[i], y = Math.atan2(b[1] - a[1], b[0] - a[0]); if (last && Math.hypot(last[0] - q[i][0], last[1] - q[i][1]) < step - 2) continue; if (this.prop(type, q[i][0], q[i][1], o.faceRoad ? y - Math.sign(off) * Math.PI / 2 : y, { allow: (o.allow ?? 0) | F.START })) { last = q[i]; need = s + step; } }
+    for (let i = 1; i < q.length; i++) { s += Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]); if (s < need) continue; const a = path[i - 1], b = path[i], y = Math.atan2(b[1] - a[1], b[0] - a[0]); if (last && Math.hypot(last[0] - q[i][0], last[1] - q[i][1]) < step - 2) continue; if (this.prop(type, q[i][0], q[i][1], o.faceRoad ? y - Math.sign(off) * Math.PI / 2 : y, { allow: o.allow })) { last = q[i]; need = s + step; } }
   }
 
   finish(id: MapId, meta: { name: string; desc: string; biome: Biome; weather: Weather; time: TimeOfDay }, o: BuildOpts, maxSlope = 0.55): MapData {

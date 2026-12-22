@@ -1,8 +1,8 @@
 // VehiclesRenderer: araçlar + dronlar. Tip+grup başına tek InstancedMesh; eklem hareketi köşe gölgelendiricisinde.
 import * as THREE from 'three';
-import { DRONE, TICK, VEHICLE } from '../../core/defs';
+import { DRONE, TICK } from '../../core/defs';
 import { angDiff, clamp, hash2, lerp, lerpAngle, smooth } from '../../core/rng';
-import { FACTIONS, type FactionId, type MapData, type SimEvent, type SimView, type Unit, type VehicleType } from '../../core/types';
+import { FACTIONS, type FactionId, type MapData, type SimView, type Unit } from '../../core/types';
 import { env, type FrameCtx, type Quality, type RenderModule } from '../shared/env';
 import { GLOW, GlowBatch } from './glow';
 import { setVehicleBiome, vehicleMaterials } from './material';
@@ -23,7 +23,7 @@ class St {
   stamp = 0; fresh = true; v!: Variant; y = 0; pitch = 0; roll = 0; sp = 0; sr = 0; vp = 0; vr = 0; spd = 0; acc = 0; tl = 0; tr = 0; lastTrack = 0; lastYaw = 0; yawRate = 0; steer = 0; shots = 0; lastShot = -99; bp = 0; rec = 0;
   cook = -1; done = false; x = 0; z = 0; tilt = 0; m = new THREE.Matrix4(); q = new THREE.Quaternion(); tq = new THREE.Quaternion(); tp = new THREE.Vector3();
 }
-const _e = new THREE.Euler(), _q = new THREE.Quaternion(), _q1 = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _p = new THREE.Vector3(), _p1 = new THREE.Vector3(), _s = new THREE.Vector3(1, 1, 1), _m = new THREE.Matrix4(), _im = new THREE.Matrix4(), _c = new THREE.Color();
+const _e = new THREE.Euler(), _q = new THREE.Quaternion(), _q1 = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _p = new THREE.Vector3(), _p1 = new THREE.Vector3(), _s = new THREE.Vector3(1, 1, 1), _m = new THREE.Matrix4(), _im = new THREE.Matrix4();
 
 const DISC_VS = `attribute float iPh; varying vec2 vP; varying float vPh; void main(){ vP = position.xz; vPh = iPh; gl_Position = projectionMatrix * viewMatrix * instanceMatrix * vec4(position, 1.); }`;
 const DISC_FS = /* glsl */`uniform float uTime; uniform vec3 uSunColor; varying vec2 vP; varying float vPh;
@@ -55,9 +55,6 @@ export class VehiclesRenderer implements RenderModule {
     let k: string; if (u.kind === 'drone') k = u.type === 'recon' ? 'recon' : 'fpv'; else { k = `${u.type}_${u.faction}`; if (!GROUND[k]) k = DEFAULT_OF[u.type] ?? 'truck_rebel'; } return this.variants.get(k) ?? this.make(k);
   }
   setQuality(q: Quality): void { for (const v of this.list) v.mesh.castShadow = v.vm ? true : q !== 'low'; }
-  onEvent(e: SimEvent): void { // cephanelik patlaması → taret fırlar
-    if (e.t === 'explosion' && e.kind === 'cookoff') for (const u of this.sim.units) if (u.kind === 'vehicle' && u.type === 'tank' && !u.alive && (u.x - e.x) ** 2 + (u.z - e.z) ** 2 < 9) { const s = this.st.get(u.id); if (s && (s.cook < 0 || this.sim.time - s.cook < 0.3)) { s.cook = this.sim.time; s.done = false; } }
-  }
 
   update(ctx: FrameCtx): void {
     this.frame++; for (const v of this.list) v.n = 0; this.discN = 0; this.glow.begin(); const R = ctx.viewRadius * 1.25 + 14, R2 = R * R;
@@ -112,7 +109,7 @@ export class VehiclesRenderer implements RenderModule {
     d[o] = s.tq.x; d[o + 1] = s.tq.y; d[o + 2] = s.tq.z; d[o + 3] = s.tq.w; d[o + 4] = s.tp.x; d[o + 5] = s.tp.y; d[o + 6] = s.tp.z; d[o + 7] = s.rec;
     d[o + 8] = s.bp; d[o + 9] = s.tl; d[o + 10] = s.tr; d[o + 11] = s.steer * 0.52; d[o + 12] = u.alive ? 1 - clamp(u.hp / u.maxHp, 0, 1) : 1; d[o + 13] = u.burning > 0 ? clamp(u.burning / 6, 0.25, 1) : 0; d[o + 14] = wk; d[o + 15] = FACTIONS.indexOf(u.faction) + u.seed * 0.97 + 0.01;
     d[o + 16] = s.sp; d[o + 17] = s.sr; d[o + 18] = vib - st * sink; d[o + 19] = lamp * 1.4;
-    if (lamp > 0.35 && !ctx.underground) for (let k = -1; k <= 1; k += 2) { _p.set(M.lamp[0] + 0.05, M.lamp[1], M.lamp[2] * k).applyMatrix4(s.m); _p1.set(1, -0.16, k * 0.04).normalize().applyQuaternion(s.q); this.glow.add(GLOW.beam, _p.x, _p.y, _p.z, _p1.x, _p1.y, _p1.z, 8, 1.7, 1, 0.86, 0.6, 0.22 * lamp, u.seed, 0.32); }
+    if (lamp > 0.35 && !ctx.underground && u.type !== 'ugv') for (let k = -1; k <= 1; k += 2) { _p.set(M.lamp[0] + 0.05, M.lamp[1], M.lamp[2] * k).applyMatrix4(s.m); _p1.set(1, -0.16, k * 0.04).normalize().applyQuaternion(s.q); this.glow.add(GLOW.beam, _p.x, _p.y, _p.z, _p1.x, _p1.y, _p1.z, 8, 1.7, 1, 0.86, 0.6, 0.17 * lamp, u.seed, 0.3); }
   }
 
   /** Enkaz kulesi: ya yerinden oynar ya da (cookoff) havaya fırlayıp yana düşer. Dünya uzayında hesaplanır, gövde uzayına çevrilir. */
@@ -122,20 +119,22 @@ export class VehiclesRenderer implements RenderModule {
     if (t < 0) { // yerinden oynamış
       _q1.setFromEuler(_e.set((h1 - 0.5) * 0.28 * st, (h3 - 0.5) * 0.3 * st, (h2 - 0.35) * 0.16 * st, 'YZX')); s.tq.premultiply(_q1); s.tp.x += (h2 - 0.6) * 0.3 * st; s.tp.z += (h1 - 0.5) * 0.3 * st; s.tp.y += 0.04 * st; if (st >= 1) s.done = true; return;
     }
-    const TF = 2.1, k = Math.min(1, t / TF), dir = h1 * Math.PI * 2, dist = 3.1 + h2 * 1.3, side = h3 < 0.5, ex = x + Math.cos(dir) * dist, ez = z + Math.sin(dir) * dist, ey = ctx.sim.terrain.heightAt(ex, ez) + (side ? 0.95 : M.h * 0.98 + 0.12);
+    // sim her araç ölümünde 'cookoff' patlaması yolladığından karar olaydan değil, birime özgü olasılıktan gelir. İki duruş: yan yatmış, ters dönmüş.
+    const TF = 2.1, k = Math.min(1, t / TF), dir = h1 * Math.PI * 2, dist = 3.6 + h2 * 1.2, side = h3 < 0.55, ex = x + Math.cos(dir) * dist, ez = z + Math.sin(dir) * dist, ey = ctx.sim.terrain.heightAt(ex, ez) + (side ? 0.34 : M.h + 0.08);
     _p.set(M.turret[0], M.turret[1], M.turret[2]).applyMatrix4(s.m); const by = t > TF ? Math.max(0, 0.35 * Math.sin((t - TF) * 7)) * +(t - TF < 0.448) : 0; // küçük sekme
     _p1.set(lerp(_p.x, ex, k), lerp(_p.y, ey, k) + 4 * (5.5 + h2 * 2) * k * (1 - k) + by, lerp(_p.z, ez, k));
-    _q.copy(s.q).multiply(s.tq); _q2.setFromEuler(_e.set(side ? 2.25 : Math.PI - 0.22, h2 * 6.28, side ? 0.1 : -0.08, 'YZX')); _q.slerp(_q2, smooth(0, 1, k)); if (k < 1) { _q1.setFromAxisAngle(_p.set(h1 - 0.5, 0.25, h2 - 0.5).normalize(), (1 - k) * -9.5); _q1.multiply(_q2.setFromAxisAngle(_p, 9.5)); _q.premultiply(_q1); }
+    _q.copy(s.q).multiply(s.tq); _q2.setFromEuler(_e.set(side ? (h2 < 0.5 ? 0.42 : -0.42) : Math.PI - 0.2, h2 * 6.28, side ? -0.13 : -0.06, 'YZX')); _q.slerp(_q2, smooth(0, 1, k)); if (k < 1) { _q1.setFromAxisAngle(_p.set(h1 - 0.5, 0.25, h2 - 0.5).normalize(), (1 - k) * -9.5); _q1.multiply(_q2.setFromAxisAngle(_p, 9.5)); _q.premultiply(_q1); }
     _im.copy(s.m).invert(); s.tp.copy(_p1).applyMatrix4(_im); s.tq.copy(s.q).invert().multiply(_q); if (t > TF + 0.5 && st >= 1) s.done = true;
   }
 
   private drone(u: Unit, s: St, ctx: FrameCtx, show: boolean): void {
     const D = s.v.dm!, a = ctx.alpha, x = lerp(u.px, u.x, a), y = lerp(u.py, u.y, a), z = lerp(u.pz, u.z, a), yaw = lerpAngle(u.pyaw, u.yaw, a), dt = Math.min(0.1, ctx.simDt);
     const vx = (u.x - u.px) / TICK, vy = (u.y - u.py) / TICK, vz = (u.z - u.pz) / TICK, c = Math.cos(yaw), n = Math.sin(yaw), vf = vx * c + vz * n, vs = -vx * n + vz * c, fpv = u.type !== 'recon', max = DRONE[fpv ? 'fpv' : 'recon'].speed;
-    if (s.fresh) { s.pitch = s.roll = 0; s.lastYaw = yaw; s.yawRate = 0; }
+    if (s.fresh) { s.pitch = s.roll = s.acc = 0; s.lastYaw = yaw; s.yawRate = 0; } s.spd = yaw;
     const k = s.fresh ? 1 : 1 - Math.exp(-dt * 7), dy = angDiff(s.lastYaw, yaw); s.lastYaw = yaw; if (dt > 0) s.yawRate += (dy / dt - s.yawRate) * k;
     let tp = -clamp(vf / max, -1, 1) * (fpv ? 0.62 : 0.34); if (fpv && vy < -2) tp += Math.max(-0.7, vy * 0.045); const tr = clamp(vs / max * 0.5 + s.yawRate * (fpv ? 0.22 : 0.12), -0.9, 0.9); // dönüşe yatma
     s.pitch += (tp - s.pitch) * k; s.roll += (tr - s.roll) * k; const bob = u.alive ? Math.sin(ctx.time * 2.1 + u.seed * 20) * 0.05 : 0;
+    s.acc += (Math.atan2(vy, Math.max(5, Math.abs(vf))) - 0.17 - s.acc) * k; // kamera eğimi = uçuş hattı
     s.q.setFromEuler(_e.set(u.alive ? s.roll : 2.4, -yaw, u.alive ? s.pitch : 0.3, 'YZX')); s.x = x; s.y = y + bob; s.z = z; s.m.compose(_p.set(x, s.y + (u.alive ? 0 : 0.12), z), s.q, _s.set(1, 1, 1)); if (!show) return;
     const v = s.v; if (v.n >= v.cap) return; const i = v.n++, d = v.data, o = i * STRIDE; s.m.toArray(v.mesh.instanceMatrix.array as Float32Array, i * 16);
     const rel = angDiff(yaw, lerpAngle(u.paimYaw, u.aimYaw, a)); s.tq.setFromEuler(_e.set(0, -rel, clamp(u.aimPitch, -1.2, 0.2) - 0.5, 'YZX')); d[o] = s.tq.x; d[o + 1] = s.tq.y; d[o + 2] = s.tq.z; d[o + 3] = s.tq.w; d[o + 4] = RECON_GIMBAL[0]; d[o + 5] = RECON_GIMBAL[1]; d[o + 6] = RECON_GIMBAL[2]; d[o + 7] = 0;
@@ -151,9 +150,8 @@ export class VehiclesRenderer implements RenderModule {
   /** FPV görüşü: kamerayı dronun burnuna, uçuş yönüne koyar (gövde yatışıyla). fov'a dokunmaz. */
   droneCamera(unitId: number, cam: THREE.PerspectiveCamera, _ctx: FrameCtx): boolean {
     const s = this.st.get(unitId); if (!s || !s.v.dm) return false; const D = s.v.dm; _p.set(D.nose[0] + 0.06, D.nose[1] + 0.03, D.nose[2]).applyMatrix4(s.m); cam.position.copy(_p);
-    // FPV kameraları gövdeye göre ~25° yukarı bakar: ileri uçuşta ufuk karede kalır. three kamerası -Z'ye bakar.
-    _q.setFromEuler(_e.set(0, -Math.PI / 2, 0)); _q1.setFromAxisAngle(_p1.set(0, 0, 1), s.v.key === 'fpv' ? 0.42 : -0.2); cam.quaternion.copy(s.q).multiply(_q1).multiply(_q); cam.updateMatrixWorld(); return true;
+    // Bakış, gövde eğimine değil uçuş hattına oturur (dalışta hedefe bakar), ufuk gövdeyle yatar. three kamerası -Z'ye bakar.
+    _q.setFromEuler(_e.set(s.roll * 0.8, -s.spd, s.v.key === 'fpv' ? s.acc : -0.45, 'YZX')); _q1.setFromEuler(_e.set(0, -Math.PI / 2, 0, 'XYZ')); cam.quaternion.copy(_q).multiply(_q1); cam.updateMatrixWorld(); return true;
   }
   dispose(): void { for (const v of this.list) { v.mesh.geometry.dispose(); v.mesh.dispose(); } this.mat.dispose(); this.depth.dispose(); this.glow.dispose(); this.discs.geometry.dispose(); (this.discs.material as THREE.Material).dispose(); this.discs.dispose(); this.scene.remove(this.group); this.group.clear(); this.variants.clear(); this.list.length = 0; this.st.clear(); this.pool.length = 0; }
 }
-void VEHICLE; void _c; export type { VehicleType };

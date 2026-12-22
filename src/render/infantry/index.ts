@@ -14,10 +14,12 @@ const ROLES: Role[] = ['rifle', 'mg', 'at', 'marksman', 'medic', 'engineer', 'dr
 const MAX = 384, MAX_CORPSE = 120, ROW = TEX_W * 4, NF = NB * 4 + 15, CORPSE_HOLD = 40, CORPSE_FADE = 14, FALL = 0.62, MAX_MORTAR = 32;
 const FREE = [B.pelvis, B.weapon, B.launcher, B.tool, B.prop]; // konumu FK'den gelmeyen kemikler
 
+const CALM = new Set<Anim>([Anim.Idle, Anim.CrouchIdle, Anim.ProneIdle, Anim.Aim, Anim.CrouchAim, Anim.ProneAim, Anim.Heal, Anim.Operate, Anim.Downed, Anim.Reload]);
 interface RS { // birim başına çizim durumu
   frame: number; anim: Anim; from: Float32Array; last: Float32Array; bt: number; bd: number; phase: number; lean: number; mdx: number; mdz: number;
   launchT: number; deadAt: number; deadYaw: number; yaw0: number; lying0: boolean; mirror: number; variant: number; gone: boolean; row: Float32Array | null; rowAt: number;
   nx: number; nz: number; gx: number; gz: number; yaw: number; lying: boolean; mx: number; my: number; mz: number; mframe: number;
+  uAnim: number; cx: number; cy: number; cz: number; cw: number; ca: number; mort: boolean; listed: boolean;
   head: number; bodyV: number; tr: number; tg: number; tb: number; pr: number; pg: number; pb: number; tone: number; bL: number; bW: number; bX: number; tool: number;
 }
 const lin = (h: number) => new THREE.Color(h);
@@ -57,7 +59,7 @@ export class InfantryRenderer implements RenderModule {
     let t = lin(0xffffff), p = lin(0xffffff); const v = 0.88 + h(3) * 0.22;
     if (u.faction === 'rebel') { t = TOPS[Math.floor(h(1) * TOPS.length)].clone(); p = PANTS[Math.floor(h(2) * PANTS.length)].clone(); } t.multiplyScalar(v); p.multiplyScalar(0.9 + h(4) * 0.2);
     r = { frame: -9, anim: u.anim, from: new Float32Array(NF), last: new Float32Array(NF), bt: 9, bd: 0.18, phase: h(5), lean: 0, mdx: 1, mdz: 0, launchT: -99, deadAt: -1, deadYaw: 0, yaw0: 0, lying0: false, mirror: h(6) < 0.5 ? -1 : 1, variant: 0, gone: false, row: null, rowAt: 0,
-      nx: 0, nz: 0, gx: 0, gz: 0, yaw: u.yaw, lying: false, mx: 0, my: 0, mz: 0, mframe: -9, head: 1 + Math.floor(h(7) * heads * 0.999), bodyV: 1 + Math.floor(h(8) * 2.999), tr: t.r, tg: t.g, tb: t.b, pr: p.r, pg: p.g, pb: p.b, tone: u.faction === 'rebel' ? 0.25 + h(9) * 0.6 : 0.2 + h(9) * 0.8, bL: 0.4, bW: 0.3, bX: 0, tool: 0 };
+      nx: 0, nz: 0, gx: 0, gz: 0, yaw: u.yaw, lying: false, mx: 0, my: 0, mz: 0, mframe: -9, head: 1 + Math.floor(h(7) * heads * 0.999), bodyV: 1 + Math.floor(h(8) * 2.999), tr: t.r, tg: t.g, tb: t.b, pr: p.r, pg: p.g, pb: p.b, tone: u.faction === 'rebel' ? 0.25 + h(9) * 0.6 : 0.2 + h(9) * 0.8, bL: 0.4, bW: 0.3, bX: 0, tool: 0, uAnim: -1, cx: 0, cy: 0, cz: 0, cw: 0, ca: 0, mort: false, listed: false };
     if (!u.alive) { r.deadAt = time - u.animTime; } this.rs.set(u.id, r); return r;
   }
 
@@ -74,7 +76,7 @@ export class InfantryRenderer implements RenderModule {
     for (const u of sim.units) {
       if (u.kind !== 'soldier') continue; const known = this.rs.get(u.id);
       if (!u.alive) { // ölüm anı görünmese de kaydedilir
-        const r = known ?? this.state(u, ctx.time); if (r.gone) continue; if (r.deadAt < 0) this.die(u, r, ctx.time, fr); if (this.corpses.indexOf(u.id) < 0) { this.corpses.push(u.id); if (this.corpses.length > MAX_CORPSE) { const o = this.rs.get(this.corpses.shift()!); if (o) { o.gone = true; o.row = null; } } }
+        const r = known ?? this.state(u, ctx.time); if (r.gone) continue; if (r.deadAt < 0) this.die(u, r, ctx.time, fr); if (!r.listed) { r.listed = true; this.corpses.push(u.id); if (this.corpses.length > MAX_CORPSE) { const o = this.rs.get(this.corpses.shift()!); if (o) { o.gone = true; o.row = null; } } }
         if (ctx.time - r.deadAt > CORPSE_HOLD + CORPSE_FADE) { r.gone = true; r.row = null; continue; }
       }
       if ((u.layer === 1) !== ctx.underground) continue; const dx = u.x - focus.x, dz = u.z - focus.z; if (dx * dx + dz * dz > R2) continue;
@@ -103,9 +105,11 @@ export class InfantryRenderer implements RenderModule {
     const a = ctx.alpha, time = ctx.time, role = (WSPEC[u.type as Role] ? u.type : 'rifle') as Role, look = this.looks.get(u.faction + role) ?? this.makeLook(u.faction, role); const slot = this.used, D = this.data, o = slot * ROW, dead = !u.alive;
     const x = lerp(u.px, u.x, a), y = lerp(u.py, u.y, a), z = lerp(u.pz, u.z, a), snap = r.frame < fr - 1, dt = ctx.simDt;
     let fade = 0; if (dead) fade = clamp((time - r.deadAt - CORPSE_HOLD) / CORPSE_FADE, 0, 1);
-    if (dead && r.row && time - r.rowAt < 1.2 + u.seed && time >= r.rowAt) D.set(r.row, o); // yerleşmiş ceset: satır önbellekten
-    else {
-      const onTerrain = u.layer === 0 && u.garrison < 0, yawI = lerpAngle(u.pyaw, u.yaw, a), aimI = lerpAngle(u.paimYaw, u.aimYaw, a); let yaw = yawI; const anim = dead ? Anim.Dead : u.anim;
+    const onTerrain = u.layer === 0 && u.garrison < 0, yawI = lerpAngle(u.pyaw, u.yaw, a), aimI = lerpAngle(u.paimYaw, u.aimYaw, a);
+    // yerleşmiş ceset ya da kıpırdamayan, ateş etmeyen asker: satır önbellekten (askerde iki karede bir, cesette ~1.5 sn'de bir tazelenir)
+    if (dead ? r.row && r.rowAt > 0 && time - r.rowAt < 1.2 + u.seed && time >= r.rowAt : !snap && r.row && (fr + u.id & 1) && CALM.has(u.anim) && u.anim === r.uAnim && r.bt >= r.bd && u.speed < 0.05 && time - u.lastShot > 0.5 && time - u.lastHit > 0.6 && Math.abs(x - r.cx) + Math.abs(y - r.cy) + Math.abs(z - r.cz) + Math.abs(yawI - r.cw) + Math.abs(aimI - r.ca) < 0.004) { D.set(r.row!, o); r.mframe = fr; }
+    else { let yaw = yawI; let anim = dead ? Anim.Dead : u.anim; C.drop = 0;
+      if (role === 'mortar') { if (anim === Anim.MortarFire) C.drop = time - u.lastShot < u.animTime + 0.05 ? 0 : clamp((u.animTime - (1 - a) * TICK) / 0.68, 0, 1); else if (anim === Anim.CrouchIdle && u.status === 'shelling') anim = Anim.MortarFire; } // sim: MortarFire yalnız atıştan önceki 0.7 sn; arada havan kurulu kalır
       // girdiler
       C.anim = anim; C.stance = u.stance; C.role = role; C.t = Math.max(0, u.animTime - (1 - a) * TICK); C.time = time; C.seed = u.seed; C.speed = u.speed; C.supp = dead ? 0 : u.suppression; C.hitT = dead ? 99 : time - u.lastHit; C.shotT = time - u.lastShot; C.reload = WEAPON[u.weapon]?.reload ?? 2.5; C.still = dead;
       const laT = time - r.launchT; C.tube = false;
@@ -118,7 +122,7 @@ export class InfantryRenderer implements RenderModule {
       if (anim === Anim.Aim || anim === Anim.CrouchAim || anim === Anim.ProneAim || anim === Anim.LeanL || anim === Anim.LeanR || anim === Anim.BlindFire) yaw += ay - ca; else if (Math.abs(ay) > 2.2) ay = 0; C.ay = clamp(ay, -lim, lim); C.ap = clamp(u.aimPitch, -0.75, 0.9); if (anim === Anim.ProneAim) C.ap = clamp(C.ap, -0.15, 0.4);
       if (dead) { const k = clamp((time - r.deadAt) / (FALL * 0.8), 0, 1); yaw = lerpAngle(r.yaw0, r.deadYaw, r.lying0 ? 1 : k * (2 - k)); C.deathV = r.variant; C.mirror = r.mirror; }
       const cy = Math.cos(yaw), sy = Math.sin(yaw), vx = (u.x - u.px) / TICK, vz = (u.z - u.pz) / TICK, vl = Math.hypot(vx, vz);
-      if (vl > 0.15) { const k = snap ? 1 : Math.min(1, dt * 10), lx = (vx * cy + vz * sy) / vl, lz = (-vx * sy + vz * cy) / vl; let ax = lerp(r.mdx, lx, k), az = lerp(r.mdz, lz, k), l = Math.hypot(ax, az); if (l < 0.05) { ax = lx; az = lz; l = 1; } r.mdx = ax / l; r.mdz = az / l; } C.mdx = r.mdx; C.mdz = r.mdz;
+      C.pull = vl; if (vl > 0.15) { const k = snap ? 1 : Math.min(1, dt * 10), lx = (vx * cy + vz * sy) / vl, lz = (-vx * sy + vz * cy) / vl; let ax = lerp(r.mdx, lx, k), az = lerp(r.mdz, lz, k), l = Math.hypot(ax, az); if (l < 0.05) { ax = lx; az = lz; l = 1; } r.mdx = ax / l; r.mdz = az / l; } C.mdx = r.mdx; C.mdz = r.mdz;
       if (dt > 0) r.phase = (r.phase + dt * u.speed / cycleLen(anim, u.speed)) % 1; C.phase = r.phase;
       const out = C.shotT < 1.3 || C.t < 0.7 ? 1 : 0; r.lean += (out - r.lean) * (snap ? 1 : 1 - Math.exp(-dt * 9)); C.lean = r.lean;
       // zemin çerçevesi
@@ -138,17 +142,18 @@ export class InfantryRenderer implements RenderModule {
       // yatanlar zemine uyar
       let tx = 0, tz = 0, gy = 0; r.gx = r.gz = 0; if (onTerrain) { const t = ctx.sim.terrain, h0 = t.heightAt(x + cy * 0.75, z + sy * 0.75), h1 = t.heightAt(x - cy * 0.75, z - sy * 0.75), h2 = t.heightAt(x - sy * 0.4, z + cy * 0.4), h3 = t.heightAt(x + sy * 0.4, z - cy * 0.4), f = clamp((h0 - h1) / 1.5, -0.8, 0.8), s = clamp((h2 - h3) / 0.8, -0.8, 0.8); r.gx = f * cy - s * sy; r.gz = f * sy + s * cy; if (O.lying) { tx = -r.gx; tz = -r.gz; gy = clamp((h0 + h1) / 2 - y, -0.25, 0.35) * 0.6; } }
       const kn = snap ? 1 : 1 - Math.exp(-dt * 9); r.nx += (tx - r.nx) * kn; r.nz += (tz - r.nz) * kn;
-      this.write(o, x, y + gy, z, yaw, r); r.yaw = yaw; r.tool = tool; r.bL = O.blobL; r.bW = O.blobW; r.bX = O.blobX;
+      this.write(o, x, y + gy, z, yaw, r); r.yaw = yaw; r.tool = tool; { const q = snap ? 1 : 1 - Math.exp(-dt * 7); r.bL += (O.blobL - r.bL) * q; r.bW += (O.blobW - r.bW) * q; r.bX += (O.blobX - r.bX) * q; }
       const k = o + NB * 8; let bits = O.bits; if (role === 'at' && !dead && (laT < 4 || u.rockets <= 0)) bits |= Bit.NoRocket;
       D[k] = r.head + r.bodyV * 8; D[k + 1] = tool; D[k + 2] = bits; D[k + 3] = u.veterancy; D[k + 4] = r.tr; D[k + 5] = r.tg; D[k + 6] = r.tb; D[k + 8] = r.pr; D[k + 9] = r.pg; D[k + 10] = r.pb; D[k + 11] = r.tone;
       // namlu
       const mw = (b: number, lx: number, ly: number) => { const q = o + b * 8, qx = D[q], qy = D[q + 1], qz = D[q + 2], qw = D[q + 3], ux = 2 * -(qz * ly), uy = 2 * qz * lx, uz = 2 * (qx * ly - qy * lx); r.mx = lx + qw * ux + qy * uz - qz * uy + D[q + 4]; r.my = ly + qw * uy + qz * ux - qx * uz + D[q + 5]; r.mz = qw * uz + qx * uy - qy * ux + D[q + 6]; };
-      if (anim === Anim.MortarFire) { const [mx, my, mz] = MORTAR_MUZZLE; r.mx = x + mx * cy - mz * sy; r.my = y + my; r.mz = z + mx * sy + mz * cy; if (this.nm < MAX_MORTAR) { const g = onTerrain ? clamp(ground.fn(0.55, -0.2), -0.3, 0.3) : 0; this.m4.makeRotationY(-yaw).setPosition(x, y + g, z); this.mortars.setMatrixAt(this.nm++, this.m4); } }
+      r.mort = false; if (anim === Anim.MortarFire) { const mx = MORTAR_MUZZLE[0], my = MORTAR_MUZZLE[1], mz = MORTAR_MUZZLE[2]; r.mx = x + mx * cy - mz * sy; r.my = y + my; r.mz = z + mx * sy + mz * cy; r.mort = true; }
       else if (C.tube) mw(B.launcher, LAUNCH_MX, 0); else { const w = WSPEC[role]; mw(B.weapon, w.mx, w.my); }
       r.mframe = fr;
-      if (dead && time - r.deadAt > FALL + 1) { r.row = r.row ?? new Float32Array(ROW); r.row.set(D.subarray(o, o + ROW)); r.rowAt = time; } else r.row = null;
-      if (tool && !dead) this.tools.slots.array[this.tools.n++] = slot;
+      if (!r.row) r.row = new Float32Array(ROW); const rw = r.row; for (let i = 0; i < ROW; i++) rw[i] = D[o + i]; r.rowAt = dead && time - r.deadAt <= FALL + 1 ? -1 : time; r.uAnim = u.anim; r.cx = x; r.cy = y; r.cz = z; r.cw = yawI; r.ca = aimI;
     }
+    if (r.tool && !dead) this.tools.slots.array[this.tools.n++] = slot;
+    if (r.mort && !dead && this.nm < MAX_MORTAR) { this.rx = x; this.ry = y; this.rz = z; this.rc = Math.cos(r.yaw); this.rsn = Math.sin(r.yaw); const g = onTerrain ? clamp(ground.fn(0.55, -0.2), -0.3, 0.3) : 0; this.m4.makeRotationY(-r.yaw).setPosition(x, y + g, z); this.mortars.setMatrixAt(this.nm++, this.m4); }
     D[o + NB * 8 + 7] = fade; if (fade > 0) { const sk = fade * fade * 0.3; for (let b = 0; b < NB; b++) D[o + b * 8 + 5] -= sk; }
     r.frame = fr; look.slots.array[look.n++] = slot; this.used++;
     // temas gölgesi

@@ -14,7 +14,6 @@ export const PA = (k = 1, o: PrimOpts = {}): PrimOpts => ({ c: gray(k), paint: 1
 export const STEEL: PrimOpts = { c: 0x4a4a48, metal: 0.45, rough: 0.5 };
 export const DARK: PrimOpts = { c: 0x191917, rough: 0.8 };
 export const RUB: PrimOpts = { c: 0x211f1c, rough: 0.95 };
-export const GLASS: PrimOpts = { c: 0x0b161b, rough: 0.12, metal: 0.25 };
 export const RUST: PrimOpts = { c: 0x7c4429, rough: 0.92, metal: 0.15 };
 export const WOOD: PrimOpts = { c: 0x7d6344, rough: 0.95 };
 
@@ -91,17 +90,17 @@ export class Model {
     }); return this;
   }
   /** lastik teker (iki yanda); steer: yönlü */
-  tyre(x: number, y: number, z: number, r: number, w: number, steer = false, hub: PrimOpts = PA(0.75), lugs = 12): this {
+  tyre(x: number, y: number, z: number, r: number, w: number, steer = false, hub: PrimOpts = PA(0.75), lugs = 14): this {
     both(s => {
       const zz = z * s, part = steer ? PART.steer : PART.wheel, f = zz + s * w * 0.5;
       this.part(part, { p: [x, y, zz], r, tag: TAG.rubber }, g => {
         const c = (rr: number, zo: number): V3[] => circle(rr, 16, 1, 1, x, y).map(q => [q[0], q[1], zz + zo * s]);
-        loft(g, [c(r * 0.62, w * 0.44), c(r * 0.86, w * 0.5), c(r * 0.98, w * 0.34), c(r * 0.98, -w * 0.34), c(r * 0.86, -w * 0.5), c(r * 0.62, -w * 0.44)], RUB);
-        for (let i = 0; i < lugs; i++) { const a = i / lugs * Math.PI * 2; g.box(r * 0.1, r * 0.2, w * 0.82, x + Math.cos(a) * r * 0.97, y + Math.sin(a) * r * 0.97, zz, { c: 0x2b2824, rough: 0.95, rz: a }); }
+        loft(g, [c(r * 0.6, w * 0.52), c(r * 0.86, w * 0.47), c(r * 0.98, w * 0.32), c(r * 0.98, -w * 0.32), c(r * 0.86, -w * 0.47), c(r * 0.6, -w * 0.52)], RUB);
+        for (let i = 0; i < lugs; i++) { const a = i / lugs * Math.PI * 2; g.box(r * 0.1, r * 0.13, w * 0.74, x + Math.cos(a) * r * 0.955, y + Math.sin(a) * r * 0.955, zz, { c: 0x2b2824, rough: 0.95, rz: a }); }
       });
       this.part(part, { p: [x, y, zz], r }, g => {
-        zcyl(g, r * 0.6, w * 0.5, x, y, zz + s * w * 0.12, 10, hub); zcyl(g, r * 0.3, 0.08, x, y, f - s * w * 0.08, 6, DARK);
-        for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; zcyl(g, r * 0.07, 0.05, x + Math.cos(a) * r * 0.42, y + Math.sin(a) * r * 0.42, f - s * w * 0.1, 4, STEEL); }
+        zcyl(g, r * 0.6, w * 0.5, x, y, zz + s * w * 0.27, 10, hub); zcyl(g, r * 0.3, 0.1, x, y, f + s * 0.02, 6, DARK);
+        for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; zcyl(g, r * 0.07, 0.05, x + Math.cos(a) * r * 0.42, y + Math.sin(a) * r * 0.42, f + s * 0.02, 4, STEEL); }
       });
     }); return this;
   }

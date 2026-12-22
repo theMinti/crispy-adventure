@@ -5,7 +5,7 @@ import { FxRenderer } from '../render/fx'; import { GeoBuilder } from '../render
 import { TUNNEL_Y } from '../core/layout';
 import { Surface, type HitKind, type Projectile, type ProjectileKind, type SimEvent, type WeaponId } from '../core/types';
 
-const p = new URLSearchParams(location.search), scene = p.get('scene') ?? 'boom', map = mockMap(96); const sim = mockSim(map, false), fx = new FxRenderer(); const T = sim.terrain, C = 48;
+const p = new URLSearchParams(location.search), scene = p.get('scene') ?? 'boom', map = mockMap(96); const sim = mockSim(map, false), fx = new FxRenderer(); fx.drawProjectiles = true; const T = sim.terrain, C = 48;
 if (p.has('snow')) env.uSnow.value = 1; if (p.has('wet')) env.uWet.value = 1;
 const y = (x: number, z: number) => T.heightAt(x, z);
 // ölçek için kukla askerler / araçlar
