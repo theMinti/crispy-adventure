@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Kül Hattı</title>
+<meta name="claude:search" content="Kül Hattı: tarayıcıda oynanan izometrik taktik strateji oyunu (RTS). Batı, Doğu ve İsyancı grupları siper, bina ve tünellerde çarpışır; askerler kendi başına siper alır, yaralı taşır, mühimmat arar. Fareyle manga seçilir, siper kazılır, dron ve topçu çağrılır. Beş mod, beş harita. Ash Line, a WebGL modern-war tactics game.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Kül Hattı: özerk askerler, siperler, tüneller ve FPV dronlarla izometrik taktik savaş. Ticari olmayan demo.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<style>
+html,body{margin:0;height:100%;background:#0d0e0c;color:#d9d2bd;overflow:hidden;overscroll-behavior:none;-webkit-user-select:none;user-select:none;font:16px/1.5 system-ui,sans-serif}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block;outline:0;touch-action:none}#ui{position:fixed;inset:0;pointer-events:none}
+#boot{position:fixed;inset:0;display:grid;place-items:center;background:#0d0e0c;z-index:99;text-align:center;padding:24px}
+.selbox{position:fixed;display:none;border:1px solid #e8dfc4;background:rgba(232,223,196,.08);pointer-events:none;z-index:5}
+body[data-cursor=cross] #view{cursor:crosshair}body[data-cursor=attack] #view{cursor:crosshair}body[data-cursor=point] #view{cursor:pointer}
+</style>
+</head>
+<body>
+<canvas id="view"></canvas><div id="ui"></div><div id="boot"><p>Kül Hattı yükleniyor</p></div>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>
