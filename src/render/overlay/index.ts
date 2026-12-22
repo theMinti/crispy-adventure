@@ -19,14 +19,14 @@ function col(hex: string, sat = 1.25, max = 0.86): Col {
   const c = new THREE.Color(hex), l = c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722; const f = (v: number) => Math.max(0, l + (v - l) * sat); const r = f(c.r), g = f(c.g), b = f(c.b), k = Math.min(1, max / Math.max(r, g, b)); return [r * k, g * k, b * k];
 }
 const FCOL = { west: col(FACTION.west.color), east: col(FACTION.east.color), rebel: col(FACTION.rebel.color) };
-const PAPER = col('#e6dcc4', 1), CHALK = col('#c9c2b0', 1), HOSTILE = col('#ff4a30', 1.4, 0.95), OK = col('#b4e67e', 1.3), WARN = col('#f29a2e'), STEEL = col('#a9b3b5', 1);
+const PAPER = col('#e6dcc4', 1), CHALK = col('#c9c2b0', 1), HOSTILE = col('#ff4a30', 1.4, 0.95), OK = col('#a6ecab', 1.15, 0.86), WARN = col('#f29a2e'), STEEL = col('#a9b3b5', 1);
 
 /** İlk etkiden sonra işaretin yerde kalma süresi (sn). İnişe kalan süre sim/powers POWER_DELAY'den gelir. */
 const HOLD: Record<PowerId, number> = { recon: 2.2, smoke: 1.5, artillery: 6.5, airstrike: 1, ballistic: 0.8, mortars: 5.8, fpvswarm: 4, ambush: 1.2, detonate: 0.5 };
 const MG_ARC = 0.62, NEST_ARC = 0.9; // yarım açı, rad
 
 export class OverlayRenderer implements RenderModule {
-  private ink = new Ink(); private ghost = new Ghost(this.ink.uT); private t = 0;
+  private ink = new Ink(); private ghost = new Ghost(this.ink.uT, this.ink.uGain); private t = 0;
   private pRef: (OrderPing | null)[] = new Array(24).fill(null); private pAt = new Float64Array(24); private pAge = new Float32Array(24); private pSeen = new Uint8Array(24);
   private sId = new Int8Array(16).fill(-1); private sX = new Float32Array(16); private sZ = new Float32Array(16); private sYaw = new Float32Array(16); private sT0 = new Float32Array(16); private sP = new Int8Array(16);
   private pts = new Float32Array(1024); private mx = new Float32Array(24); private mz = new Float32Array(24); private mUsed = new Uint8Array(24); private occ = new Uint8Array(160);
@@ -137,7 +137,7 @@ export class OverlayRenderer implements RenderModule {
   private fireArc(x: number, z: number, yaw: number, half: number, r: number, c: Col, al: number): void {
     const I = this.ink; for (let i = -1; i <= 1; i += 2) { const a = yaw + half * i; I.line(x + Math.cos(a) * 1.6, z + Math.sin(a) * 1.6, x + Math.cos(a) * r, z + Math.sin(a) * r, c, al * 0.8, Rib.Solid, 1.5); }
     I.arc(x, z, r - r * 0.14, yaw - half, half * 2, c, al * 0.75, Rib.Fade, -r * 0.28); I.arc(x, z, r, yaw - half, half * 2, c, al, Rib.Solid, 2.2);
-    for (let k = 1; k < 4; k++) I.arc(x, z, r * k / 4, yaw - half, half * 2, c, al * 0.28, Rib.Dash, 1.2, 1.6, 0.4);
+    for (let k = 1; k < 4; k++) { const q = r * k / 4; I.arc(x, z, q, yaw - half, half * 2, c, al * 0.6, Rib.Dash, 1.4, 1.5, 0.45); I.arc(x, z, q - 1.1, yaw - half, half * 2, c, al * 0.3, Rib.Fade, -2.2); }
   }
 
   // ---------------------------------------------------------------- yapılar

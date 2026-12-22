@@ -1,6 +1,6 @@
 // Ses tezgâhı. Parametresiz: düğmeli sayfa + canlı çatışma. ?sheet=rifle_w,ex_he&cols=6 → spektrogram tablosu; ?mix=battle → tüm motorun çevrimdışı karışımı; ?bank → yalnız ölçüm işlevleri (src/audio/test.mjs kullanır).
 import * as THREE from 'three';
-import { AudioEngine } from '../audio/index'; import { Bank } from '../audio/bank'; import { measure, stft, drawCell, type Meas } from '../audio/analyze';
+import { AudioEngine } from '../audio/index'; import { Bank } from '../audio/bank'; import { cost } from '../audio/dsp'; import { measure, drawCell, type Meas } from '../audio/analyze';
 import type { FrameCtx } from '../render/shared/env'; import type { ProjectileKind, Projectile, SimEvent, VoiceLine, WeaponId } from '../core/types'; import { mockMap, mockSim, type MockSim } from './mock';
 const q = new URLSearchParams(location.search), W = window as unknown as Record<string, unknown>; document.body.style.cssText = 'margin:0;background:#1a1c1e;color:#ddd;font:12px monospace';
 
@@ -11,8 +11,8 @@ W.__measure = async (names?: string[]) => { const a = performance.now(), m = awa
 /** Maç açılışı: silah + çekirdek sesler ne kadar sürede hazır, ana iş parçacığı en çok ne kadar takılıyor */
 W.__boot = async () => {
   const g = new Bank(), G0 = ['rifle_w', 'rifle_e', 'rifle_r', 'lmg', 'hmg', 'dmr', 'smg', 'coax', 'autocannon', 'cannon']; let gt = performance.now(); G0.forEach(n => g.want(n)); await g.idle(); const only = performance.now() - gt; gt = g.stats.seconds;
-  const b = new Bank(), guns = ['rifle_w', 'rifle_e', 'rifle_r', 'lmg', 'hmg', 'dmr', 'smg', 'coax', 'autocannon', 'cannon'], t0 = performance.now(); let last = t0, block = 0, stop = false; const beat = () => { const n = performance.now(); block = Math.max(block, n - last); last = n; if (!stop) setTimeout(beat, 0); }; beat(); b.startMatch('west'); const sync = performance.now() - t0; let first = 0, full = 0;
-  while (!full) { await new Promise(r => setTimeout(r, 4)); if (!first && guns.every(n => b.ready(n))) first = performance.now() - t0; if (guns.every(n => b.count(n) >= b.recipe(n)!.n)) full = performance.now() - t0; } await b.idle(); stop = true; return { only, onlySec: gt, sync, first, full, all: performance.now() - t0, block, mb: b.stats.bytes / 1e6, n: b.stats.count, failed: b.stats.failed };
+  const b = new Bank(), guns = ['rifle_w', 'rifle_e', 'rifle_r', 'lmg', 'hmg', 'dmr', 'smg', 'coax', 'autocannon', 'cannon']; cost.ms = cost.total = 0; const t0 = performance.now(); let last = t0, block = 0, stop = false; const beat = () => { const n = performance.now(); block = Math.max(block, n - last); last = n; if (!stop) setTimeout(beat, 0); }; beat(); b.startMatch('west'); const sync = performance.now() - t0; let first = 0, full = 0;
+  while (!full) { await new Promise(r => setTimeout(r, 4)); if (!first && guns.every(n => b.ready(n))) first = performance.now() - t0; if (guns.every(n => b.count(n) >= b.recipe(n)!.n)) full = performance.now() - t0; } await b.idle(); stop = true; return { cost: { ...cost }, only, onlySec: gt, sync, first, full, all: performance.now() - t0, block, mb: b.stats.bytes / 1e6, n: b.stats.count, failed: b.stats.failed };
 };
 
 // ---------------------------------------------------------------- motor karışımı
@@ -78,4 +78,3 @@ function page(): void {
   for (const [t, re] of groups) { const d = row(t); for (const n of e.bank.names().filter(x => re.test(x))) btn(d, n.replace(/^v_[a-z]+_/, ''), () => { e.bank.want(n, 9); const go = (k = 0) => { const b = e.bank.get(n); if (!b) { if (k < 60) setTimeout(() => go(k + 1), 50); return; } e.mixer!.flat(n, /^v_/.test(n) ? e.mixer!.voice : e.mixer!.sfx, 0.7); g.clearRect(0, 0, 900, 190); drawCell(g, 0, 0, 900, 190, b, n); const x = measure(n, 0, b); info.textContent = `${n}: ${x.dur.toFixed(2)} sn, tepe ${x.peak.toFixed(2)}, RMS ${(20 * Math.log10(x.rms)).toFixed(1)} dB, ağırlık ${x.centroid.toFixed(0)} Hz`; }; go(); }); }
   let last = performance.now(); setInterval(() => { const n = performance.now(), dt = Math.min(0.1, (n - last) / 1000); last = n; if (!run) return; const y = fc.focus.y + Math.sin(0.85) * zoom; fc.camera.position.set(48, y, 48 + Math.cos(0.85) * zoom); fc.camera.updateMatrixWorld(); fc.viewRadius = zoom * 0.62; fc.dt = fc.simDt = dt; advance(sim, dt); fc.time = sim.time; const ev: SimEvent[] = []; battle(sim, sim.time % 30, dt, ev); for (const x of ev) e.onEvent(x, fc); e.update(fc); info.textContent = `ses ${e.voices()}/48  müzik ${e.music?.state}  banka ${e.bank.stats.count}`; }, 33);
 }
-void stft;

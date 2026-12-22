@@ -7,7 +7,7 @@ import { buildMap } from '../src/maps/index';
 import { PROP_DIM, boxHit, isWall, mapRoads, mapWarnings, type Box } from '../src/maps/kit';
 
 const args = process.argv.slice(2), only = args.find(a => !a.startsWith('-')) as MapId | undefined, verbose = args.includes('-v'), seeds = +(args.find(a => a.startsWith('--seeds='))?.split('=')[1] ?? 0);
-const ROAD_OK = new Set(['car_a', 'car_b', 'car_wreck', 'bus_wreck', 'tank_wreck', 'rubble_pile', 'concrete_barrier', 'dumpster', 'bench']); // bilinçli barikat/enkaz
+const ROAD_OK = new Set(['car_a', 'car_b', 'car_wreck', 'bus_wreck', 'tank_wreck', 'rubble_pile', 'concrete_barrier', 'dumpster', 'bench', 'log']); // bilinçli barikat/enkaz
 let failed = 0;
 /** Noktanın yönlü kutuya uzaklığı. */
 const reach = (b: Box, x: number, z: number) => { const c = Math.cos(b.yaw), s = Math.sin(b.yaw), dx = x - b.x, dz = z - b.z; return Math.hypot(Math.max(0, Math.abs(dx * c + dz * s) - b.w / 2), Math.max(0, Math.abs(-dx * s + dz * c) - b.d / 2)); };

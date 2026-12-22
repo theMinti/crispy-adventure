@@ -82,10 +82,13 @@ export interface Recipe {
   build: (k: Kit, v: number) => void;
 }
 
+/** Ölçüm: ana iş parçacığında en uzun süren kurma/temizleme adımı */
+export const cost = { ms: 0, what: '', total: 0 };
+const clock = (t0: number, what: string): void => { const d = performance.now() - t0; cost.total += d; if (d > cost.ms) { cost.ms = d; cost.what = what; } };
 /** Tek varyantı üretir ve temizler: DC atılır, tepe eşitlenir, kuyruk kırpılır, uç yumuşatılır. */
 export async function render(name: string, rc: Recipe, v: number): Promise<AudioBuffer> {
   const ch = rc.ch ?? 1, extra = rc.loop ?? 0, dur = rc.dur + extra; const c = new OfflineAudioContext(ch, Math.ceil(dur * SR), SR);
-  rc.build(new Kit(c, dur, rng(hashStr(name) + v * 7919)), v); const raw = await c.startRendering(); return finish(raw, rc, ch, extra);
+  let t = performance.now(); rc.build(new Kit(c, dur, rng(hashStr(name) + v * 7919)), v); const wait = c.startRendering(); clock(t, name + ' kurma'); const raw = await wait; t = performance.now(); const out = finish(raw, rc, ch, extra); clock(t, name + ' temizleme'); return out;
 }
 function finish(raw: AudioBuffer, rc: Recipe, ch: number, extra: number): AudioBuffer {
   let peak = 1e-9; const chans: F32[] = [];

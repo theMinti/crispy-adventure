@@ -14,6 +14,7 @@ const ROLES: Role[] = ['rifle', 'mg', 'at', 'marksman', 'medic', 'engineer', 'dr
 const MAX = 384, MAX_CORPSE = 120, ROW = TEX_W * 4, NF = NB * 4 + 15, CORPSE_HOLD = 40, CORPSE_FADE = 14, FALL = 0.62, MAX_MORTAR = 32;
 const FREE = [B.pelvis, B.weapon, B.launcher, B.tool, B.prop]; // konumu FK'den gelmeyen kemikler
 
+const send = (a: THREE.InstancedBufferAttribute, n: number): void => { a.clearUpdateRanges(); a.addUpdateRange(0, n); a.needsUpdate = true; };
 const CALM = new Set<Anim>([Anim.Idle, Anim.CrouchIdle, Anim.ProneIdle, Anim.Aim, Anim.CrouchAim, Anim.ProneAim, Anim.Heal, Anim.Operate, Anim.Downed, Anim.Reload]);
 interface RS { // birim başına çizim durumu
   frame: number; anim: Anim; from: Float32Array; last: Float32Array; bt: number; bd: number; phase: number; lean: number; mdx: number; mdz: number;
@@ -87,7 +88,7 @@ export class InfantryRenderer implements RenderModule {
     if (this.used) this.tex.needsUpdate = true;
     for (const l of this.looks.values()) { l.mesh.visible = l.n > 0; l.geo.instanceCount = l.n; if (l.n) { l.slots.clearUpdateRanges(); l.slots.addUpdateRange(0, l.n); l.slots.needsUpdate = true; } }
     const t = this.tools; t.mesh.visible = t.n > 0; t.geo.instanceCount = t.n; if (t.n) { t.slots.clearUpdateRanges(); t.slots.addUpdateRange(0, t.n); t.slots.needsUpdate = true; }
-    const b = this.blob; b.mesh.visible = b.c > 0; b.geo.instanceCount = b.c; if (b.c) for (const [a, k] of [[b.p, 4], [b.s, 4], [b.n, 2]] as const) { a.clearUpdateRanges(); a.addUpdateRange(0, b.c * k); a.needsUpdate = true; }
+    const b = this.blob; b.mesh.visible = b.c > 0; b.geo.instanceCount = b.c; if (b.c) { send(b.p, b.c * 4); send(b.s, b.c * 4); send(b.n, b.c * 2); }
     this.mortars.count = this.nm; this.mortars.visible = this.nm > 0; if (this.nm) this.mortars.instanceMatrix.needsUpdate = true;
     if (fr % 600 === 0) for (const id of this.rs.keys()) if (!sim.unit(id)) { this.rs.delete(id); const i = this.corpses.indexOf(id); if (i >= 0) this.corpses.splice(i, 1); }
   }
@@ -113,7 +114,7 @@ export class InfantryRenderer implements RenderModule {
       // girdiler
       C.anim = anim; C.stance = u.stance; C.role = role; C.t = Math.max(0, u.animTime - (1 - a) * TICK); C.time = time; C.seed = u.seed; C.speed = u.speed; C.supp = dead ? 0 : u.suppression; C.hitT = dead ? 99 : time - u.lastHit; C.shotT = time - u.lastShot; C.reload = WEAPON[u.weapon]?.reload ?? 2.5; C.still = dead;
       const laT = time - r.launchT; C.tube = false;
-      if (role === 'at' && !dead) { const tg = u.target >= 0 ? ctx.sim.unit(u.target) : undefined; C.tube = u.weapon === 'rpg' || u.weapon === 'atgm' || laT < 1.4 || (u.rockets > 0 && !!tg && tg.kind === 'vehicle' && time - u.lastShot > 1.5); if (C.tube) C.shotT = laT; }
+      if (role === 'at' && !dead) { const tg = u.target >= 0 ? ctx.sim.unit(u.target) : undefined; C.tube = u.weapon === 'rpg' || u.weapon === 'atgm' || laT < 1.4 || (u.rockets > 0 && (tg ? tg.kind === 'vehicle' && time - u.lastShot > 1.5 : anim === Anim.CrouchAim)); /* hedefsiz çömelik nişan: binaya roket */ if (C.tube) C.shotT = laT; }
       if (anim === Anim.MortarFire) C.shotT = Math.min(C.shotT < -0.06 ? 99 : C.shotT, laT < -0.06 ? 99 : laT);
       C.heavyPack = role === 'rifle' || role === 'marksman' ? (u.faction === 'rebel' ? 0 : 0.5) : 1;
       // hareket yönü (yerel) → adım yönü; yan ve geri yürüyüşte ayak kaymaz

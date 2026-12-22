@@ -1,9 +1,8 @@
 // Taktik işaret gölgelendiricileri: araziyi izleyen şerit (ribbon), zemine yapışan SDF yaması (patch), ekran boyutlu pano (board).
-// Kaynaklar:
-//  - kSeg(): lineSDF, Inigo Quilez (iquilezles.org, MIT) — lygia/sdf/lineSDF.glsl kopyasından okundu.
-//  - pxw()/ink(): "aastep" fikri, Matt DesLauriers glsl-aastep (MIT) — lygia/math/aastep.glsl; stroke: lygia/draw/stroke.glsl
-//    (Patricio Gonzalez Vivo, Prosperity 3.0 — ticari olmayan). Eşik piksel cinsine çevrildi, koyu hale eklendi.
-//  Kalan şekiller, dizilim ve arazi izleme bu proje için yazıldı.
+// Kaynaklar (ayrıntı: docs/credits/overlay.md):
+//  - kSeg(): lygia 1.4.1 sdf/lineSDF.glsl uyarlaması. Katkıcı: Inigo Quilez; paket: Patricio Gonzalez Vivo, Prosperity 3.0.0 (ticari olmayan).
+//  - pxw(): glsl-aastep'teki türev ifadesi, Matt DesLauriers, MIT. Eşik css pikseline çevrildi.
+//  Kalan şekiller, çizgi/hale/kalem dokusu, dizilim ve arazi izleme bu proje için yazıldı.
 
 /** Şerit biçemleri */
 export enum Rib { Solid = 0, Dash = 1, Ticks = 2, Hatch = 3, Trench = 4, Fade = 5, Tunnel = 6, Front = 7 }
@@ -175,7 +174,7 @@ void main(){
   else if (sh == 11) { // ayak izi ızgarası. p0,p1 yarı boy, p2 geçerli mi, fD.x pay
     vec2 h = vec2(p0, p1); float d = box(p, h, .04), fade = 1. - smoothstep(0., fD.x, max(d, 0.)); vec2 g = abs(fract(p - h) - .5); g = (.5 - g);
     inkPx(min(g.x / pxw(p.x), g.y / pxw(p.y)), 1., .42 * fade * fade); halo *= .5; ink(d, 2., 1.); wash = .1 * step(d, 0.);
-    if (p2 < .5) { float q = p.x + p.y; inkPx(abs(mod(q, .7) - .35) / pxw(q), 1.4, .8 * step(d, 0.)); }
+    wash *= .6; if (p2 < .5) { float q = p.x + p.y; inkPx(abs(mod(q, .7) - .35) / pxw(q), 1.4, .8 * step(d, 0.)); }
   }
   else if (sh == 12) { // yön oku. p0 boy, p1 başlangıç, p2 baş boyu
     float w = kSeg(p, vec2(p1, 0.), vec2(p0, 0.)); ink(w, 2., dashM((p.x - uT * 2.2) / 1.3, .6, mpp / 1.3)); vec2 q = vec2(p.x, abs(p.y)); ink(kSeg(q, vec2(p0, 0.), vec2(p0 - p2, p2 * .62)), 2.4, 1.);
@@ -253,11 +252,13 @@ void main(){
 export const GHOST_VERT = /* glsl */`
 varying vec3 vN, vV, vP; void main(){ vec4 w = modelMatrix * vec4(position, 1.); vP = w.xyz; vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - w.xyz); gl_Position = projectionMatrix * viewMatrix * w; }`;
 export const GHOST_FRAG = /* glsl */`
-varying vec3 vN, vV, vP; uniform vec3 uCol; uniform float uT, uAlpha;
+varying vec3 vN, vV, vP; uniform vec3 uCol; uniform float uT, uAlpha, uGain;
 void main(){
-  vec3 n = normalize(vN); float f = pow(1. - abs(dot(n, normalize(vV))), 2.), l = .42 + .58 * clamp(dot(n, normalize(vec3(-.7, .7, -.2))), 0., 1.);
-  float q = vP.y * 9., s = .5 + .5 * smoothstep(.25, .75, abs(fract(q) - .5) * 2.); s = mix(s, .75, smoothstep(.25, .7, fwidth(q))); float sweep = exp(-pow((fract(vP.y * .22 - uT * .4) - .5) * 9., 2.));
-  gl_FragColor = vec4(uCol * (l * .75 + f * .6 + sweep * .3), uAlpha * (.26 + .22 * s + .42 * f + .14 * sweep));
+  // gövde koyu ve saydam, yüzeyler ışığa göre belirgin ayrılır, kenarda parlak rim: post kontrastında leke olmasın
+  vec3 n = normalize(vN); float f = pow(1. - abs(dot(n, normalize(vV))), 1.6), l = clamp(dot(n, normalize(vec3(-.7, .62, -.25))), 0., 1.) + .22 * max(n.y, 0.);
+  float q = vP.y * 7., s = smoothstep(.2, .8, abs(fract(q) - .5) * 2.); s = mix(s, .5, smoothstep(.2, .6, fwidth(q))); float sweep = exp(-pow((fract(vP.y * .22 - uT * .4) - .5) * 9., 2.));
+  vec3 c = mix(vec3(dot(uCol, vec3(.3, .5, .2))), uCol, .8);
+  gl_FragColor = vec4(c * (.10 + .62 * l * l + .5 * f + .3 * sweep) * uGain, uAlpha * (.40 + .16 * s + .3 * f + .14 * sweep));
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;

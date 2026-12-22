@@ -15,10 +15,10 @@ const VMAIN = /* glsl */`
   if (p.x > .3 && p.y > .3 && p.x < uN - .3 && p.y < uN - .3 && uUnderground < .98) {
     Splat s = kSplat(p); vec4 g; vec2 dc = kDyn(p, g); vec4 D = texture2D(uDecal, p / uN); float pad = texture2D(uMisc, p / uN).a;
     float gw = s.grass * uBiome.x + (s.dirt * .10 + s.sand * .10 + s.field * .06 + s.gravel * .10 + s.conc * .02) * step(.62, r.z); float clump = smoothstep(.30, .62, s.n3.r * .6 + s.n2.b * .5 + (s.n1.r - .5) * .4);
-    float keep = step(r.w, gw * (.35 + 1.1 * clump)); sc = keep * (1. - smoothstep(.02, .10, dc.x)) * (1. - smoothstep(.03, .12, abs(dc.y))) * (1. - smoothstep(.18, .5, D.r)) * (1. - .75 * smoothstep(.15, .5, D.g)) * (1. - smoothstep(.35, .7, D.a)) * (1. - smoothstep(.52, .7, pad)) * (1. - smoothstep(.72, 1., ed + r.z * .12));
-    sc *= (.66 + .6 * r.z) * (1. - .45 * uSnow) * (.75 + .4 * clump);
+    float keep = step(r.w, gw * (.35 + 1.1 * clump) * (1. - .5 * uSnow)); sc = keep * (1. - smoothstep(.02, .10, dc.x)) * (1. - smoothstep(.03, .12, abs(dc.y))) * (1. - smoothstep(.18, .5, D.r)) * (1. - .92 * smoothstep(.12, .42, D.g)) * (1. - smoothstep(.35, .7, D.a)) * (1. - smoothstep(.52, .7, pad)) * (1. - smoothstep(.72, 1., ed + r.z * .12));
+    sc *= (.66 + .6 * r.z) * (1. - .2 * uSnow) * (.75 + .4 * clump);
     float dry = clamp(.5 + (s.n4.r - .5) * 1.9 + (s.n2.r - .5) * 1.1 + (uBiome.w - .5) * .5 + (r.y - .5) * .5, 0., 1.); dry = mix(1., dry, step(.3, s.grass)); vec3 q0 = mix(uPal[0] * vec3(.86, .98, .78), uPal[0] * vec3(1.35, 1.2, 1.), dry), q1 = mix(uPal[1] * vec3(.74, .92, .62), mix(uPal[1], uPal[2], .6), dry); float tip = position.y;
-    vGc = mix(mix(q0, q1, .30), q1 * (1.12 + .55 * aB.z), sqrt(tip)); vGc = mix(vGc, vec3(.80, .84, .90), uSnow * smoothstep(.35, 1., tip) * .55 * step(.35, aB.z)); vGh = tip;
+    vGc = mix(mix(q0, q1, .30), q1 * (1.12 + .55 * aB.z), sqrt(tip)); vGc = mix(vGc, uPal[2] * (.6 + .5 * tip), uSnow * .7); vGc = mix(vGc, vec3(.80, .84, .90), uSnow * smoothstep(.35, 1., tip) * .55 * step(.35, aB.z)); vGh = tip;
     float H = min(uCap * sc * (.6 + .5 * aB.z), .45); float a = aB.x + r.x * 6.2832, lean = .30 + .5 * fract(aB.z * 5.7); vec2 dir = vec2(cos(a), sin(a));
     float gu = texture2D(uNoise, p * .018 - uWind.xy * uTime * .07).r, fl = texture2D(uNoise, p * .11 - uWind.xy * uTime * .22).g; float bend = uWind.z * (smoothstep(.32, .68, gu) * 1.1 + (fl - .5) * .7 + .15) * tip * tip;
     vec2 off = dir * (uCap * .22 * fract(aB.z * 3.3) + lean * H * tip * tip) + vec2(-dir.y, dir.x) * position.x * step(.001, sc) + uWind.xy * bend * H * .95;

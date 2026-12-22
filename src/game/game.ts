@@ -75,7 +75,15 @@ export class Game implements GameApi {
     this.corners(); if (!silent) this.ui?.update(dt);
   }
   private stepErr = 0;
-  private menuT = 0; private menuCam(sim: Sim): void { if (sim.time < this.menuT) return; this.menuT = sim.time + 9; let b: Unit | null = null, bs = 0; for (const u of sim.units) { if (!u.alive || u.kind === 'drone' || u.layer) continue; const s = (sim.time - u.lastShot < 3 ? 3 : 0.4) + (u.kind === 'vehicle' ? 1 : 0) + Math.random() * 1.5; if (s > bs) { bs = s; b = u; } } if (b) { this.rig.tx = b.x; this.rig.tz = b.z; this.rig.tdist = 52 + Math.random() * 34; } }
+  /** Menü arka planı: çatışan birimi, önünü bina kapatmayan açıdan ve panelin sağında gösterir. */
+  private menuT = 0; private menuCam(sim: Sim): void {
+    if (sim.time < this.menuT) return; this.menuT = sim.time + 11; let b: Unit | null = null, bs = -1e9; const cx = Math.cos(this.rig.tyaw), cz = Math.sin(this.rig.tyaw);
+    for (const u of sim.units) {
+      if (!u.alive || u.kind === 'drone' || u.layer) continue; let s = (sim.time - u.lastShot < 4 ? 4 : 0) + (u.kind === 'vehicle' ? 1.2 : 0) + Math.random() * 1.5; for (const o of sim.units) if (o !== u && o.alive && Math.abs(o.x - u.x) < 14 && Math.abs(o.z - u.z) < 14) s += 0.12;
+      for (const q of sim.structures) if (q.isBuilding && q.alive) { const dx = q.x - u.x, dz = q.z - u.z, along = dx * cx + dz * cz, side = Math.abs(dx * cz - dz * cx); if (along > -4 && along < 26 && side < 12) s -= 3; } if (s > bs) { bs = s; b = u; }
+    }
+    if (b) { const d = 74 + Math.random() * 26, o = d * 0.13; this.rig.tx = b.x - cz * o; this.rig.tz = b.z + cx * o; this.rig.tdist = d; }
+  }
   private dispatch(e: SimEvent): void {
     for (const o of this.mods) { if (o.bad > 4) continue; try { o.m.onEvent?.(e, this.ctx); } catch (x) { o.bad++; console.error('olay hatası', o.name, e.t, x); } } this.audio.onEvent(e, this.ctx); if (e.t === 'explosion' && e.size >= 2.5 && !e.layer && this.ctx.quality !== 'low' && Math.hypot(e.x - this.rig.focus.x, e.z - this.rig.focus.z) < this.rig.dist) this.pipe.addShockwave(new THREE.Vector3(e.x, e.y, e.z), Math.min(1, e.size / 9));
     if (this.demo) return; for (const f of this.subs) f(e); this.ui?.onEvent(e); if (e.t === 'gameover') { this.audio.setMusic(e.winner === this.sim!.players[0].team ? 'victory' : 'defeat'); setTimeout(() => { if (this.state === 'playing' || this.state === 'paused') this.state = 'over'; }, 2200); }

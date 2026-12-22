@@ -85,7 +85,7 @@ export class Music {
     const k = this.intensity, combat = st === 'combat', tense = st === 'tension';
     if (q === 0) this.ensureDrone(combat ? 0.3 : tense ? 0.36 : 0.3, root, t, combat ? 900 : tense ? 620 : 380);
     // seyrek piyano: motifin parçaları, bazen ters ya da kaydırılmış
-    if (!combat) { const seedBar = Math.floor(bar / 2), rr = rng(seedBar * 97 + 5), on = rr() < (tense ? 0.4 : 0.55), src = rr() < 0.6 ? MOTIF_A : MOTIF_B, cut = 2 + Math.floor(rr() * 3), inv = rr() < 0.3 ? -1 : 1, oct = rr() < 0.25 ? 12 : 0; if (on) src.slice(0, cut).forEach(([b, n, g]) => { if (Math.round(b * 4) + 4 === two) this.piano(t, n * inv + oct, (tense ? 0.2 : 0.26) * g, rr() * 0.6 - 0.3); }); }
+    if (!combat) { const seedBar = Math.floor(bar / 2), rr = rng(seedBar * 97 + 5), on = rr() < (tense ? 0.5 : 0.8), src = rr() < 0.6 ? MOTIF_A : MOTIF_B, cut = 2 + Math.floor(rr() * 3), inv = rr() < 0.3 ? -1 : 1, oct = rr() < 0.25 ? 12 : 0; if (on) src.slice(0, cut).forEach(([b, n, g]) => { if (Math.round(b * 4) + 4 === two) this.piano(t, n * inv + oct, (tense ? 0.2 : 0.26) * g, rr() * 0.6 - 0.3); }); }
     if (two === 0 && bar % 4 === 2) this.note('m_bow', t, combat ? 0.16 : 0.2, semi(root + [0, 3, 1, 6][Math.floor(bar / 4) % 4]), -0.35); if (tense && two === 16) this.note('m_bow', t, 0.13, semi(root + 7.1), 0.4);
     if (tense) { if (q % 8 === 0) this.note('m_heart', t, 0.36); if (q % 2 === 0 && OST[q] > -50) this.note('m_pluck', t, 0.15 + k * 0.08, semi(root + OST[q]), 0.12); if (q % 4 === 2 && r() < 0.6) this.note('m_tick', t, 0.17, 1, r() - 0.5); if (two === 31 && r() < 0.5) this.note('m_metal', t, 0.12, 0.8 + r() * 0.4, -0.5); }
     if (combat) {

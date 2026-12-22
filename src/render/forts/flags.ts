@@ -16,7 +16,7 @@ const MAX_FLAG = 40, MAX_PICK = 96, FID: FactionId[] = ['west', 'east', 'rebel']
 const FW = 2.7, FH = 1.7, POLE = 7.2;
 
 const FLAG_VERT = /* glsl */`
-attribute vec4 aFlag; // grup (-1 tarafsız), yükseklik, tohum, dalga gücü
+uniform float uFlagA; attribute vec4 aFlag; // grup (-1 tarafsız), yükseklik, tohum, dalga gücü
 flat varying vec2 vFl; varying vec2 vUvF; varying float vFold; vec3 gP, gN;
 vec3 kuGerst(vec2 uv, vec2 dir, float steep, float wl, float sp, inout vec3 T, inout vec3 B){ // lygia gerstnerWave uyarlaması
   float k = 6.28318 / wl; vec2 d = normalize(dir); float f = k * dot(d, uv) - sp, a = steep / k;
@@ -31,7 +31,7 @@ void kuFlag(vec2 uv){
   float sag = (1.15 - min(st, 1.1)) * u * u; // zayıf rüzgârda uç düşer
   vec3 p = vec3(q.x * (1. - .25 * sag) + w.x, q.y - sag * 1.1 + w.z, w.y);
   vec3 n = normalize(cross(vec3(T.x, T.z, T.y), vec3(B.x, B.z, B.y))); vFold = w.y;
-  float a = atan(uWind.y, uWind.x) + sin(uTime * .37 + aFlag.z * 9.) * .22, c = cos(a), s = sin(a);
+  float a = uFlagA + sin(uTime * .37 + aFlag.z * 9.) * .16, c = cos(a), s = sin(a);
   gP = vec3(c * p.x - s * p.z, p.y + mix(2.35, ${(POLE - 0.25).toFixed(2)}, aFlag.y), s * p.x + c * p.z); gN = vec3(c * n.x - s * n.z, n.y, s * n.x + c * n.z);
   vFl = aFlag.xz; vUvF = uv;
 }`;
@@ -68,15 +68,15 @@ interface FlagState { f: number; h: number }
 
 export class FlagsRenderer implements RenderModule {
   private root = new THREE.Group(); private flags = new THREE.Group(); private cloth!: THREE.InstancedMesh; private aFlag!: THREE.InstancedBufferAttribute; private base!: THREE.InstancedMesh; private pole!: THREE.InstancedMesh; private pick!: THREE.InstancedMesh; private rock!: THREE.InstancedMesh; private cdepth!: THREE.Material;
-  private st: FlagState[] = []; private pickSig = -1; private seatDirty = true; private terrain!: TerrainView; private hqN = 0; private m = new THREE.Matrix4(); private q = new THREE.Quaternion(); private p = new THREE.Vector3(); private s1 = new THREE.Vector3(1, 1, 1); private s2 = new THREE.Vector3(); private up = new THREE.Vector3(0, 1, 0);
+  private st: FlagState[] = []; private pickSig = -1; private seatDirty = true; private terrain!: TerrainView; private hqN = 0; private dirU = { value: 0 }; private side = 0; private m = new THREE.Matrix4(); private q = new THREE.Quaternion(); private p = new THREE.Vector3(); private s1 = new THREE.Vector3(1, 1, 1); private s2 = new THREE.Vector3(); private up = new THREE.Vector3(0, 1, 0);
 
   init(scene: THREE.Scene, _map: MapData, sim: SimView): void {
     this.terrain = sim.terrain; const uC = { value: FID.map(f => new THREE.Color(FACTION[f].color)) }, uD = { value: FID.map(f => new THREE.Color(FACTION[f].dark)) };
     const g = new THREE.PlaneGeometry(1, 1, 20, 8); this.aFlag = new THREE.InstancedBufferAttribute(new Float32Array(MAX_FLAG * 4), 4); this.aFlag.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aFlag', this.aFlag);
-    const mat = applyWorldFx(new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.92 }), { grime: 0.45, objectNoise: true, vertPars: FLAG_VERT, vertMain: 'transformed = gP;', fragPars: FLAG_FRAG, fragColor: FLAG_COLOR, uniforms: { uFC: uC, uFD: uD }, key: 'forts-flag' });
+    const mat = applyWorldFx(new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.92 }), { grime: 0.45, objectNoise: true, vertPars: FLAG_VERT, vertMain: 'transformed = gP;', fragPars: FLAG_FRAG, fragColor: FLAG_COLOR, uniforms: { uFC: uC, uFD: uD, uFlagA: this.dirU }, key: 'forts-flag' });
     const b0 = mat.onBeforeCompile; mat.onBeforeCompile = (sh, r) => { b0.call(mat, sh, r); sh.vertexShader = sh.vertexShader.replace('#include <beginnormal_vertex>', 'kuFlag(uv);\n#include <beginnormal_vertex>\nobjectNormal = gN;'); };
     const depth = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide });
-    depth.onBeforeCompile = sh => { sh.uniforms.uTime = env.uTime; sh.uniforms.uWind = env.uWind; sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\nuniform float uTime; uniform vec3 uWind;\n${FLAG_VERT}`).replace('#include <begin_vertex>', '#include <begin_vertex>\nkuFlag(uv); transformed = gP;'); };
+    depth.onBeforeCompile = sh => { sh.uniforms.uTime = env.uTime; sh.uniforms.uWind = env.uWind; sh.uniforms.uFlagA = this.dirU; sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\nuniform float uTime; uniform vec3 uWind;\n${FLAG_VERT}`).replace('#include <begin_vertex>', '#include <begin_vertex>\nkuFlag(uv); transformed = gP;'); };
     depth.customProgramCacheKey = () => 'kul-flag-depth'; this.cdepth = depth;
     this.cloth = this.inst(g, mat, MAX_FLAG, 'flag-cloth'); this.cloth.customDepthMaterial = depth; const um = uberMaterial({ grime: 0.7 });
     this.base = this.inst(this.baseGeo(true), um, MAX_FLAG, 'flag-base'); this.pole = this.inst(this.baseGeo(false), um, 8, 'hq-pole'); this.flags.add(this.cloth, this.base, this.pole);
@@ -103,7 +103,7 @@ export class FlagsRenderer implements RenderModule {
 
   update(ctx: FrameCtx): void {
     const sim = ctx.sim; this.flags.visible = !ctx.underground; this.picks(ctx); if (ctx.underground) return;
-    const pts = sim.points, n = Math.min(pts.length, MAX_FLAG - 8), T = this.terrain, A = this.aFlag; let k = 0;
+    this.face(ctx); const pts = sim.points, n = Math.min(pts.length, MAX_FLAG - 8), T = this.terrain, A = this.aFlag; let k = 0;
     for (let i = 0; i < n; i++) {
       const p = pts[i], s = this.st[i] ??= { f: -1, h: 0.2 }, w = this.want(p.owner, p.capturing, sim), tgt = w < 0 ? 0.2 : p.owner >= 0 ? 0.12 + 0.88 * Math.min(1, p.progress / 0.98) : 0.12 + 0.88 * p.progress;
       if (w !== s.f) { s.h -= ctx.dt * 1.1; if (s.h <= 0.02) { s.h = 0.02; s.f = w; } } else s.h += Math.sign(tgt - s.h) * Math.min(Math.abs(tgt - s.h), ctx.dt * 0.55);
@@ -114,6 +114,11 @@ export class FlagsRenderer implements RenderModule {
       const w = toWorld(s.x, s.z, s.yaw, 4.7, 0.9), y = T.heightAt(s.x, s.z) + 0.12; this.put(this.cloth, k, w.x, y, w.z); this.put(this.pole, h++, w.x, y, w.z); A.setXYZW(k++, s.faction ? FID.indexOf(s.faction) : -1, Math.max(0.05, 1 - s.damage * 0.6), s.seed, 1);
     }
     if (h || this.hqN || this.seatDirty) { this.cloth.instanceMatrix.needsUpdate = this.pole.instanceMatrix.needsUpdate = true; if (this.seatDirty) this.base.instanceMatrix.needsUpdate = true; } this.hqN = h; this.seatDirty = false; this.cloth.count = k; this.base.count = n; this.pole.count = h; A.needsUpdate = true;
+  }
+  /** Okunurluk: kumaş rüzgârla savrulur ama kameraya hiçbir zaman tam yandan dönmez (sahiplik uzaktan seçilsin). Taraf, histerezisle değişir. */
+  private face(ctx: FrameCtx): void {
+    const c = ctx.camera.position, w = env.uWind.value, v = Math.atan2(ctx.focus.z - c.z, ctx.focus.x - c.x), r = Math.atan2(w.y, w.x) - v, sn = Math.sin(r), first = this.side === 0; if (first || (sn * this.side < 0 && Math.abs(sn) > 0.18)) this.side = sn < 0 ? -1 : 1;
+    const to = v + Math.atan2(this.side * Math.max(0.8, Math.abs(sn)), Math.cos(r) * 0.6); let d = to - this.dirU.value; d -= Math.round(d / 6.28318) * 6.28318; this.dirU.value += d * (first ? 1 : 1 - Math.exp(-ctx.dt * 2.5));
   }
   private picks(ctx: FrameCtx): void {
     const P = ctx.sim.pickups, lay = ctx.underground ? 1 : 0, fog = ctx.reveal ? null : ctx.sim.fog(ctx.viewer), N = ctx.sim.map.size; let sig = lay + 7; const ok = (i: number) => { const p = P[i]; return p.alive && p.layer === lay && (!fog || fog[(p.z | 0) * N + (p.x | 0)] === 2); };

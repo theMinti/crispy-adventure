@@ -63,6 +63,13 @@ transformed.z += fk * (.16 + .12 * uWind.z) * sin(ft - position.x * 5.2); transf
   setHover(structureId: number, floor = -1): void { this.hoverId = structureId; this.hoverFloor = floor; }
   /** Bina arkasında kalan birimler: [x,y,z,yarıçap]*count (dünya). Kamera–nokta hattını kapatan duvarlar dither ile incelir. */
   setRevealPoints(pts: Float32Array, count: number): void { const n = Math.min(count, MAX_PTS); this.pts.set(pts.subarray(0, n * 4)); this.nPts = n; }
+  /** Yıkılmış bina molozunun zemine göre görsel yüksekliği (m); moloz yoksa 0. Yıkıntıda yürüyen birimleri kaldırmak için. */
+  rubbleHeightAt(x: number, z: number): number {
+    for (let i = 0; i < this.list.length; i++) { const b = this.list[i]; if (b.col <= 0) continue; const dx = x - b.s.x, dz = z - b.s.z, M = b.m.mound; if (dx * dx + dz * dz > (M.w * M.w + M.d * M.d) / 4) continue;
+      const u = ((dx * b.cs + dz * b.sn) / M.w + 0.5) * M.nx, v = ((-dx * b.sn + dz * b.cs) / M.d + 0.5) * M.nz; if (u < 0 || v < 0 || u >= M.nx || v >= M.nz) continue; const i0 = Math.floor(u), j0 = Math.floor(v), fu = u - i0, fv = v - j0, k = j0 * (M.nx + 1) + i0, h = M.h;
+      return Math.max(0, (h[k] * (1 - fu) + h[k + 1] * fu) * (1 - fv) + (h[k + M.nx + 1] * (1 - fu) + h[k + M.nx + 2] * fu) * fv) * b.col; }
+    return 0;
+  }
   /** 0..1 cutaway miktarı; açık kat indeksi (UI/overlay için). */
   cutState(structureId: number): { amount: number; floor: number } | null { const b = this.byId.get(structureId); return b ? { amount: ease(b.cut), floor: Math.round(b.cutF) } : null; }
 

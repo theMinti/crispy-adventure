@@ -1,3 +1,7 @@
+Bu klasördeki shaders.ts içindeki kSeg() uyarlaması LYGIA'dan gelir (sdf/lineSDF.glsl, 1.4.1).
+Contributor: Patricio Gonzalez Vivo ( patriciogonzalezvivo.com )
+Source Code: https://github.com/patriciogonzalezvivo/lygia
+
 # The Prosperity Public License 3.0.0
 
 Contributor: Patricio Gonzalez Vivo ( patriciogonzalezvivo.com )

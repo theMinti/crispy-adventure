@@ -11,8 +11,8 @@ const FORTS = import.meta.glob('../forts/index.ts', { eager: true }) as Record<s
 /** Yerleştirilecek tahkimatın yarı saydam hayaleti: soluk arka geçiş + derinlik ön geçişi + tarama çizgili asıl geçiş (3 çağrı, yalnız fort aracında). */
 export class Ghost {
   readonly group = new THREE.Group(); private meshes: THREE.Mesh[] = []; private cache = new Map<string, THREE.BufferGeometry>(); private own: THREE.BufferGeometry[] = []; private col = { value: new THREE.Color() }; private mats: THREE.Material[] = [];
-  constructor(uT: { value: number }) {
-    const mk = (alpha: number, p: THREE.ShaderMaterialParameters) => new THREE.ShaderMaterial({ vertexShader: GHOST_VERT, fragmentShader: GHOST_FRAG, transparent: true, depthWrite: false, uniforms: { uCol: this.col, uT, uAlpha: { value: alpha } }, ...p });
+  constructor(uT: { value: number }, uGain: { value: number }) {
+    const mk = (alpha: number, p: THREE.ShaderMaterialParameters) => new THREE.ShaderMaterial({ vertexShader: GHOST_VERT, fragmentShader: GHOST_FRAG, transparent: true, depthWrite: false, uniforms: { uCol: this.col, uT, uGain, uAlpha: { value: alpha } }, ...p });
     this.mats = [mk(0.3, { depthFunc: THREE.GreaterDepth }), mk(0, { depthWrite: true, colorWrite: false }), mk(1, {})];
     this.mats.forEach((m, i) => { const o = new THREE.Mesh(undefined, m); o.renderOrder = 895 + i; o.frustumCulled = false; this.meshes.push(o); this.group.add(o); }); this.group.visible = false;
   }

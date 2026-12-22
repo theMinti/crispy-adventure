@@ -168,8 +168,8 @@ export class FxRenderer implements RenderModule {
     this.layer = layer; const K = KIND[kind] ?? KIND.he, s = cl(size || 1, 0.4, 10.5), R = 0.45 + 1.02 * Math.pow(s, 0.96), sun = env.uSunDir.value, g = this.gy(x, z), h = y - g, air = h > 1.2 + R * 0.35, water = surf === Surface.Water && !air, grand = s >= 6.2 && !layer; const y0 = Math.max(y, g + 0.15);
     const dust = this.dustAt(x, z, TC), soil = this.soilAt(surf, TD), fk = K.fire * (water ? 0.45 : 1), dk = air ? 0.12 : K.dirt * (layer ? 0.6 : 1), cool = 0.13 + 0.042 * s, soot = [0, 0, 0]; mixC(soot, soil as unknown as C3, SOOT, cl(0.35 + 0.65 * K.soot, 0, 1)); const far = !this.near(x, z, 30 + R * 4), lod = far ? 0.35 : 1;
     // 1) parlama
-    this.glow(0, t, x, y0 + R * 0.35, z, 0, 0, 0, 0.1 + 0.014 * s, R * 0.9, R * 1.7, 0, 0, HOT, 1.5 * fk, 0, 0, 0, 0, 0, true);
-    this.glow(3, t, x, y0 + R * 0.25, z, 0, 0, 0, 0.07 + 0.006 * s, R * 1.5, R * 1.9, 0, 0, HOT, 3 * fk, 0, 0, 0, 5 + (this.r() * 4 | 0), 0, true);
+    this.glow(0, t, x, y0 + R * 0.35, z, 0, 0, 0, 0.1 + 0.014 * s, R * 0.8, R * 1.45, 0, 0, HOT, 1.05 * fk, 0, 0, 0, 0, 0, true);
+    this.glow(3, t, x, y0 + R * 0.25, z, 0, 0, 0, 0.07 + 0.006 * s, R * 1.05, R * 1.3, 0, 0, HOT, 1.1 * fk, 0, 0, 0, 5 + (this.r() * 4 | 0), 0, true);
     if (!air) this.decal(1, t, x, z, 0.3 + 0.09 * s, R * 1.9, R * 2.8, 0.05, FIRE, 0.5 * fk, true);
     this.light(t, x, y0 + R * 0.6, z, 30 * Math.pow(s, 1.25) * fk, 7 + 5 * s, 0.22 + 0.1 * s, 40 + s * 10);
     if (!air) this.decal(0, t, x, z, 0.4 + 0.085 * s, R * 0.4, R * 2.3, 0.14 + 0.026 * s, dust, 0.42);
@@ -185,7 +185,7 @@ export class FxRenderer implements RenderModule {
     const js = water ? soil : [soil[0] * 0.62, soil[1] * 0.58, soil[2] * 0.54];
     for (let i = 0; i < n; i++) {
       const a = this.r() * 6.283, tl = this.rr(0.06, 0.66), v = jv * this.rr(0.6, 1.3) * (1.12 - tl * 0.5), dx = Math.cos(a) * tl, dz = Math.sin(a) * tl, dy = Math.sqrt(1 - tl * tl), sh = cl(0.55 + 0.6 * (dx * sun.x + dz * sun.z), 0.25, 1), lf = (0.5 + 0.12 * s) * this.rr(0.8, 1.25);
-      for (let j = 0; j < 3; j++) { const f = 1 - j * 0.24, w = this.rr(0.1, 0.17) * (1 + j * 0.45), jx = this.rr(-0.06, 0.06), jz = this.rr(-0.06, 0.06); this.puff(jet, t + this.r() * 0.05, x + dx * R * 0.25, g + 0.1, z + dz * R * 0.25, (dx + jx) * v * f, dy * v * f, (dz + jz) * v * f, lf * this.rr(0.85, 1.15), R * 0.06, R * w, js, sh * (1 - j * 0.1), 0, 1, dx + jx, dy, dz + jz, this.rr(0.9, 2)); }
+      for (let j = 0; j < 3; j++) { const f = 1 - j * 0.24, w = this.rr(0.08, 0.14) * (1 + j * 0.25), jx = this.rr(-0.06, 0.06), jz = this.rr(-0.06, 0.06); this.puff(jet, t + this.r() * 0.05, x + dx * R * 0.25, g + 0.1, z + dz * R * 0.25, (dx + jx) * v * f, dy * v * f, (dz + jz) * v * f, lf * this.rr(0.85, 1.15), R * 0.06, R * w, js, sh * (1 - j * 0.1), 0, 1, dx + jx, dy, dz + jz, this.rr(0.9, 2)); }
     }
     // 4) duman parmakları: gelecekte doğan puflar bir moloz yörüngesini izler
     n = this.n((1.5 + 0.75 * s) * (air ? 0.6 : 1) * lod * (kind === 'cookoff' ? 1.6 : 1));
@@ -193,7 +193,7 @@ export class FxRenderer implements RenderModule {
     // 5) zeminde yayılan toz dalgası
     if (!air) { n = Math.min(40, this.n((7 + 3 * s) * lod * (0.6 + 0.4 * dk))); const v = R * 1.75 * S.ring.drag; for (let i = 0; i < n; i++) { const a = (i + this.r() * 0.9) / n * 6.283, c = Math.cos(a), sn = Math.sin(a), vv = v * this.rr(0.6, 1.12); this.puff(S.ring, t + 0.02, x + c * R * 0.3, g + R * 0.1, z + sn * R * 0.3, c * vv, R * 0.35, sn * vv, (0.75 + 0.3 * s) * this.rr(0.7, 1.3), R * 0.16, R * this.rr(0.36, 0.6), dust, cl(0.78 + 0.3 * (c * sun.x + sn * sun.z), 0.5, 1.1), 0, water ? 0.5 : 1); } }
     // 6) asılı kalan duman (küçüklerde kısa ve ince)
-    n = this.n((1.6 + 1.25 * s) * K.smoke * lod); const lg = [0, 0, 0]; mixC(lg, SMOKE, dust as unknown as C3, air ? 0 : 0.35 * dk); if (grand) mixC(lg, lg as unknown as C3, SOOT, 0.45); for (let i = 0; i < n; i++) { const a = this.r() * 6.283, d = R * this.rr(0.1, 0.8), v = S.linger.drag; this.puff(S.linger, t + 0.12 + 0.04 * s, x + Math.cos(a) * d * 0.4, y0 + R * this.rr(0.2, 0.7), z + Math.sin(a) * d * 0.4, Math.cos(a) * d * v * 0.6, R * this.rr(0.3, 0.9) * v * 0.6, Math.sin(a) * d * v * 0.6, (1.1 + 1.0 * s) * this.rr(0.7, 1.3), R * 0.4, R * this.rr(0.65, 1.0), lg, this.rr(0.65, 1), 0, s < 2 ? 0.7 : 1); }
+    n = this.n((1.6 + 1.25 * s) * K.smoke * lod); const lg = [0, 0, 0]; mixC(lg, SMOKE, dust as unknown as C3, air ? 0 : 0.35 * dk); if (grand) mixC(lg, lg as unknown as C3, SOOT, 0.45); for (let i = 0; i < n; i++) { const a = this.r() * 6.283, d = R * this.rr(0.1, 0.8), v = S.linger.drag; this.puff(S.linger, t + 0.12 + 0.04 * s, x + Math.cos(a) * d * 0.4, y0 + R * this.rr(0.2, 0.7), z + Math.sin(a) * d * 0.4, Math.cos(a) * d * v * 0.6, R * this.rr(0.3, 0.9) * v * 0.6, Math.sin(a) * d * v * 0.6, (1.1 + 1.0 * s) * this.rr(0.7, 1.3), R * 0.4, R * this.rr(0.65, 1.0), lg, this.rr(0.65, 1), 0, s < 2 ? 0.7 : 1 + 0.11 * Math.min(4, s - 2)); }
     // 7) kıvılcım + moloz
     n = this.n((5 + 5.5 * s) * K.spark * lod); for (let i = 0; i < n; i++) { const a = this.r() * 6.283, el = this.rr(0.05, 1.45), v = (8 + 2.4 * s) * this.rr(0.35, 1.25), c = Math.cos(el); this.spark(t + this.r() * 0.03, x, y0 + R * 0.12, z, Math.cos(a) * c * v, Math.sin(el) * v, Math.sin(a) * c * v, this.rr(0.25, 0.65) + 0.05 * s, 0.03 + 0.005 * s, this.rr(3, 8), 0.045); }
     if (s > 3.5) { n = this.n(s * 2.2 * fk * lod); for (let i = 0; i < n; i++) this.glow(5, t + this.r() * 0.3, x + this.rr(-1, 1) * R * 0.6, y0 + this.rr(0.2, 1.2) * R, z + this.rr(-1, 1) * R * 0.6, this.rr(-2, 2), this.rr(1, 4), this.rr(-2, 2), this.rr(1, 2.6), 0.05, 0, 0.8, -0.5, FIRE, 5, 0, 0, 0, 0, 1.6); }
@@ -209,7 +209,7 @@ export class FxRenderer implements RenderModule {
     if (!water && (grand || kind === 'cookoff' || (kind === 'fpv' && s > 1.5) || kind === 'ied')) { const m = 1 + this.n(s * 0.45); for (let i = 0; i < m; i++) { const a = this.r() * 6.283, d = R * this.rr(0.15, 0.95), fx = x + Math.cos(a) * d, fz = z + Math.sin(a) * d; this.addFire(fx, this.gy(fx, fz), fz, this.rr(2.5, 5) + s * 0.6, this.rr(0.35, 0.7) + 0.05 * s, layer); } }
     if (kind === 'cookoff') { for (let i = 0; i < 14 * this.q; i++) { const v = this.rr(7, 15), a = this.r() * 6.283, tl = this.rr(0, 0.22); this.puff(S.fire, t + 0.05 + this.r() * 0.5, x, y0 + 0.6, z, Math.cos(a) * tl * v * 3, v * 1.6, Math.sin(a) * tl * v * 3, this.rr(0.6, 1.1), 0.25, this.rr(0.6, 1.1), SOOT, 0.7, this.rr(1, 1.4)); } }
     // sarsıntı + beyazlama
-    const dist = Math.hypot(x - this.focus.x, z - this.focus.z), fall = 1 / (1 + Math.pow(dist / (10 + s * 7), 2)); this.shakeAcc = Math.min(1.6, this.shakeAcc + Math.pow(s / 9, 1.25) * fall * 1.15 * (layer === (env.uUnderground.value > 0.5 ? 1 : 0) ? 1 : 0.5)); if (s > 7.5) this.flash = Math.max(this.flash, cl((s - 6.5) / 3, 0, 1) * (1 / (1 + Math.pow(dist / 70, 2))));
+    const dist = Math.hypot(x - this.focus.x, z - this.focus.z), fall = 1 / (1 + Math.pow(dist / (10 + s * 7), 2)); this.shakeAcc = Math.min(1.6, this.shakeAcc + Math.pow(s / 9, 1.25) * fall * 1.15 * (layer === (env.uUnderground.value > 0.5 ? 1 : 0) ? 1 : 0.5)); if (s > 7.5) this.flash = Math.max(this.flash, 0.85 * cl((s - 6.5) / 3, 0, 1) * (1 / (1 + Math.pow(dist / 70, 2))));
   }
 
   private shot(e: Extract<SimEvent, { t: 'shot' }>): void {
@@ -365,7 +365,7 @@ export class FxRenderer implements RenderModule {
     this.puffs.collect(t, vl, fx, fz, R + 10, true, cx, cy, cz, dx, dy, dz, Math.max(1, cd - R * 1.3), cd + R * 1.3, w.x * wk, w.y * wk);
     this.glows.collect(t, vl, fx, fz, R + 60, false, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0); this.chunks.collect(t, vl, fx, fz, R + 14, false, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0); this.decals.collect(t, vl, fx, fz, R + 20, false, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0);
     if (this.hdirty) { this.hdirty = false; this.hgt.needsUpdate = true; }
-    this.flash = this.flash > 0.004 ? this.flash * Math.exp(-ctx.dt * 3.6) : 0;
+    this.flash = this.flash > 0.004 ? this.flash * Math.exp(-ctx.dt * 6) : 0;
     for (let i = 0; i < 4; i++) { const o = i * 4, D = this.distortion[i], a = t - this.dist4[o], u = a / (this.dist4[o + 2] || 1); if (a < 0 || u >= 1) { D.strength = 0; continue; } D.r = this.dist4[o + 1] * (0.6 + 4.2 * (1 - Math.pow(1 - u, 2))); D.strength = (1 - u) * (1 - u); }
   }
   dispose(): void {

@@ -8,7 +8,7 @@ import { place, spat, lis, type Mixer, type Strip } from './mixer';
 interface Cand { key: number; name: string; g: number; pan: number; lp: number; rate: number; wet: number; score: number }
 interface Loop { key: number; s: Strip; rate: number }
 const MAX = 9, C2 = 200; // C2: abartılı Doppler için "ses hızı"
-const ENGINE: Record<VehicleType, [string, number, number]> = { tank: ['l_diesel', 0.92, 0.62], spg: ['l_diesel', 1.02, 0.56], ifv: ['l_diesel', 1.22, 0.5], mlrs: ['l_truck', 0.86, 0.46], truck: ['l_truck', 1, 0.4], technical: ['l_light', 1, 0.42], rockettruck: ['l_light', 0.9, 0.42], ugv: ['l_ugv', 1, 0.3] };
+const ENGINE: Record<VehicleType, [string, number, number]> = { tank: ['l_diesel', 0.92, 0.36], spg: ['l_diesel', 1.02, 0.32], ifv: ['l_diesel', 1.22, 0.29], mlrs: ['l_truck', 0.86, 0.26], truck: ['l_truck', 1, 0.22], technical: ['l_light', 1, 0.24], rockettruck: ['l_light', 0.9, 0.24], ugv: ['l_ugv', 1, 0.26] };
 const hash = (n: number) => { const x = Math.sin(n * 12.9898) * 43758.5453; return x - Math.floor(x); };
 
 export class Loops {
@@ -44,7 +44,7 @@ export class Loops {
   private vehicle(u: Unit, T: number, hid: boolean, muf: boolean): void {
     const key = u.id * 4; if (!u.alive || u.burning > 0) { const age = u.alive ? 0 : T - u.wreckTime; if (age < 45 && place(u.x, u.y, u.z, 90, hid, muf) > 0.05) this.push(key + 2, 'l_fire', 0.5 * (1 - age / 50), 0.95 + hash(u.id) * 0.1, 0.8); if (!u.alive) return; }
     const type = u.type as VehicleType, e = ENGINE[type] ?? ENGINE.truck, k = Math.min(1, Math.abs(u.speed) / (VEHICLE[type]?.speed ?? 8)); if (place(u.x, u.y, u.z, 170, hid, muf) < 0.02) return;
-    this.push(key, e[0], e[2] * (0.42 + 0.58 * k), e[1] * (0.82 + 0.62 * k) * (0.97 + hash(u.id) * 0.06), 1); if (VEHICLE[type]?.tracked && type !== 'ugv' && k > 0.06) this.push(key + 1, 'l_tracks', 0.42 * Math.sqrt(k), 0.55 + 0.75 * k, 0.8);
+    this.push(key, e[0], e[2] * (0.34 + 0.66 * k), e[1] * (0.82 + 0.62 * k) * (0.97 + hash(u.id) * 0.06), 1); if (VEHICLE[type]?.tracked && type !== 'ugv' && k > 0.06) this.push(key + 1, 'l_tracks', 0.42 * Math.sqrt(k), 0.55 + 0.75 * k, 0.8);
   }
   private drone(u: Unit, T: number, hid: boolean, muf: boolean, simDt: number): void {
     const key = u.id * 4;

@@ -76,13 +76,13 @@ interface WeatherMod {
 const WEATHER: Record<Weather, WeatherMod> = {
   clear: { sunMul: 1, skyMul: 1, shadowI: 1, shadowR: 1, hazeAdd: 0, hazeMul: 1, expo: 1, sat: 1, power: 1, split: 1, set: {} },
   // Kapalı: yumuşak gölge, çelik mavisi, ama siyahlar dolu.
-  overcast: { sunMul: 0.40, sunTint: ['#e4e9f0', 0.55], skyMul: 1.42, skyTint: ['#b4c2d2', 0.6], fillMul: 0.6, envMul: 1.35, shadowI: 0.86, shadowR: 2.6, hazeAdd: 0.02, hazeMul: 1.1, hazeTint: ['#a3adb8', 0.6], cover: 0.6, cloudI: 0.34, windS: 0.5, expo: 1.3, sat: 0.98, power: 1.18, split: 0.8, set: { sheets: 0.3 } },
+  overcast: { sunMul: 0.40, sunTint: ['#eef1f4', 0.62], skyMul: 1.42, skyTint: ['#b4c2d2', 0.6], fillMul: 0.6, envMul: 1.35, shadowI: 0.86, shadowR: 2.6, hazeAdd: 0.02, hazeMul: 1.1, hazeTint: ['#a3adb8', 0.6], cover: 0.6, cloudI: 0.34, windS: 0.5, expo: 1.40, sat: 0.98, power: 1.24, split: 0.8, set: { sheets: 0.3 } },
   // Yağmur: ıslak parıltı, petrol mavisi gölge, sıcak vurguların kontrastı.
-  rain: { sunMul: 0.5, sunTint: ['#d3e0ee', 0.6], skyMul: 1.28, skyTint: ['#93abc2', 0.7], fillMul: 0.8, envMul: 1.9, shadowI: 0.82, shadowR: 2.8, hazeAdd: 0.045, hazeMul: 1.2, hazeTint: ['#7d8f9e', 0.75], cover: 0.65, cloudI: 0.40, windS: 0.7, expo: 1.5, sat: 1.0, power: 1.26, split: 0.95, bloom: 1.2, set: { wet: 1, rain: 1, motes: 0, ash: 0, sheets: 0.55, dust: 0 }, wb: [0.975, 1.0, 1.03] },
+  rain: { sunMul: 0.5, sunTint: ['#d3e0ee', 0.6], skyMul: 1.28, skyTint: ['#93abc2', 0.7], fillMul: 0.8, envMul: 1.9, shadowI: 0.82, shadowR: 2.8, hazeAdd: 0.045, hazeMul: 1.2, hazeTint: ['#7d8f9e', 0.75], cover: 0.65, cloudI: 0.40, windS: 0.7, expo: 1.66, sat: 1.04, power: 1.28, split: 0.95, bloom: 1.2, set: { wet: 1, rain: 1, motes: 0, ash: 0, sheets: 0.55, dust: 0 }, wb: [0.975, 1.0, 1.03] },
   // Kar: parlak zemin; beyazlar yanmasın diye poz kısılır, gölge mavi.
   snow: { sunMul: 0.70, sunTint: ['#fff1e2', 0.35], skyMul: 0.92, skyTint: ['#9dbbec', 0.7], fillMul: 0.9, envMul: 0.8, shadowI: 0.92, shadowR: 1.7, hazeAdd: 0.04, hazeMul: 1.2, hazeTint: ['#b8c4d4', 0.7], cover: 0.5, cloudI: 0.30, windS: 0.55, expo: 1.0, sat: 1.05, power: 1.16, split: 1.15, set: { snow: 1, flakes: 1, motes: 0, ash: 0.1, sheets: 0.4, wet: 0.1, dust: 0 } },
   // Toz fırtınası: okra perde; yakın plan net, uzak plan erir.
-  dust: { sunMul: 0.95, sunTint: ['#ffd29a', 0.6], skyMul: 1.0, skyTint: ['#c4ae8c', 0.7], fillMul: 0.7, envMul: 0.8, shadowI: 0.88, shadowR: 2.0, hazeAdd: 0.13, hazeMul: 1.6, hazeTint: ['#c2a67c', 0.85], cover: 0.55, cloudI: 0.40, windS: 0.95, expo: 1.16, sat: 0.95, power: 1.30, split: 0.7, set: { dust: 1, motes: 1, ash: 0.3, sheets: 1.4, mote: C('#f0d0a0'), sheet: C('#f2dcb8'), sheetA: 0.72, wet: 0 } },
+  dust: { sunMul: 0.95, sunTint: ['#ffe2b8', 0.6], skyMul: 1.05, skyTint: ['#b9b6b0', 0.6], fillMul: 0.7, envMul: 0.8, shadowI: 0.88, shadowR: 2.0, hazeAdd: 0.13, hazeMul: 1.6, hazeTint: ['#c2a67c', 0.85], cover: 0.55, cloudI: 0.40, windS: 0.95, expo: 1.36, sat: 0.86, power: 1.30, split: 1.1, set: { dust: 1, motes: 1, ash: 0.3, sheets: 1.4, mote: C('#f0d0a0'), sheet: C('#f2dcb8'), sheetA: 0.72, wet: 0 } },
 };
 
 interface BiomeMod { ground?: [string, number]; sky?: [string, number]; sunMul?: number; skyMul?: number; expo?: number; sat?: number; wb?: [number, number, number]; shadow?: [number, number, number]; haze?: [string, number]; min?: Partial<Record<'snow' | 'dust' | 'sheets' | 'ash' | 'motes', number>>; table?: string }
@@ -90,7 +90,7 @@ const BIOME: Record<Biome, BiomeMod> = {
   steppe: { ground: ['#7d6a45', 0.4] },
   forest: { ground: ['#4f5a38', 0.5], sky: ['#a8c2bc', 0.25], expo: 1.06, wb: [0.99, 1.01, 0.985], shadow: [-0.006, 0.008, -0.004], min: { sheets: 0.4, motes: 0.3 } },
   desert: { ground: ['#a5804f', 0.6], sky: ['#c0c6cc', 0.2], expo: 0.90, sat: 0.98, wb: [1.02, 1.0, 0.97], shadow: [0.008, 0.0, -0.010], haze: ['#c9ab80', 0.4], min: { dust: 0.35, motes: 0.5 } },
-  urban: { ground: ['#6d6a66', 0.5], sat: 0.96, expo: 1.02, wb: [0.99, 1.0, 1.01], min: { ash: 0.5 } },
+  urban: { ground: ['#6d6a66', 0.5], sat: 0.98, expo: 1.04, wb: [0.965, 1.0, 1.05], shadow: [-0.010, 0.0, 0.014], min: { ash: 0.5 } },
   winter: { ground: ['#a9b2c0', 0.6], sky: ['#b4c8e6', 0.3], expo: 0.93, wb: [0.985, 1.0, 1.025], min: { snow: 0.85 } },
 };
 

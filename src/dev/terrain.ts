@@ -1,7 +1,7 @@
 // Arazi tezgâhı. Sahte harita: ?x=&z=&dist=&w=ıslak&s=kar&d=toz&b=biyom&rain&grey&dusk&ug&boom&dig&q=kalite&N=
-// Gerçek harita + gerçek ışık/pipeline: ?map=steppe|city|desert|forest|factory (&wt=hava&tm=zaman&q=&ug&boom&full: prop+bina)
+// Gerçek harita + gerçek ışık/pipeline: ?map=steppe|city|desert|forest|factory (&wt=hava&tm=zaman&q=&ug&boom&drive&t=sn&full: prop+bina)
 import * as THREE from 'three';
-import { harness } from './harness'; import { mockMap, mockSim, type MockSim } from './mock';
+import { harness } from './harness'; import { mockMap, mockSim, mockUnit, type MockSim } from './mock';
 import { TerrainRenderer } from '../render/terrain/index'; import { env, type FrameCtx, type Quality, type RenderModule } from '../render/shared/env';
 import type { Biome, MapId, SimEvent } from '../core/types';
 const q = new URLSearchParams(location.search), n = (k: string, d: number) => q.has(k) ? +q.get(k)! : d; const quality = (q.get('q') ?? 'high') as Quality;
@@ -10,6 +10,7 @@ const boomAt = (sim: MockSim, x: number, z: number, r: number, d: number): SimEv
 async function real(id: MapId): Promise<void> {
   const [{ buildMap }, { Atmosphere, Pipeline }] = await Promise.all([import('../maps'), import('../render/post')]); document.body.style.cssText = 'margin:0;overflow:hidden;background:#111';
   const map = buildMap(id, { weather: (q.get('wt') ?? undefined) as never, time: (q.get('tm') ?? undefined) as never }), N = map.size, sim = mockSim(map, false), scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(26, innerWidth / innerHeight, 1, 900);
+  if (q.has('drive')) { const X = n('x', N / 2), Z = n('z', N / 2); (['tank', 'ifv', 'technical', 'truck'] as const).forEach((t, i) => sim.units.push(mockUnit({ kind: 'vehicle', type: t, faction: 'west', x: X - 10 + i * 8, z: Z - 8 + i * 3, yaw: i * 1.4, speed: 5 + i }))); for (let i = 0; i < 6; i++) sim.units.push(mockUnit({ kind: 'soldier', type: 'rifle', faction: 'west', x: X - 6 + i * 2.5, z: Z + 7, yaw: i, speed: 2.6 })); for (const u of sim.units) u.y = sim.terrain.heightAt(u.x, u.z); }
   const renderer = new THREE.WebGLRenderer({ antialias: false }); document.body.append(renderer.domElement); renderer.info.autoReset = false; const pipe = new Pipeline(renderer, scene, cam); pipe.setMap(map); pipe.setQuality(quality); pipe.setSize(innerWidth, innerHeight, 1);
   const x = n('x', N / 2), z = n('z', N / 2), look = new THREE.Vector3(x, sim.terrain.heightAt(x, z), z), dist = n('dist', 70), yaw = n('yaw', Math.PI / 4), pitch = n('pitch', 0.85);
   cam.position.set(x + Math.cos(yaw) * Math.cos(pitch) * dist, look.y + Math.sin(pitch) * dist, z + Math.sin(yaw) * Math.cos(pitch) * dist); cam.lookAt(look); cam.updateMatrixWorld();
@@ -18,7 +19,7 @@ async function real(id: MapId): Promise<void> {
   const ctx: FrameCtx = { dt: 0, simDt: 0, time: 0, alpha: 1, sim, viewer: 0, reveal: true, camera: cam, focus: look, viewRadius: dist * 0.62, underground: q.has('ug'), quality }; let k = 0;
   const frame = (dt: number) => { k++; sim.step(dt); ctx.dt = ctx.simDt = dt; ctx.time = sim.time; env.uTime.value = sim.time; const ev = q.has('boom') && k === 2 ? [...boomAt(sim, x - 4, z - 3, 2.6, 1), ...boomAt(sim, x + 6, z + 2, 3.4, 1.3), ...boomAt(sim, x + 1, z + 8, 1.6, 0.6)] : []; for (const e of ev) for (const m of mods) m.onEvent?.(e, ctx); for (const m of mods) m.update(ctx); };
   const draw = (dt: number) => { renderer.info.reset(); pipe.update({ underground: env.uUnderground.value, time: sim.time, focusDist: dist } as never); pipe.render(dt); };
-  for (let i = 0; i < 20; i++) frame(0.05); for (let i = 0; i < 2; i++) { frame(0.03); draw(0.03); } Object.assign(window, { __info: { ...renderer.info.render }, __ready: true });
+  for (let i = 0; i < n('t', 1) * 20; i++) frame(0.05); for (let i = 0; i < 2; i++) { frame(0.03); draw(0.03); } Object.assign(window, { __info: { ...renderer.info.render }, __ready: true, __sim: sim, __mods: mods, __r: renderer });
   if (!q.has('still')) { let last = performance.now(); const loop = (now: number) => { const dt = Math.min(0.05, (now - last) / 1000); frame(dt); last = now; draw(dt); requestAnimationFrame(loop); }; requestAnimationFrame(loop); }
 }
 async function bench(): Promise<void> {

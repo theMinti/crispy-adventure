@@ -49,7 +49,7 @@ export class AudioEngine {
   setVolumes(v: Partial<Volumes>): void { Object.assign(this.vol, v); this.applyVol(0.03); }
   private applyVol(tc: number): void {
     const m = this.mixer; if (!m) return; const t = m.c.currentTime, f = (x: number) => { const y = clamp(Number.isFinite(x) ? x : 0); return y * Math.sqrt(y); }, set = (p: AudioParam, v: number, k = tc) => { p.cancelScheduledValues(t); if (k > 0) p.setTargetAtTime(v, t, k); else p.setValueAtTime(v, t); }; const v = this.vol;
-    set(m.master.gain, f(v.master)); set(m.sfx.gain, f(v.sfx) * 1.05); set(m.voice.gain, f(v.voice) * 0.62); set(m.ui.gain, f(v.sfx) * 0.7); set(m.music.gain, f(v.music) * (this.paused ? 0.42 : 0.8)); set(m.musicF.frequency, this.paused ? 850 : 18000); this.worldMul = this.want === 'menu' ? 0.4 : 1; set(m.world.gain, this.paused ? 0 : this.worldMul, Math.max(tc, 0.05));
+    set(m.master.gain, f(v.master)); set(m.sfx.gain, f(v.sfx) * 1.05); set(m.voice.gain, f(v.voice) * 0.62); set(m.ui.gain, f(v.sfx) * 0.7); set(m.music.gain, f(v.music) * (this.paused ? 0.42 : 0.8)); set(m.musicF.frequency, this.paused ? 850 : 18000); this.worldMul = this.want === 'menu' ? 0.4 : 1; for (const g of [m.world.gain, m.big.gain]) set(g, this.paused ? 0 : this.worldMul, Math.max(tc, 0.05));
   }
   /** Oyun duraklatıldı/menü açıldı: dünya sesi kısılıp döngüler durur, müzik boğuk ve alçak sürer, arayüz sesleri çalışır. */
   suspend(on: boolean): void { if (on === this.paused) return; this.paused = on; this.applyVol(0.09); if (on) { this.loops?.stopAll(0.25); this.mixer?.stopWorld(0.3); } }

@@ -7,7 +7,9 @@ import { CONC, DARKWOOD, IRON, RUST, SIDE_RY, STEEL, T, WHITE, WOOD, debris, fac
 
 /** Hasar "ısırığı": damage > t0 iken r'ye doğru büyüyen oyuk (yerel koordinat). */
 export interface Site { x: number; y: number; z: number; r: number; t: number }
-export interface Model { geo: THREE.BufferGeometry; inner: THREE.BufferGeometry; ruin: THREE.BufferGeometry; sites: Site[]; roofY: number; top: number; flag: [number, number, number]; floors: number; hw: number; hd: number }
+/** Moloz tümseği yükseklik ızgarası (yerel, (nx+1)*(nz+1)). */
+export interface Mound { nx: number; nz: number; w: number; d: number; h: number[] }
+export interface Model { mound: Mound; geo: THREE.BufferGeometry; inner: THREE.BufferGeometry; ruin: THREE.BufferGeometry; sites: Site[]; roofY: number; top: number; flag: [number, number, number]; floors: number; hw: number; hd: number }
 
 const H = FLOOR_H, WF: Style = { c: 0x7d6245, kind: K.WOODF, rough: 0.75 }, TF: Style = { c: 0x9a9384, kind: K.TILEF, rough: 0.6 }, CF: Style = { c: 0x85827a, kind: K.CONC };
 const WALLP: Style = { slot: S.WALL, kind: K.PLASTER }, RAF: Style = { c: 0x5f472f, kind: K.RAFTER };
@@ -250,7 +252,7 @@ function compound(b: BB, v: number): Site[] {
 
 // ================================================================ yıkıntı
 interface RuinCfg { wall: Style; ground?: Style; mix: Style[]; conc: boolean; roof?: Style; beams: Style; hMax: number; mound: number }
-function ruin(b: BB, w: number, d: number, floors: number, c: RuinCfg): void {
+function ruin(b: BB, w: number, d: number, floors: number, c: RuinCfg): Mound {
   const r = b.rng, hw = w / 2, hd = d / 2, RISE = 0.3; foundation(b, w, d, { c: 0x77705f, kind: K.RUBBLE });
   const cor = r.next() < 0.5 ? [[-1, -1, 1], [1, 1, 0.55], [1, -1, 0.75]] : [[1, -1, 1], [-1, 1, 0.5], [-1, -1, 0.8]];   // ayakta kalan köşeler [sx,sz,oran]
   for (let s = 0; s < 4; s++) {
@@ -266,7 +268,7 @@ function ruin(b: BB, w: number, d: number, floors: number, c: RuinCfg): void {
   // kat döşemesi artıkları köşelerde
   if (floors > 1) for (const [sx, sz, k] of cor.slice(0, 2)) for (let f = 1; f * H < c.hMax * k - 0.5; f++) { const l = Math.max(1.2, (c.hMax * k - f * H) * 0.42 + 0.8); b.s({ c: 0x8f8a7e, kind: K.CONC }).box(l, 0.22, l, sx * (hw - T - l / 2 + 0.05), f * H - 0.12, sz * (hd - T - l / 2 + 0.05), { jitter: 0.12 }); if (c.conc) rebar(b, sx * (hw - T - l), f * H, sz * (hd - T - l * 0.5), -sx, -0.3, 0, 4, 0.05, 0, 0.8); }
   // moloz tümseği
-  const nx = Math.round((w + 2.2) / 0.75), nz = Math.round((d + 2.2) / 0.75), hs: number[] = [], jx: number[] = [], jz: number[] = []; for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const x = i / nx * 2 - 1, z = j / nz * 2 - 1, e = Math.max(Math.abs(x), Math.abs(z)), q = Math.pow(Math.max(0, 1 - Math.pow(e, 2.6)), 0.8), edge = i === 0 || j === 0 || i === nx || j === nz; hs.push(edge ? -0.35 : (q * c.mound * 1.3 * (0.62 + 0.45 * Math.sin(x * 2.3 + 1) * Math.cos(z * 2 + 0.4)) + q * r.range(-0.22, 0.34)) - 0.02); jx.push(edge ? 0 : r.range(-0.2, 0.2)); jz.push(edge ? 0 : r.range(-0.2, 0.2)); }
+  const nx = Math.round((w + 2.2) / 0.75), nz = Math.round((d + 2.2) / 0.75), hs: number[] = [], jx: number[] = [], jz: number[] = []; for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const x = i / nx * 2 - 1, z = j / nz * 2 - 1, e = Math.max(Math.abs(x), Math.abs(z)), q = Math.pow(Math.max(0, 1 - Math.pow(e, 2.6)), 0.8), edge = i === 0 || j === 0 || i === nx || j === nz; hs.push(edge ? -0.35 : (q * c.mound * 0.8 * (0.62 + 0.45 * Math.sin(x * 2.3 + 1) * Math.cos(z * 2 + 0.4)) + q * r.range(-0.22, 0.34)) - 0.02); jx.push(edge ? 0 : r.range(-0.2, 0.2)); jz.push(edge ? 0 : r.range(-0.2, 0.2)); }
   const P = (i: number, j: number): [number, number, number] => { const k = j * (nx + 1) + i; return [(i / nx - 0.5) * (w + 2.2) + jx[k], hs[k], (j / nz - 0.5) * (d + 2.2) + jz[k]]; }; b.show(RISE); b.chunk(0, 0, 0, 0.5);
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const m = r.pick(c.mix), a = P(i, j + 1), e = P(i + 1, j + 1), f = P(i + 1, j), g = P(i, j); b.s({ rough: 1, ...m, kind: K.RUBBLE }); b.quad(...a, ...e, ...f, ...f); b.quad(...a, ...f, ...g, ...g); } b.auto();
   const hAt = (x: number, z: number) => { const i = Math.max(0, Math.min(nx, Math.round((x / (w + 2.2) + 0.5) * nx))), j = Math.max(0, Math.min(nz, Math.round((z / (d + 2.2) + 0.5) * nz))); return hs[j * (nx + 1) + i]; };
@@ -276,7 +278,7 @@ function ruin(b: BB, w: number, d: number, floors: number, c: RuinCfg): void {
   for (let i = 0; i < 7 + w * 0.4; i++) { const x = r.range(-hw * 0.8, hw * 0.8), z = r.range(-hd * 0.8, hd * 0.8), a = r.range(0, 6.28), l = r.range(1.6, 3.6), y = hAt(x, z); b.s(c.beams).rod(x, y - 0.1, z, x + Math.cos(a) * l, y + r.range(-0.1, 1.3), z + Math.sin(a) * l, c.conc ? 0.09 : 0.08); }
   if (c.roof) for (let i = 0; i < 6 + w * 0.5; i++) { const x = r.range(-hw * 0.9, hw * 0.9), z = r.range(-hd * 0.9, hd * 0.9); b.s(c.roof).box(r.range(0.9, 1.9), 0.09, r.range(1, 2), x, hAt(x, z) + 0.05, z, { rx: r.range(-0.5, 0.5), ry: r.range(0, 3), rz: r.range(-0.5, 0.5), jitter: 0.04 }); }
   const N = Math.round(w * d * 0.55); for (let i = 0; i < N; i++) { const x = r.range(-hw - 1.1, hw + 1.1), z = r.range(-hd - 1.1, hd + 1.1), s = r.range(0.18, 0.62) * (c.conc ? 1.15 : 0.95); b.s({ rough: 1, ...r.pick(c.mix) }).box(s * r.range(0.9, 1.7), s * r.range(0.4, 0.8), s, x, Math.max(-0.05, hAt(x, z)) - s * 0.15, z, { rx: r.range(-0.5, 0.5), ry: r.range(0, 3), rz: r.range(-0.5, 0.5), jitter: s * 0.12 }); }
-  b.show();
+  b.show(); return { nx, nz, w: w + 2.2, d: d + 2.2, h: hs };
 }
 const RUIN: Record<BuildingType, RuinCfg> = {
   house_a: { wall: WALLP, mix: [{ c: 0x8a4a35, kind: K.RUBBLE }, { c: 0x9b8f7a, kind: K.RUBBLE }, { slot: S.WALL, kind: K.RUBBLE }, { slot: S.ROOF, kind: K.RUBBLE }], conc: false, roof: { slot: S.ROOF, kind: K.TILE }, beams: { c: 0x54402b }, hMax: 3.3, mound: 0.95 },
@@ -292,6 +294,6 @@ const MAKE: Record<BuildingType, (b: BB, v: number) => Site[]> = { house_a: hous
 const TOP: Record<BuildingType, number> = { house_a: 6.2, house_b: 9, barn: 7.2, apartment: 19.5, office: 17, warehouse: 8.8, shop: 8.6, compound: 5.6 };
 
 export function buildModel(type: BuildingType, v: number): Model {
-  const f = FOOTPRINT[type], b = new BB(101 + v * 77 + type.length * 13 + type.charCodeAt(0)), sites = MAKE[type](b, v), rb = new BB(501 + v * 31 + type.charCodeAt(1)); ruin(rb, f.w, f.d, f.floors, RUIN[type]);
-  const eave = f.floors * H; return { geo: b.build(0), inner: b.build(1), ruin: rb.build(), sites, roofY: eave, top: TOP[type], floors: f.floors, hw: f.w / 2, hd: f.d / 2, flag: [f.w / 2 - 0.1, eave + (f.flatRoof ? 0.5 : -0.5), f.d / 2 + (f.flatRoof ? -0.1 : 0.12)] };
+  const f = FOOTPRINT[type], b = new BB(101 + v * 77 + type.length * 13 + type.charCodeAt(0)), sites = MAKE[type](b, v), rb = new BB(501 + v * 31 + type.charCodeAt(1)); const mound = ruin(rb, f.w, f.d, f.floors, RUIN[type]);
+  const eave = f.floors * H; return { mound, geo: b.build(0), inner: b.build(1), ruin: rb.build(), sites, roofY: eave, top: TOP[type], floors: f.floors, hw: f.w / 2, hd: f.d / 2, flag: [f.w / 2 - 0.1, eave + (f.flatRoof ? 0.5 : -0.5), f.d / 2 + (f.flatRoof ? -0.1 : 0.12)] };
 }

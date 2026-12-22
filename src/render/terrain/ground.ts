@@ -54,15 +54,15 @@ const COLOR = /* glsl */`
   vec4 g; vec2 dc = kDyn(wp, g); float t = dc.x, c = dc.y, P = kulDigProfile(t), dP = kDigSlope(t); if (abs(c) + abs(g.z) + abs(g.w) > .002) g.zw = kCraterGrad(wp); vec2 S = sl.xy + g.xy * dP - g.zw; float steep = length(g.xy) * abs(dP);
   vec4 D = texture2D(uDecal, uvN); float nMix = s.n3.r * .6 + s.n1.r * .4;
   #if Q_LEVEL >= 2
-  { float e = .11; vec2 dg = vec2(texture2D(uDecal, (wp + vec2(e, 0.)) / uN).g, texture2D(uDecal, (wp + vec2(0., e)) / uN).g) - D.g; S -= dg * .55 * (1. - s.road * .9) * (1. - s.conc * .9); }
+  { float e = .11; vec2 dg = vec2(texture2D(uDecal, (wp + vec2(e, 0.)) / uN).g, texture2D(uDecal, (wp + vec2(0., e)) / uN).g) - D.g; S -= dg * 1.05 * (1. - s.road * .9) * (1. - s.conc * .9); }
   #endif
   // --- siper bölgeleri
   float digOn = smoothstep(.30, .40, t), wall = smoothstep(.55, 1.25, steep) * digOn, flo = digOn * (1. - wall), spoil = smoothstep(.004, .10, t + (s.n3.r - .5) * .10 + (s.n3.b - .5) * .05) * (1. - digOn);
   float cr = smoothstep(.05, .28, c + (s.n3.r - .5) * .1), rim = smoothstep(.015, .09, -c), fresh = clamp(max(max(spoil, cr), max(rim * .9, D.a * smoothstep(.25, .6, D.a + s.n3.g * .5 - .1))), 0., 1.);
-  float trk = D.g * smoothstep(.12, .5, D.g + (s.n3.g - .5) * .35), sc = D.r;
+  float trk = smoothstep(.08, .58, D.g + (s.n3.g - .5) * .22 * step(.03, D.g)), sc = D.r;
   float soft = 1. - clamp(s.road + s.conc + s.flr, 0., 1.);
   // taze toprak ve palet izi örtüyü siler
-  float kill = clamp(max(fresh, trk * .8), 0., 1.) * (1. - digOn); float moved = (s.grass + s.sand * .0 + s.field * .8) * kill; s.grass *= 1. - kill; s.field *= 1. - kill * .8; s.dirt += moved; s.dirt += fresh * .5 * (1. - soft) * (1. - digOn); s.mud += trk * .35 * s.dirt * uWet;
+  float kill = clamp(max(fresh, trk * .92), 0., 1.) * (1. - digOn); float moved = (s.grass + s.sand * .0 + s.field * .8) * kill; s.grass *= 1. - kill; s.field *= 1. - kill * .8; s.dirt += moved; s.dirt += fresh * .5 * (1. - soft) * (1. - digOn); s.mud += trk * .35 * s.dirt * uWet;
   float und = 1. - digOn;
   // --- makro ton değişimi (oyun kamerasından tekdüzeliği kırar)
   float m1 = s.n4.r, m2 = s.n2.r, dry = clamp(.5 + (m1 - .5) * 1.9 + (m2 - .5) * 1.1 + (uBiome.w - .5) * .5, 0., 1.);
@@ -108,7 +108,7 @@ const COLOR = /* glsl */`
   }
   float iw = 1. / gW; vec3 C = gC * iw; gD *= iw; gR *= iw; gK *= iw; float hb = gH * iw;
   // --- lekeler
-  C = mix(C, uPal[3] * .6, trk * .45 * mix(.35, 1., soft)); 
+  C = mix(C, uPal[3] * .55, trk * .52 * mix(.4, 1., soft)); 
   float scn = smoothstep(.06, .75, sc + (s.n3.r - .5) * .35 * step(.02, sc)); C = mix(C, mix(vec3(.022, .018, .015), C * .22, .4), scn * mix(.9, .72, cr)); C = mix(C, vec3(.085, .078, .07), smoothstep(.7, 1., sc) * smoothstep(.48, .66, s.n3.r) * .45); gR = mix(gR, .95, scn);
   C = mix(C, vec3(.055, .012, .009), smoothstep(.12, .7, D.b) * .72); gR = mix(gR, .55, D.b * .6);
   // --- ortam kapanması
@@ -118,7 +118,7 @@ const COLOR = /* glsl */`
   // --- su birikintisi, ıslaklık, kar
   vec3 N = normalize(vec3(-S.x, 1., -S.y)); float flat_ = smoothstep(.86, .985, N.y);
   float snow = 0.; if (uSnow > .003) {
-    float hold = uSnow * 1.5 - .42 * hb - .62 * (1. - smoothstep(.62, .95, N.y)) + (s.n1.r - .5) * .7 + (s.n3.r - .5) * .35 - s.road * .24 - flo * .5 - wall * .5 - trk * .75 - scn * 1.3 - fresh * .35 - .25 * pad - s.water * .6; snow = smoothstep(.12, .42, hold);
+    float hold = uSnow * 1.02 - .95 * hb - .55 * (1. - smoothstep(.62, .95, N.y)) + (s.n1.r - .5) * 1.5 + (s.n2.r - .5) * .7 + (s.n3.r - .5) * .55 - s.road * .30 - s.conc * .10 - s.mud * .22 - s.gravel * .3 - s.field * .06 - flo * .32 - wall * .5 - trk * .8 - scn * .75 - fresh * .55 - .3 * pad - s.water * .6; snow = smoothstep(.06, .50, hold);
     vec4 a, b; kTile(11, wp, dx, dy, a, b); vec3 sc3 = mix(uPal[33], uPal[34], a.x) * mix(.93, 1., m2); C = mix(C, sc3, snow * .97); gD = mix(gD, (b.xy * 2. - 1.) * 1.1, snow * .9); gR = mix(gR, .72, snow); ao = mix(ao, mix(1., ao, .6), snow); gSpark = snow * a.y;
   }
   if (uWet > .003 || s.mud > .05) {

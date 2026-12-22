@@ -63,9 +63,9 @@ function body(): void {
   ik(B.rThigh, B.rShin, s.rx, s.ry + gR, s.rz, THIGH, SHIN, s.rkx, s.rky, s.rkz, false); if (!C.still) O.maxErr = Math.max(O.maxErr, ikError); fk(B.rFoot); eul(B.rFoot, s.ryw, s.rpt, s.rrl);
   ik(B.lThigh, B.lShin, s.lx, s.ly + gL, s.lz, THIGH, SHIN, s.lkx, s.lky, s.lkz, false); if (!C.still) O.maxErr = Math.max(O.maxErr, ikError); fk(B.lFoot); eul(B.lFoot, s.lyw, s.lpt, s.lrl);
 }
-const hand = { err: 0 };
-function rHand(x: number, y: number, z: number, px = -0.35, py = -0.8, pz = 0.5): void { ik(B.rArm, B.rFore, x, y, z, UARM, FARM, px, py, pz, true); hand.err = Math.max(hand.err, ikError); }
-function lHand(x: number, y: number, z: number, px = -0.1, py = -0.95, pz = -0.4): void { ik(B.lArm, B.lFore, x, y, z, UARM, FARM, px, py, pz, true); hand.err = Math.max(hand.err, ikError); }
+const hand = { err: 0, r: 0, l: 0 };
+function rHand(x: number, y: number, z: number, px = -0.35, py = -0.8, pz = 0.5): void { ik(B.rArm, B.rFore, x, y, z, UARM, FARM, px, py, pz, true); hand.r = ikError; hand.err = Math.max(hand.err, ikError); }
+function lHand(x: number, y: number, z: number, px = -0.1, py = -0.95, pz = -0.4): void { ik(B.lArm, B.lFore, x, y, z, UARM, FARM, px, py, pz, true); hand.l = ikError; hand.err = Math.max(hand.err, ikError); }
 export const handErr = hand;
 function put(b: number): void { const i = b * 3; P[i] = V[0]; P[i + 1] = V[1]; P[i + 2] = V[2]; }
 function setP(b: number, x: number, y: number, z: number): void { const i = b * 3; P[i] = x; P[i + 1] = y; P[i + 2] = z; }
@@ -304,9 +304,10 @@ export function evaluate(): void {
         const hx = mix(0.5, 0.28, up), hy = mix(0.52, 1.18, up), hz = mix(0.04, 0.24, up); rHand(hx, hy, hz, -0.5, -0.3, 0.8); setP(B.tool, hx, hy, hz); eul(B.tool, 0, mix(0.02, 1.75, up), 0); setP(B.prop, 0.76, 0, 0.04); lHand(0.55, 0.3, -0.12, 0, -0.8, -0.6);
       } else { // kum torbası: yandan al, öne diz, yumrukla
         const u = fr(t / 2.3 + seed * 3), tk = K(u, [0, 1, 0.12, 1, 0.42, 0, 0.92, 0, 1, 1]), hi = sin(PI * ss(0.1, 0.45, u)), pat = u > 0.52 && u < 0.88 ? Math.abs(sin((u - 0.52) / 0.36 * PI * 2)) : 0;
-        s.py = 0.54 + 0.14 * hi; s.px = -0.14; s.rx = -0.18; s.rz = 0.2; s.lx = 0.16; s.lz = -0.18; s.rkz = 0.5; s.lkz = -0.5; s.pyw = 0.35 * tk; s.syw = 0.4 * tk; s.cyw = 0.4 * tk; const ln = -0.95 + 0.4 * hi; s.ppt = ln * 0.36; s.spt = ln * 0.34; s.cpt = ln * 0.3; s.hpt = 0.1; body(); slungAll();
-        const bx = mix(0.52, 0.32, tk), by = mix(0.26, 0.16, tk) + 0.4 * hi, bz = mix(0, 0.36, tk), hold = u < 0.5 || u > 0.94; setP(B.tool, bx, by, bz); eul(B.tool, 0.8 * tk, 0, 0); if (hold) O.tool = Tool.Bag;
+        s.py = 0.54 - 0.09 * tk * (1 - hi) + 0.12 * hi; s.px = -0.14 + 0.05 * tk; s.rx = -0.18; s.rz = 0.2; s.lx = 0.16; s.lz = -0.18; s.rkz = 0.5; s.lkz = -0.5; s.pyw = 0.35 * tk; s.syw = 0.14 * tk; s.cyw = 0.1 * tk; const ln = -0.98 - 0.12 * tk + 0.42 * hi; s.ppt = ln * 0.36; s.spt = ln * 0.34; s.cpt = ln * 0.3; s.hpt = 0.1; body(); slungAll();
+        const bx = mix(0.52, 0.36, tk), by = mix(0.26, 0.2, tk) + 0.4 * hi, bz = mix(0, 0.26, tk), hold = u < 0.5 || u > 0.94, sink = hold ? 0 : ss(0.86, 0.935, u) * 0.42; setP(B.tool, bx, by, bz); eul(B.tool, 0.8 * tk, 0, 0); O.tool = Tool.Bag;
         const o = hold ? 0.02 : 0.1 + 0.16 * pat; at(B.tool, -0.03, o, 0.17); rHand(V[0], V[1], V[2], -0.5, 0, 0.9); at(B.tool, -0.03, hold ? 0.02 : 0.1 + 0.16 * (1 - pat) * (u < 0.88 ? 1 : 0), -0.17); lHand(V[0], V[1], V[2], -0.5, 0, -0.9);
+        if (sink > 0) setP(B.tool, 0.52, 0.26 - sink, 0);
       }
       break;
     }
@@ -340,16 +341,16 @@ export function evaluate(): void {
     case Anim.MortarFire: {
       // lastShot'tan sonra: eğil+kulak kapat → yerdeki mermiyi al → ağzın üstünde beklet; drop 0→1: mermi namluya kayar, el çekilir (sim MortarFire'ı atıştan 0.7 sn önce açar)
       const q = C.shotT >= 0 ? C.shotT : 0, dr = C.drop, away = ss(0.55, 0.95, dr), gr = ss(0.65, 1.1, q) * (1 - ss(1.3, 1.9, q)) * (1 - ss(0, 0.3, dr)); O.bits |= Bit.NoMortar;
-      const dk = Math.max(q < 90 ? 1 - ss(0.45, 0.8, q) : 0, away); s.py = 0.78 - 0.2 * dk - 0.24 * gr; s.px = -0.1 - 0.05 * dk; s.rx = -0.2; s.rz = 0.2; s.ryw = 0.4; s.lx = 0.14; s.lz = -0.1; s.rkz = 0.5; s.pyw = 0.1 - 0.2 * (1 - gr) + 0.3 * gr; s.ppt = -0.14; s.spt = -0.16 - 0.16 * dk - 0.24 * gr; s.cpt = -0.14 - 0.14 * dk - 0.24 * gr; s.syw = -0.2 * (1 - dk) * (1 - gr) + 0.3 * gr; s.cyw = -0.25 * (1 - dk) * (1 - gr) + 0.3 * gr; s.hpt = -0.1 - 0.3 * dk; body(); slungAll();
+      const dk = Math.max(q < 90 ? 1 - ss(0.45, 0.8, q) : 0, away); s.py = 0.78 - 0.2 * dk - 0.3 * gr; const rc = (1 - dk) * (1 - gr); s.px = -0.1 - 0.05 * dk + 0.16 * rc; s.rx = -0.2; s.rz = 0.2; s.ryw = 0.4; s.lx = 0.14; s.lz = -0.1; s.rkz = 0.5; s.pyw = 0.1 - 0.2 * (1 - gr) + 0.05 * gr; s.ppt = -0.14; s.spt = -0.16 - 0.16 * dk - 0.24 * gr - 0.12 * rc; s.cpt = -0.14 - 0.14 * dk - 0.24 * gr - 0.12 * rc; s.syw = -0.2 * (1 - dk) * (1 - gr) - 0.06 * gr; s.cyw = -0.25 * (1 - dk) * (1 - gr) - 0.08 * gr; s.hpt = -0.1 - 0.3 * dk; body(); slungAll();
       at(B.head, 0.03, 0.14, 0.14); const ex = V[0], ey = V[1], ez = V[2], sl = ss(0.25, 0.6, dr) * 0.34, hx0 = MORTAR_MUZZLE[0] - 0.02, hy0 = MORTAR_MUZZLE[1] + 0.14, hz0 = MORTAR_MUZZLE[2] + 0.02;
       let hx = mix(hx0, 0.4, gr), hy = mix(hy0, 0.2, gr), hz = mix(hz0, 0.34, gr); const has = q > 1.1 && dr < 0.62; hx = mix(hx, ex, dk); hy = mix(hy, ey, dk); hz = mix(hz, ez, dk); rHand(hx, hy - sl * 0.2 * (1 - dk), hz, -0.3, -0.3, 0.9);
       if (has) { O.tool = Tool.Shell; setP(B.tool, (sl > 0 ? hx0 + 0.02 : hx) - cos(MORTAR.elev) * sl, (sl > 0 ? hy0 : hy) - 0.02 - sin(MORTAR.elev) * sl, sl > 0 ? MORTAR.z : hz); eul(B.tool, 0, mix(MORTAR.elev, 0.1, gr), 0); }
       at(B.head, 0.03, 0.14, -0.14); const m = MORTAR, k = 0.62; lHand(mix(m.x + cos(m.elev) * m.len * k - 0.05, V[0], dk), mix(m.base + sin(m.elev) * m.len * k, V[1], dk), mix(m.z + 0.05, V[2], dk), -0.2, -0.6, -0.8); break;
     }
     case Anim.Pickup: {
-      const u = clamp(t / 0.95, 0, 1), dn = K(u, [0, 0, 0.4, 1, 0.58, 1, 1, 0.12]), gt = u > 0.5; s.py = mix(0.9, 0.5, dn); s.px = -0.06 * dn; s.rx = -0.2; s.rz = 0.15; s.rpt = -0.5 * dn; s.ry = 0.09 + 0.07 * dn; s.lx = 0.24; s.lz = -0.15; const ln = -0.1 - 0.95 * dn; s.ppt = ln * 0.32; s.spt = ln * 0.34; s.cpt = ln * 0.34; s.cyw = -0.25 * dn; s.hpt = -0.05; body();
+      const u = clamp(t / 0.95, 0, 1), dn = K(u, [0, 0, 0.4, 1, 0.58, 1, 1, 0.12]), gt = u > 0.5; s.py = mix(0.9, 0.45, dn); s.px = -0.06 * dn; s.rx = -0.2; s.rz = 0.15; s.rpt = -0.5 * dn; s.ry = 0.09 + 0.07 * dn; s.lx = 0.24; s.lz = -0.15; const ln = -0.1 - 0.95 * dn; s.ppt = ln * 0.32; s.spt = ln * 0.34; s.cpt = ln * 0.34; s.cyw = -0.25 * dn; s.hpt = -0.05; body();
       onChest(B.weapon, 0.2, -0.2, -0.22, 0.1, -0.35 + 0.5 * dn, 0.2); slungTube(); at(B.weapon, 0.14, 0, 0); lHand(V[0], V[1], V[2], -0.6, -0.4, -0.6);
-      at(B.pelvis, 0.28, 0.1, 0.16); const hx = mix(V[0], 0.46, dn), hy = mix(V[1], 0.13, dn), hz = mix(V[2], 0.1, dn); rHand(hx, hy, hz, -0.6, -0.2, 0.6); O.tool = Tool.Ammo; if (gt) setP(B.tool, hx, hy - 0.05, hz); else setP(B.tool, 0.46, 0.08, 0.1); eul(B.tool, 0.3 * (1 - ss(0.5, 1, u)), 0, 0); break;
+      at(B.pelvis, 0.28, 0.1, 0.16); const hx = mix(V[0], 0.43, dn), hy = mix(V[1], 0.13, dn), hz = mix(V[2], 0.1, dn); rHand(hx, hy, hz, -0.6, -0.2, 0.6); O.tool = Tool.Ammo; if (gt) setP(B.tool, hx, hy - 0.05, hz); else setP(B.tool, 0.43, 0.08, 0.1); eul(B.tool, 0.3 * (1 - ss(0.5, 1, u)), 0, 0); break;
     }
     case Anim.BlindFire: {
       const st = S === Stance.Stand, e = C.lean, k = recoil() * w.kick, wy = st ? 1.7 : 1.2; if (st) { s.py = 0.83; s.rx = -0.16; s.lx = 0.2; s.rz = 0.17; s.lz = -0.17; s.ppt = -0.12; } else { squatLegs(0.42); s.ppt = -0.08; }

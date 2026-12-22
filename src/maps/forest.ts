@@ -2,7 +2,7 @@
 // Vadi tabanı y=0, dere yatağı y≈-1.2: düz su düzlemi için uygun seviye ~ -0.45.
 import { fbm, vnoise } from '../core/rng';
 import { Surface as S, type MapData } from '../core/types';
-import { EAST, F, Kit, NORTH, SOUTH, WEST, curve, ellipse, offset, spot, type BuildOpts, type Mix, type P } from './kit';
+import { EAST, F, Kit, NORTH, SOUTH, WEST, curve, ellipse, line, offset, spot, type BuildOpts, type Mix, type P } from './kit';
 
 const N = 200;
 const PINE: Mix = [['pine', 10], ['deadtree', 0.8], ['bush', 1.2], ['stump', 0.5]], BIRCH: Mix = [['birch', 8], ['pine', 1.5], ['bush', 1.8], ['oak', 0.8], ['stump', 0.3]], UNDER: Mix = [['bush', 5], ['log', 1], ['rock_s', 1.4], ['stump', 1], ['rock_l', 0.5]];
@@ -24,8 +24,11 @@ export function forest(o: BuildOpts): MapData {
   k.road(curve([[62, 109], [68, 86], [60, 66], [51, 46]]), 5.2, S.Dirt, mud); k.road(curve([[142, 50], [137, 70], [131, 93], [137, 118], [131, 152]]), 5.2, S.Dirt, mud);
   k.road(curve([[58, 159], [66, 134], [71, 105]]), 5.2, S.Dirt, mud); k.road(curve([[84, 157], [80, 176], [84, 200]]), 5.2, S.Dirt, mud); k.road(curve([[124, 44], [138, 24], [134, 0]]), 5.2, S.Dirt, mud);
   k.smoothRoads();
-  const bridge = (a: P, b: P) => k.road(curve([a, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], b]), 7, S.Road, { grade: 3 }); bridge([67.5, 33], [80, 32.2]); bridge([99.5, 151.4], [115.5, 147.6]);
+  const bridge = (a: P, b: P) => k.road(curve([a, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], b]), 8.8, S.Road, { grade: 3 }); bridge([67.5, 33], [80, 32.2]); bridge([99.5, 151.4], [115.5, 147.6]);
   k.river(stream, i => 7 + Math.sin(i * 0.09) * 1.3, 0, -1.2, { valley: 15, fords: [{ x: 97, z: 101, r: 7 }] });
+
+  // köprü korkulukları: kuzeyde tomruk, güneyde beton; aralarında 7 m açık kalır
+  const rail = (t: 'log' | 'concrete_barrier', a: P, b: P) => { for (const s of [-4.05, 4.05]) k.fence(t, offset(line([a, b], 0.5), s).filter((_, i, l) => i === 0 || i === l.length - 1), { allow: F.ROAD | F.WATER }); }; rail('log', [68.4, 33], [80.6, 32.2]); rail('concrete_barrier', [101.4, 151], [113.2, 148.2]);
 
   // --- noktalar
   k.point('Avcı Kulübesi', 47, 74, 8, 0); k.point('Hızarhane', 60, 124, 9, 1); k.point('Sığ Geçit', 98, 101, 9, 2); k.point('Kaz Sırtı', 143, 107, 8, 3); k.point('Eski Karakol', 156, 71, 8, 4); k.point('Kütük Köprü', 85, 36, 8, 1); k.point('Taş Köprü', 118, 146, 8, 2);
@@ -64,6 +67,6 @@ export function forest(o: BuildOpts): MapData {
   // --- orman: çam ve huş meşcereleri; dere boyunca sazlık
   k.grove([...offset(stream, 5.4), ...offset(stream, -5.4).reverse()], 46, [['reeds', 6], ['bush', 1.5], ['rock_s', 1.5]], { thr: 0.3, min: 1.5, max: 3 });
   const all: P[] = [[5, 5], [N - 5, 5], [N - 5, N - 5], [5, N - 5]];
-  k.grove([[62, 46], [140, 52], [142, 150], [60, 156]], 190, PINE, { thr: 0.36, freq: 0.06, min: 1.9, max: 3.6, alt: BIRCH }); k.grove(all, 470, PINE, { thr: 0.4, freq: 0.045, min: 1.8, max: 3.6, alt: BIRCH }); k.grove(all, 80, UNDER, { thr: 0.44, freq: 0.07, min: 1.7, max: 4, seed: 7 });
+  k.grove([[62, 46], [140, 52], [142, 150], [60, 156]], 260, PINE, { thr: 0.3, freq: 0.07, min: 1.7, max: 3, alt: BIRCH }); k.grove(all, 400, PINE, { thr: 0.4, freq: 0.045, min: 1.8, max: 3.6, alt: BIRCH }); k.grove(all, 80, UNDER, { thr: 0.44, freq: 0.07, min: 1.7, max: 4, seed: 7 });
   return k.finish('forest', { name: 'Islak Orman', desc: 'Dere, köprüler, sis ve çamur.', biome: 'forest', weather: 'rain', time: 'morning' }, o);
 }

@@ -19,7 +19,7 @@ export class TunnelRenderer implements RenderModule {
   private root = new THREE.Group(); private T!: TerrainView; private N = 0; private nc = 0; private chunks: Chunk[] = []; private mat!: THREE.ShaderMaterial; private pmat!: THREE.ShaderMaterial;
   private props!: THREE.BatchedMesh; private gid = {} as Record<TProp, number>; private cable!: THREE.Mesh; private glow!: THREE.InstancedMesh; private shaft!: THREE.InstancedMesh;
   private frames: Node[] = []; private bulbs: Node[] = []; private items: Item[] = []; private ents: { x: number; z: number; yaw: number }[] = []; private entSig = -1;
-  private light!: Uint8Array; private tex!: THREE.DataTexture; private planDirty = true; private planT = 0; private wa!: Float32Array; private da!: Float32Array; private geo!: Float32Array; private vt!: THREE.DataTexture; private vpx!: Uint8Array; private vis!: Float32Array; private exp!: Uint8Array; private lamp!: Float32Array; private rim: number[] = []; private tcells: number[] = []; private visT = 0; private viewer = -1; private fade = 0; private placed: number[] = []; private any = false;
+  private light!: Uint8Array; private tex!: THREE.DataTexture; private planDirty = true; private planT = 0; private stage = 0; private wa!: Float32Array; private da!: Float32Array; private geo!: Float32Array; private vt!: THREE.DataTexture; private vpx!: Uint8Array; private vis!: Float32Array; private exp!: Uint8Array; private lamp!: Float32Array; private rim: number[] = []; private tcells: number[] = []; private visT = 0; private viewer = -1; private fade = 0; private placed: number[] = []; private any = false;
 
   init(scene: THREE.Scene, _map: MapData, sim: SimView): void {
     this.T = sim.terrain; const N = this.N = sim.terrain.size; this.nc = Math.ceil(N / CH); this.chunks = Array.from({ length: this.nc * this.nc }, () => ({ mesh: null, dirty: true }));
@@ -32,7 +32,7 @@ export class TunnelRenderer implements RenderModule {
     this.glow = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2), glowMaterial(), MAXG); this.glow.frustumCulled = false; this.glow.count = 0; this.glow.renderOrder = 6;
     const h = -TUNNEL_Y + 0.1; this.shaft = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.8, 1.35, h, 20, 6, true).translate(0, h / 2, 0), shaftMaterial(h), MAXS); this.shaft.frustumCulled = false; this.shaft.count = 0; this.shaft.renderOrder = 7;
     this.root.add(this.props, this.cable, this.glow, this.shaft); this.root.visible = false; this.root.name = 'TunnelRenderer'; scene.add(this.root);
-    this.entrances(sim, 0, true); this.plan(); for (let i = 0; i < this.chunks.length; i++) this.buildChunk(i); // ilk açılışta takılma olmasın
+    this.entrances(sim, 0, true); this.plan(); this.bake(); this.fill(); for (let i = 0; i < this.chunks.length; i++) this.buildChunk(i); // ilk açılışta takılma olmasın
   }
 
   // ------------------------------------------------------------------ alan örnekleri
@@ -98,7 +98,6 @@ export class TunnelRenderer implements RenderModule {
     }
     for (const f of this.frames) if (f.ph > 0.55 && this.far(this.items, f.x + Math.cos(f.yaw) * 1.3, f.z + Math.sin(f.yaw) * 1.3, 1.6)) { const x = f.x + Math.cos(f.yaw) * 1.35, z = f.z + Math.sin(f.yaw) * 1.35; if (this.mask(x, z) > 0.8) this.items.push({ k: f.k, t: 'planks', x, z, yaw: f.yaw }); }
     this.tcells = []; this.rim = []; for (let j = 2; j < N - 2; j++) for (let i = 2; i < N - 2; i++) { const k = j * N + i; if (T[k]) { this.tcells.push(k); continue; } let r = false; for (let b = -2; b <= 2 && !r; b++) for (let a = -2; a <= 2; a++) if (T[k + b * N + a]) { r = true; break; } if (r) this.rim.push(k); }
-    this.bake(); this.fill();
   }
   // ------------------------------------------------------------------ ışık haritası: tünel boyunca yayılım (duvar geçirmez)
   private spread(x: number, z: number, amp: number, R: number, core: number, out: Float32Array, ph: number): void {
@@ -152,7 +151,8 @@ export class TunnelRenderer implements RenderModule {
   update(ctx: FrameCtx): void {
     this.root.visible = ctx.underground; if (!ctx.underground) { this.fade = 0; return; } this.fade = Math.min(1, this.fade + ctx.dt / 0.4); tunnelUniforms.uFade.value = this.fade * this.fade * (3 - 2 * this.fade);
     const c = ctx.camera.position, dx = ctx.focus.x - c.x, dz = ctx.focus.z - c.z, l = Math.hypot(dx, dz) || 1; tunnelUniforms.uAway.value.set(dx / l, dz / l); this.entrances(ctx.sim, ctx.viewer, ctx.reveal);
-    if ((this.planT -= ctx.dt) <= 0 && this.planDirty) { this.planT = 0.5; this.plan(); } let n = 0; for (let i = 0; i < this.chunks.length && n < 2; i++) if (this.chunks[i].dirty) { this.buildChunk(i); n++; }
+    this.planT -= ctx.dt; if (this.stage) { if (this.stage === 1) this.bake(); else this.fill(); this.stage = this.stage === 1 ? 2 : 0; } else if (this.planT <= 0 && this.planDirty) { this.planT = 0.5; this.plan(); this.stage = 1; return; } let n = 0; // iş karelere bölünür: plan → ışık → örnekler → parçalar
+    for (let i = 0; i < this.chunks.length && n < 1; i++) if (this.chunks[i].dirty) { this.buildChunk(i); n++; }
     if ((this.visT -= ctx.dt) <= 0) { this.visT = 0.1; this.look(ctx); }
     this.props.visible = this.any || this.ents.length > 0;
   }
