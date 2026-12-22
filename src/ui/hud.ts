@@ -127,13 +127,13 @@ export class Hud {
     const pct = (v: number) => lang === 'en' ? `${Math.round(v * 100)}%` : `%${Math.round(v * 100)}`, bar = (p: typeof me, end?: string) => `<div class="hqb f-${p.faction}${p.alive ? '' : ' dead'}">${emblem(p.faction)}<div><i style="--v:${hp(p.hq).toFixed(2)}"></i></div>${end ?? `<b>${pct(hp(p.hq))}</b>`}</div>`;
     const time = m.timeLeft >= 0 ? `<b class="big${m.timeLeft < 30 ? ' hot' : ''}">${mmss(m.timeLeft)}</b>` : '';
     if (m.id === 'skirmish') return sim.players.map(p => bar(p, p.tickets >= 0 ? `<b class="rsv${p.tickets < 60 ? ' hot' : ''}">${Math.ceil(p.tickets)}</b>` : undefined)).join('');
-    if (m.id === 'frontlines') { const s = sim.points.filter(p => p.sector >= 0).sort((a, b) => a.sector - b.sector); return `<div class="strip">${s.map(p => { const o = sim.players[p.owner], c = sim.players[p.capturing]; return `<div class="sec ${o ? `f-${o.faction}` : ''}${p.locked ? ' lock' : ''}${p.contested ? ' con' : ''}" style="--v:${c ? clamp(p.progress, 0, 1).toFixed(2) : 0};--c:${c?.color ?? 'transparent'}"><span>${p.name}</span></div>`; }).join('')}</div>${time}`; }
+    if (m.id === 'frontlines') { const s = sim.points.filter(p => p.sector >= 0).sort((a, b) => a.sector - b.sector); return `<div class="strip">${s.map(p => { const o = sim.players[p.owner], c = sim.players[p.capturing]; return `<div class="sec ${o ? `f-${o.faction}` : ''}${p.locked ? ' lock' : ''}${p.contested ? ' con' : ''}" style="--v:${c ? clamp(p.progress, 0, 1).toFixed(2) : 0};--c:${c?.color ?? 'transparent'}"></div>`; }).join('')}</div>${time}`; }
     if (m.id === 'squads') return `<span class="ol">${t('round')} ${m.round}/${m.rounds}</span>${sim.players.map(p => `<div class="sco f-${p.faction}">${emblem(p.faction)}<div class="pips">${Array.from({ length: Math.ceil(m.rounds / 2) }, (_, i) => `<i class="${i < (m.score[p.team] ?? 0) ? 'on' : ''}"></i>`).join('')}</div></div>`).join('')}${time}`;
     if (m.id === 'snd') return `${time}<div class="ob"><span class="ol">${t(sim.cfg.attacker ? 'destroyCaches' : 'guardCaches')}</span>${m.objectives.map(o => `<span class="o${o.done ? ' done' : ''}">${icon(o.done ? 'check' : 'cache')}${lang === 'en' ? o.en : o.text}</span>`).join('')}</div>`;
     return `<div class="wv"><span class="ol">${t('wave')}</span><b class="big">${m.wave}/${m.waves}</b></div><div class="ob">${m.wave >= m.waves ? `<b class="mid">${t('lastWave')}</b>` : `<span class="ol">${t('nextWave')}</span><b class="mid${m.nextWave < 10 ? ' hot' : ''}">${mmss(m.nextWave)}</b>`}</div>${me.hq >= 0 ? bar(me) : ''}`;
   }
   private points() {
-    const { sim } = this, { t, game, lang } = this.ctx, root = this.r.pts, ps = sim.mode.id === 'frontlines' ? [] : sim.points.filter(p => !p.locked), ids = ps.map(p => p.id).join(); show(root, ps.length > 0);
+    const { sim } = this, { t, game, lang } = this.ctx, root = this.r.pts, front = sim.mode.id === 'frontlines', ps = sim.points.filter(p => !p.locked && (!front || p.sector >= 0)).sort((a, b) => front ? a.sector - b.sector : 0), ids = ps.map(p => p.id).join(); show(root, ps.length > 0);
     if (root.dataset.s !== ids && (root.dataset.s = ids, true)) root.replaceChildren(...ps.map(p => key(this.ctx, { cls: 'pt', html: `<i></i><span>${p.name}</span>`, label: p.name, tip: () => { const o = sim.players[p.owner]; return { title: p.name, body: `${o ? nm(lang, FACTION[o.faction]) : t('neutral')}${p.contested ? `, ${t('contested')}` : ''}` }; }, act: () => game.lookAt(p.x, p.z) })));
     ps.forEach((p, i) => { const e = root.children[i] as HTMLElement, o = sim.players[p.owner], c = `key pt${o ? ` f-${o.faction}` : ''}${p.contested ? ' con' : ''}`; if (e.className !== c) e.className = c; css(e, '--v', p.owner < 0 && p.capturing < 0 ? '0' : clamp(p.progress, 0, 1).toFixed(2)); css(e, '--c', sim.players[p.capturing]?.color ?? 'var(--f)'); });
   }
@@ -206,7 +206,7 @@ export class Hud {
 
   // ---------------------------------------------------------------- her kare
   frame(dt: number): void {
-    this.clock += dt; this.flash += dt; this.mini.update(dt); if (this.banT > 0 && (this.banT -= dt) <= 0) this.r.banner.hidden = true; if (this.goalT > 0) this.goalT -= dt; show(this.r.goal, this.goalT > 0);
+    this.clock += dt; this.flash += dt; this.mini.update(dt); if (this.banT > 0 && (this.banT -= dt) <= 0) this.r.banner.hidden = true; if (this.goalT > 0) this.goalT -= dt; show(this.r.goal, this.goalT > 0 && this.ctx.game.state !== 'paused');
     while (this.feed.length && this.clock - this.feed[0].at > 9) this.feed.shift()!.el.remove();
     if (this.flash > .125) { this.flash = 0; this.tick(); this.osd.tick(); } this.osd.frame(dt); this.hint(dt);
   }

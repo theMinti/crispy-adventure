@@ -13,6 +13,7 @@ ${HEIGHT_GLSL}
 ${SPLAT_GLSL}
 uniform sampler2DArray uMatA, uMatB; uniform sampler2D uSlope, uRoad, uDecal; uniform vec3 uPal[36]; uniform float uITile[12]; uniform float uRain;
 vec3 gC, gN, gSky; vec2 gD; float gR, gH, gK, gW, gAO, gRefl, gSpark;
+// Karma: 'Hash without Sine' uyarlaması, https://www.shadertoy.com/view/4djSRW, (c) 2014 David Hoskins, MIT
 float kh(vec2 p){ p = fract(p * vec2(.1031, .1137)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 7.77); }
 /*
  * Altıgen (hex) stokastik döşeme. Uyarlama: three-hex-tiling 0.1.5 / textureNoTileNeyret
@@ -47,6 +48,7 @@ vec2 kRipple(vec2 p, float t){ vec2 i = floor(p), f = fract(p) - .5; float h = k
 
 const COLOR = /* glsl */`
 {
+  // geçiş taraması: interleaved gradient noise (J. Jimenez, 2014); üç satırlık hâli three.js shadowmap_pars_fragment'te (MIT)
   if (uUnderground > .001) { float ign = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))); if (ign < uUnderground * 1.02) discard; }
   vec2 wp = vWfx.xz, uvN = wp / uN, dx = dFdx(wp), dy = dFdy(wp); float px = max(length(dx), length(dy)); float dYx = dFdx(vWfx.y), dYy = dFdy(vWfx.y);
   gC = vec3(0.); gD = vec2(0.); gR = gH = gK = 0.; gW = 1e-5; gRefl = 0.; gSpark = 0.;

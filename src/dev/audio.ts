@@ -5,12 +5,12 @@ import type { FrameCtx } from '../render/shared/env'; import type { ProjectileKi
 const q = new URLSearchParams(location.search), W = window as unknown as Record<string, unknown>; document.body.style.cssText = 'margin:0;background:#1a1c1e;color:#ddd;font:12px monospace';
 
 // ---------------------------------------------------------------- banka ölçümü
-let bank: Bank | null = null; const B = () => (bank ??= new Bank());
+let bank: Bank | null = null; const B = () => (bank ??= new Bank(4, false));
 async function build(names: string[]): Promise<Meas[]> { const b = B(); names.forEach(n => b.want(n)); await b.idle(); return names.flatMap(n => { const rc = b.recipe(n)!; return Array.from({ length: rc.n }, (_, v) => measure(n, v, b.get(n, v)!, !!rc.loop)); }); }
 W.__measure = async (names?: string[]) => { const a = performance.now(), m = await build(names ?? B().names()); return { ms: performance.now() - a, stats: B().stats, m }; };
 /** Maç açılışı: silah + çekirdek sesler ne kadar sürede hazır, ana iş parçacığı en çok ne kadar takılıyor */
 W.__boot = async () => {
-  const g = new Bank(), G0 = ['rifle_w', 'rifle_e', 'rifle_r', 'lmg', 'hmg', 'dmr', 'smg', 'coax', 'autocannon', 'cannon']; let gt = performance.now(); G0.forEach(n => g.want(n)); await g.idle(); const only = performance.now() - gt; gt = g.stats.seconds;
+  const g = new Bank(3, false), G0 = ['rifle_w', 'rifle_e', 'rifle_r', 'lmg', 'hmg', 'dmr', 'smg', 'coax', 'autocannon', 'cannon']; let gt = performance.now(); G0.forEach(n => g.want(n)); await g.idle(); const only = performance.now() - gt; gt = g.stats.seconds;
   const b = new Bank(), guns = ['rifle_w', 'rifle_e', 'rifle_r', 'lmg', 'hmg', 'dmr', 'smg', 'coax', 'autocannon', 'cannon']; cost.ms = cost.total = 0; const t0 = performance.now(); let last = t0, block = 0, stop = false; const beat = () => { const n = performance.now(); block = Math.max(block, n - last); last = n; if (!stop) setTimeout(beat, 0); }; beat(); b.startMatch('west'); const sync = performance.now() - t0; let first = 0, full = 0;
   while (!full) { await new Promise(r => setTimeout(r, 4)); if (!first && guns.every(n => b.ready(n))) first = performance.now() - t0; if (guns.every(n => b.count(n) >= b.recipe(n)!.n)) full = performance.now() - t0; } await b.idle(); stop = true; return { cost: { ...cost }, only, onlySec: gt, sync, first, full, all: performance.now() - t0, block, mb: b.stats.bytes / 1e6, n: b.stats.count, failed: b.stats.failed };
 };
@@ -58,6 +58,14 @@ W.__mix = async (name: string) => {
   const r = await mix(name), b = r.buf, L = b.getChannelData(0), Rr = b.getChannelData(1), m = measure(name, 0, b); let el = 0, er = 0, tail = 0, jump = 0; const n = L.length; for (let i = 0; i < n; i++) { el += L[i] * L[i]; er += Rr[i] * Rr[i]; if (i > n * 0.75) tail += L[i] * L[i]; if (i) jump = Math.max(jump, Math.abs(L[i] - L[i - 1])); } // saniyelik RMS (dB)
   const sec: number[] = []; for (let s = 0; s + 44100 <= n; s += 44100) { let a = 0; for (let i = s; i < s + 44100; i++) a += L[i] * L[i]; sec.push(Math.round(10 * Math.log10(a / 44100 + 1e-10))); } let on = -1; for (let i = 0; i < n && on < 0; i++) if (Math.abs(L[i]) + Math.abs(Rr[i]) > 0.02) on = i / 44100;
   return { name, peak: m.peak, rms: m.rms, dc: m.dc, nan: m.nan, clip: m.clip, centroid: m.centroid, low: m.low, high: m.high, lr: 10 * Math.log10((el + 1e-9) / (er + 1e-9)), tail: 10 * Math.log10(tail / (n / 4) + 1e-10), jump, onset: on, sec, maxVoices: r.maxVoices, states: r.states, jsMs: r.jsMs / r.steps };
+};
+
+/** Gerçek AudioContext yolu: aç, çatışma oynat, duraklat, durdur, yeniden başlat; sonra WebAudio'suz tarayıcı */
+W.__live = async () => {
+  const e = new AudioEngine(), sim = mockSim(), fc = makeCtx(sim), wait = (ms: number) => new Promise(r => setTimeout(r, ms)); e.ui('click'); e.setMusic('menu'); e.resume(); e.resume(); for (const n of ['click', 'hover', 'open', 'close', 'error', 'buy', 'place', 'select', 'order']) { e.ui(n); await wait(30); }
+  let max = 0; const play = async (n: number) => { for (let i = 0; i < n; i++) { advance(sim, 0.05); fc.time = sim.time; const ev: SimEvent[] = []; battle(sim, i * 0.05, 0.05, ev); for (const x of ev) e.onEvent(x, fc); e.update(fc); max = Math.max(max, e.voices()); await wait(12); } };
+  e.init(sim); e.setMusic('calm'); await play(90); e.suspend(true); await wait(80); e.suspend(false); await play(20); e.stopAll(); const after = e.music!.state; e.init(sim); e.setMusic('calm'); await play(20); e.setVolumes({ master: NaN, sfx: 2 }); e.setMusic('victory'); await wait(100); const state = (e as unknown as { c: AudioContext }).c?.state; e.dispose();
+  const g = globalThis as unknown as Record<string, unknown>, keep = [g.AudioContext, g.OfflineAudioContext]; g.AudioContext = undefined; g.OfflineAudioContext = undefined; let mute = 'sorunsuz'; try { const m = new AudioEngine(); m.setMusic('menu'); m.resume(); m.init(sim); m.onEvent(shot('lmg', 40, 48, 60, 48), fc); m.update(fc); m.ui('click'); m.suspend(true); m.setVolumes({ master: 1 }); m.stopAll(); } catch (x) { mute = String(x); } [g.AudioContext, g.OfflineAudioContext] = keep; return { state, max, after, mute };
 };
 
 // ---------------------------------------------------------------- görünümler

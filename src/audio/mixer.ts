@@ -30,7 +30,7 @@ export function listen(ctx: FrameCtx): void {
 }
 export function place(x: number, y: number, z: number, range: number, hidden = false, muffled = false): number {
   const dx = x - lis.x, dz = z - lis.z, d = Math.hypot(dx, dz), eff = Math.hypot(d, lis.h * 0.42, (y - lis.y) * 0.8), over = Math.max(0, eff - 22) / 22; let g = 1 / (1 + over * 0.8); g *= Math.max(0, Math.min(1, (range - eff) / (range * 0.35)));
-  let lp = 17500 * Math.exp(-eff / 105) + 420; if (hidden) { g *= 0.75; lp *= 0.6; } if (muffled) { g *= 0.32; lp = Math.min(lp, 340); }
+  let lp = 18500 * Math.exp(-eff / 58) + 380; if (hidden) { g *= 0.75; lp *= 0.6; } if (muffled) { g *= 0.32; lp = Math.min(lp, 340); }
   const p = (dx * lis.rx + dz * lis.rz) / (lis.r * 0.95 + 6); spat.pan = Math.max(-0.88, Math.min(0.88, p / Math.sqrt(1 + p * p * 0.6))); spat.g = g; spat.lp = Math.min(20000, lp); spat.eff = eff; spat.d = d; spat.wet = Math.min(0.62, 0.09 + eff / 300) * (lis.under ? 1.7 : 1); return g;
 }
 
@@ -78,7 +78,7 @@ export class Mixer {
   }
   /** Hafif kulak çınlaması: iki yakın ince ton, çok düşük düzey */
   ring(k: number): void {
-    const now = this.c.currentTime; if (now - this.ringAt < 9) return; this.ringAt = now; const g = this.c.createGain(); g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(0.028 * k, now + 0.12); g.gain.setTargetAtTime(0, now + 0.35, 0.75); g.connect(this.sfx); const o = this.c.createOscillator(); o.frequency.value = 4870; const am = this.c.createGain(); o.connect(am); am.connect(g); o.start(now); o.stop(now + 4.5); o.onended = () => g.disconnect();
+    const now = this.c.currentTime; if (now - this.ringAt < 9) return; this.ringAt = now; const g = this.c.createGain(); g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(0.028 * k, now + 0.12); g.gain.setTargetAtTime(0, now + 0.35, 0.75); g.connect(this.big); const o = this.c.createOscillator(); o.frequency.value = 4870; const am = this.c.createGain(); o.connect(am); am.connect(g); o.start(now); o.stop(now + 4.5); o.onended = () => g.disconnect();
   }
   stopWorld(fade = 0.05): void { const now = this.c.currentTime; for (const s of this.strips) if (s.src) { s.g.gain.cancelScheduledValues(now); s.g.gain.setTargetAtTime(0, now, fade / 3); try { s.src.stop(now + fade * 1.6); } catch { } s.end = now + fade * 1.6; } this.last.clear(); }
 }

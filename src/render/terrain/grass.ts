@@ -7,6 +7,7 @@ const VPARS = /* glsl */`
 precision highp sampler2D; attribute vec2 aCell; attribute vec3 aB; uniform vec4 uWin; uniform float uCap; uniform float uSnow, uUnderground; uniform sampler2D uDecal; uniform vec3 uPal[36]; varying vec3 vGc; varying float vGh;
 ${HEIGHT_GLSL}
 ${SPLAT_GLSL}
+// Karma: 'Hash without Sine' uyarlaması, https://www.shadertoy.com/view/4djSRW, (c) 2014 David Hoskins, MIT
 vec4 gh4(vec2 p){ vec4 q = fract(vec4(p.xyxy) * vec4(.1031, .1030, .0973, .1099)); q += dot(q, q.wzxy + 33.33); return fract((q.xxyz + q.yzzw) * q.zywx); }
 `;
 // uWin: xy = pencere başlangıç hücresi, z = hücre boyu, w = yarıçap (hücre). aB: x sapın tutam içi açısı, y sap no, z rastgele

@@ -36,7 +36,7 @@ const S = {
   linger: { drag: 1.7, rise: 0.55, op: 0.5, wind: 0.85, turb: 1.3, grow: 1.3, fade: 0.35, spin: 0.35, low: true, soft: 1.2 },
   screen: { drag: 1.0, rise: 0.02, op: 0.96, wind: 0.05, turb: 0.55, grow: 1.5, fade: 0.5, loop: true, spin: 0.3, soft: 0.9 },
   dust: { drag: 2.4, rise: 0.3, op: 0.5, wind: 0.6, turb: 0.5, grow: 0.7, fade: 0.05, spin: 0.5, low: true, soft: 1.2 },
-  small: { drag: 5, rise: 0.25, op: 0.6, wind: 0.5, turb: 0.25, grow: 0.16, spin: 0.7, low: true },
+  small: { drag: 5, rise: 0.25, op: 0.6, wind: 0.5, turb: 0.25, grow: 0.16, spin: 0.7, low: true, soft: 1 },
   splash: { drag: 0.8, rise: -11, op: 0.75, wind: 0.1, turb: 0.1, grow: 0.25, spin: 0 },
   column: { drag: 0.9, rise: 3.1, op: 0.9, cool: 0.26, wind: 0.62, turb: 1.1, grow: 3.6, fade: 0.2, spin: 0.35, soft: 0.8 },
   exhaust: { drag: 2, rise: 0.8, op: 0.3, wind: 0.9, turb: 0.4, grow: 0.5, spin: 0.6, low: true, soft: 1.1 },
@@ -253,7 +253,7 @@ export class FxRenderer implements RenderModule {
     n = this.n(6); for (let i = 0; i < n; i++) { const d = this.rr(0.8, 3) * k, px = V.x - hx * d, pz = V.z - hz * d, s = this.rr(-1, 1); this.puff(S.ring, t + 0.03, px, this.gy(px, pz) + 0.12, pz, -hx * this.rr(3, 9) - hz * s * 5, 0.5, -hz * this.rr(3, 9) + hx * s * 5, this.rr(0.9, 1.8), 0.2, this.rr(0.6, 1) * Math.sqrt(k), dust, 1, 0, 0.8); } this.shakeAcc += 0.02 * k;
   }
   private screen(x: number, y: number, z: number, r: number, dur: number): void {
-    this.layer = 0; const t = this.now, sun = env.uSunDir.value, n = Math.min(52, Math.max(10, Math.round((9 + r * r * 0.62) * Math.max(0.65, this.q)))), s1 = cl(r * 0.46, 1.3, 3.8); const c = [0.5, 0.51, 0.505];
+    this.layer = 0; const t = this.now, sun = env.uSunDir.value, n = Math.min(52, Math.max(10, Math.round((9 + r * r * 0.62) * Math.max(0.65, this.q)))), s1 = cl(r * 0.46, 1.3, 3.8); const c = [0.42, 0.43, 0.43];
     for (let i = 0; i < n; i++) { const f = (i + 0.5) / n, a = i * 2.39996 + this.r() * 0.5, d = r * 0.86 * Math.sqrt(f), cs = Math.cos(a), sn = Math.sin(a), h = s1 * (0.3 + 0.95 * (1 - f) * this.rr(0.05, 1.1)), e = Math.sqrt(1 - f) * 0.8; const sh = cl(0.62 + 0.42 * ((cs * sun.x + sn * sun.z) * Math.sqrt(f) + e * sun.y), 0.3, 1.1); this.puff(S.screen, t + this.r() * 0.9 * (0.3 + f), x + cs * 0.3, y + 0.3, z + sn * 0.3, cs * d * S.screen.drag, h * S.screen.drag, sn * d * S.screen.drag, dur * this.rr(0.88, 1.06), 0.35, s1 * this.rr(0.85, 1.2), c, sh); }
     this.glow(0, t, x, y + 0.3, z, 0, 0, 0, 0.09, 0.8, 1.2, 0, 0, HOT, 1.6); for (let i = 0; i < 6; i++) { const a = i * 1.047 + this.r(); this.puff(S.finger, t, x, y + 0.2, z, Math.cos(a) * 9, this.rr(4, 9), Math.sin(a) * 9, 1.2, 0.15, 0.7, WHITE, 1, 0, 0.9); }
   }

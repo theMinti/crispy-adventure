@@ -19,6 +19,7 @@ export function buildWater(map: MapData, gm: GroundMaps, u: Record<string, THREE
     fragPars: /* glsl */`varying vec2 vFl; uniform float uRain; uniform vec3 uPal[36]; vec3 wN; float wDeep, wFoam, wIce;
 ${HEIGHT_GLSL}
 ${SPLAT_GLSL}
+// Karma: 'Hash without Sine' uyarlaması, https://www.shadertoy.com/view/4djSRW, (c) 2014 David Hoskins, MIT
 float whh(vec2 p){ p = fract(p * vec2(.1031, .1137)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 7.77); }
 vec2 wRip(vec2 p, float t){ vec2 i = floor(p), f = fract(p) - .5; float h = whh(i), q = fract(t * .9 + h * 7.); vec2 d = f - (vec2(whh(i + 3.1), whh(i + 7.7)) - .5) * .5; float r = length(d), w = r - q * .42; return d / max(r, 1e-3) * sin(w * 46.) * smoothstep(.09, .0, abs(w)) * (1. - q); }
 vec2 wv(vec2 p){ return (texture2D(uNoise, p * .021, 1.5).gb + texture2D(uNoise, p * .047 + .4, 1.5).bg - vec2(.92)) * 1.3; }`,

@@ -111,7 +111,7 @@ export class AudioEngine {
   }
   private boom(e: Extract<SimEvent, { t: 'explosion' }>, ctx: FrameCtx, m: Mixer, muf: boolean): void {
     const b = BOOM[e.kind] ?? BOOM.he, small = e.size < 0.75 && e.kind === 'he', hid = !this.cell(ctx, e.x, e.z), k = clamp(0.5 + e.size * 0.12, 0.55, 1.25); place(e.x, e.y, e.z, 3000, hid, muf); const eff = spat.eff, d = spat.d; this.heat += b[1] * clamp(1.15 - d / 130, 0.12);
-    if (small) { m.play('hit_ac', e.x, e.y, e.z, { late: true }); return; } const far = eff > 190 && e.kind !== 'missile'; m.play(far ? 'far_boom' : b[0], e.x, e.y, e.z, { late: true, hidden: hid, muffled: muf, vol: 0.72 + k * 0.32, rate: far ? 1 : e.kind === 'missile' ? 1 : 1.16 - k * 0.16 }); if (e.surface === Surface.Water && !muf) m.play('splash', e.x, e.y, e.z, { late: true });
+    if (small) { m.play('hit_ac', e.x, e.y, e.z, { late: true }); return; } const far = e.kind !== 'missile' && eff > (e.kind === 'bomb' || e.kind === 'ied' ? 190 : 118); m.play(far ? 'far_boom' : b[0], e.x, e.y, e.z, { late: true, hidden: hid, muffled: muf, vol: 0.72 + k * 0.32, rate: far ? 1 : e.kind === 'missile' ? 1 : 1.16 - k * 0.16 }); if (e.surface === Surface.Water && !muf) m.play('splash', e.x, e.y, e.z, { late: true });
     if (muf) return; const big = e.kind === 'missile' ? 1 : e.kind === 'bomb' ? 0.8 : e.kind === 'ied' ? 0.7 : e.kind === 'he' ? 0.5 * k : 0.25, close = clamp(1.25 - eff / (e.kind === 'missile' ? 220 : 75)), q = big * close; if (q > 0.12) { m.duck(Math.min(1, q), e.kind === 'missile' ? 0.2 : 0); if (q > 0.42) m.ring(clamp(q * 1.1)); }
   }
   /** Mermi kamera odağının yakınından geçiyorsa şaklama/vınlama */

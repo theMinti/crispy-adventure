@@ -43,16 +43,16 @@ export function forest(o: BuildOpts): MapData {
   // --- siperler: derenin iki yakası
   k.trench([[89, 66], [88, 78], [83, 88], [80, 96]], 'crenel', 1.4, 6); k.trench([[79, 108], [81, 118], [87, 130], [94, 143]], 'crenel', 1.4, 6); k.trench([[83, 88], [76, 84], [72, 80]], 'zigzag', 1, 5); k.trench([[81, 118], [75, 117.6]], 'zigzag', 0.8, 5);
   k.trench([[119, 64], [121, 76], [116, 86], [115, 93]], 'crenel', 1.4, 6); k.trench([[113, 104], [122, 107], [124, 118], [122, 130], [125, 142]], 'crenel', 1.4, 6); k.trench([[121, 76], [127, 79], [132, 78]], 'zigzag', 1, 5); k.trench([[124, 118], [130, 120], [133, 121]], 'zigzag', 1, 4);
-  k.trench([[52, 98], [55, 90], [54, 80]], 'crenel', 1.2, 5); k.trench([[142, 118], [150, 119], [158, 116]], 'crenel', 1.2, 5); k.trench([[72, 47], [80, 51], [87, 59]], 'zigzag', 1, 5);
+  k.trench([[52, 98], [55, 90], [54, 80]], 'crenel', 1.2, 5); k.trench([[142, 118], [150, 119], [158, 116]], 'crenel', 1.2, 5); k.trench([[76, 48], [82, 53], [87, 60]], 'zigzag', 1, 5);
   // --- gizli geçit: değirmenin altından avcı yoluna, dereyi alttan geçer
   k.tunnel([[122, 60], [112, 60], [112, 74], [92, 74], [92, 60], [72, 60]]); k.room(102, 74, 7, 6); k.hatch(122, 58.6); k.tunnel([[122, 60], [122, 58]]); k.hatch(72, 60);
 
   // --- kütük sığınaklar, tel, kum torbası
-  k.fort('bunker', 74, 95, 0); k.fort('bunker', 82, 139.6, 0); k.fort('bunker', 122, 88.6, Math.PI); k.fort('bunker', 147, 100, Math.PI); k.fort('bunker', 71.4, 41, -0.4);
+  k.fort('bunker', 74, 95, 0); k.fort('bunker', 82, 139.6, 0); k.fort('bunker', 122, 88.6, Math.PI); k.fort('bunker', 147, 100, Math.PI); k.fort('bunker', 69.6, 43.4, -0.4);
   k.wire([[93, 68], [92.6, 78], [88, 90]], 0.15); k.wire([[84.6, 109], [87, 120]], 0.1); k.wire([[116, 66], [117.4, 76], [112, 88]], 0.15); k.wire([[116, 121], [118, 134]], 0.1);
   const road = (type: 'sandbag' | 'hedgehog', p: readonly P[], t: number, off: number, a = 0) => { const s = spot(p, t, off); k.fort(type, s.x, s.z, s.yaw + a, -1, true); };
   road('sandbag', main, 0.93, 4); road('sandbag', main, 0.9, -4.4); road('sandbag', mainE, 0.13, 4.6, Math.PI); road('sandbag', mainE, 0.15, -4.6, Math.PI); road('sandbag', north, 0.28, 3.6); road('sandbag', north, 0.42, -3.8, Math.PI); road('sandbag', south, 0.44, -3.8);
-  road('hedgehog', main, 0.985, 4.6, 0.4); road('hedgehog', mainE, 0.01, -4.8, 0.9); road('hedgehog', south, 0.4, 4, 0.2); road('hedgehog', north, 0.5, 4, 0.7);
+  road('hedgehog', main, 0.985, 4.6, 0.4); road('hedgehog', mainE, 0.01, -4.8, 0.9); road('hedgehog', south, 0.4, 4, 0.2);
 
   // --- piyade patikaları ve açıklıklar (ağaçsız)
   for (const p of [[[84, 60], [94, 84], [90, 100]], [[126, 56], [124, 76], [126, 92]], [[70, 60], [78, 76]], [[48, 112], [56, 92], [66, 88]], [[88, 104], [84, 124], [92, 146]], [[116, 104], [111, 112], [114, 132], [116, 142]], [[150, 90], [146, 108], [154, 128]], [[40, 66], [22, 78]], [[98, 160], [112, 172], [130, 168], [146, 152]], [[40, 148], [60, 176], [80, 180]], [[166, 86], [160, 66]]] as P[][]) k.lane(curve(p), 4);
