@@ -115,7 +115,7 @@ export const FORT: Record<FortType, FortDef> = {
   ammo: { id: 'ammo', name: 'Mühimmat Deposu', nameEn: 'Ammo Depot', hp: 300, cost: 50, work: 10, factions: all, buildable: true, blocks: 'all', cover: 0.5, losH: 1.2, desc: 'Askerler buradan ikmal yapar. Vurulursa patlar.', descEn: 'Soldiers resupply here. Explodes when hit.' },
   tunnel: { id: 'tunnel', name: 'Tünel Girişi', nameEn: 'Tunnel Entrance', hp: 380, cost: 55, work: 14, factions: ['rebel'], buildable: true, blocks: 'none', cover: 0.5, losH: 0, desc: 'En yakın tünel ağına otomatik bağlanır.', descEn: 'Links to the nearest tunnel network.' },
   ied: { id: 'ied', name: 'EYP', nameEn: 'IED', hp: 20, cost: 30, work: 6, factions: ['rebel'], buildable: true, blocks: 'none', cover: 0, losH: 0, desc: 'Araç yaklaşınca ya da elle patlat.', descEn: 'Detonates near vehicles or on command.' },
-  cache: { id: 'cache', name: 'Cephanelik', nameEn: 'Weapons Cache', hp: 2600, cost: 0, work: 0, factions: all, buildable: false, blocks: 'all', cover: 0.5, losH: 1.4, desc: 'Ara ve Yok Et hedefi.', descEn: 'Search and Destroy objective.' },
+  cache: { id: 'cache', name: 'Cephanelik', nameEn: 'Weapons Cache', hp: 2100, cost: 0, work: 0, factions: all, buildable: false, blocks: 'all', cover: 0.5, losH: 1.4, desc: 'Ara ve Yok Et hedefi.', descEn: 'Search and Destroy objective.' },
 };
 export const BUILD_ORDER: FortType[] = ['sandbag', 'wire', 'mine', 'hedgehog', 'mgnest', 'bunker', 'ammo', 'dronehub', 'jammer', 'tunnel', 'ied'];
 export const TRENCH_COST = 3;       // metre başına
