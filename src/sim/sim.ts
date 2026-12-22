@@ -337,6 +337,15 @@ export class Sim implements SimView {
     this.separate(); this.updateProjectiles(dt); this.updateStructs(dt); updatePowers(this, dt); this.updateEconomy(dt); updateMode(this, dt); for (const c of this.commanders) c.update();
     if (this.tick % 100 === 0) { this.units = this.units.filter(u => { const keep = u.alive || u.kind === 'vehicle' || (u.kind === 'soldier' && this.time - u.wreckTime < 50); if (!keep) this.um.delete(u.id); return keep; }); this.squads = this.squads.filter(q => { if (q.members.length) return true; this.qm.delete(q.id); return false; }); this.pickups = this.pickups.filter(p => p.alive); this.nav.smokes = this.nav.smokes.filter(s => s.until > this.time); this.tasks = this.tasks.filter(t => !t.done); this.structures = this.structures.filter(s => { const k = s.alive || s.isBuilding || this.time - s.destroyedAt < 12; if (!k) this.sm.delete(s.id); return k; }); }
   }
+  /** Toplanma yerinde başka manganın tutmadığı en yakın boşluk; araçlar iç içe girmesin. */
+  private musterSpot(p: number, sq: SQ): { x: number; z: number } {
+    const r = this.rally[p], veh = (q: SQ) => this.um.get(q.members[0])?.kind === 'vehicle', me = veh(sq);
+    for (let R = 0; R <= 32; R += 4) for (let k = 0, n = R ? Math.ceil(R * 1.3) : 1; k < n; k++) {
+      const a = k / n * 6.283 + R, x = r.x + Math.cos(a) * R, z = r.z + Math.sin(a) * R; if (!this.nav.inside(x, z, 4) || (me ? this.nav.clear[this.nav.cell(x, z)] < 3 : this.nav.inf[this.nav.cell(x, z)])) continue;
+      let ok = true; for (const q of this.squads) if (q !== sq && q.player === p && q.members.length && Math.hypot(q.ox - x, q.oz - z) < (me || veh(q) ? 8.5 : 6)) { ok = false; break; } if (ok) return { x, z };
+    }
+    return { x: r.x + this.rng.range(-6, 6), z: r.z + this.rng.range(-6, 6) };
+  }
   private separate(): void {
     for (const u of this.units) { if (!u.alive || u.kind === 'drone' || u.garrison >= 0 || u.draggedBy >= 0) continue; const r = u.radius; this.near(u.x, u.z, r + 2.4, (o, d) => { if (o.id <= u.id || o.kind === 'drone' || o.garrison >= 0 || o.layer !== u.layer || o.draggedBy >= 0 || u.downed || o.downed) return; const m = r + o.radius + (u.kind === 'soldier' && o.kind === 'soldier' ? 0.12 : 0); if (d >= m || d < 0.001) { if (d < 0.001) { u.x += 0.05; } return; } const p = (m - d) / d * 0.35, dx = (u.x - o.x) * p, dz = (u.z - o.z) * p; const wu = u.kind === 'vehicle' && o.kind === 'soldier' ? 0 : 1, wo = o.kind === 'vehicle' && u.kind === 'soldier' ? 0 : 1; this.nudge(u, dx * wu, dz * wu); this.nudge(o, -dx * wo, -dz * wo); }); }
   }
@@ -358,7 +367,7 @@ export class Sim implements SimView {
     for (const P of this.players) {
       if (!P.alive) continue; for (const k in P.cooldowns) { const v = P.cooldowns[k as PowerId]!; if (v > 0) P.cooldowns[k as PowerId] = Math.max(0, v - dt); } P.supply = Math.min(3000, P.supply + P.supplyRate * dt); P.command = Math.min(300, P.command + P.commandRate * dt);
       if (this.tick % 10 === 0) { let pop = 0; for (const q of this.squads) if (q.player === P.id && q.members.length) { const d = SQUAD[q.type]; pop += d.vehicle ? d.pop : Math.ceil(d.pop * q.members.length / Math.max(1, d.roles[P.faction]?.length ?? 1)); } P.pop = pop; }
-      const q = P.queue[0]; if (q) { q.left -= dt; if (q.left <= 0) { P.queue.shift(); const h = this.sm.get(P.hq), st = h?.alive ? { x: h.x + Math.cos(h.yaw) * 9.5, z: h.z + Math.sin(h.yaw) * 9.5, yaw: h.yaw } : this.map.starts[P.id]; const sq = this.spawnSquad(P.id, q.squad, st.x + this.rng.range(-2, 2), st.z + this.rng.range(-3, 3), st.yaw); const r = this.rally[P.id]; this.issue({ c: 'move', units: sq.members, x: r.x + this.rng.range(-4, 4), z: r.z + this.rng.range(-4, 4), yaw: st.yaw, attack: true }); if (P.human) this.emit({ t: 'alert', kind: 'reinforce', player: P.id, x: st.x, z: st.z }); } }
+      const q = P.queue[0]; if (q) { q.left -= dt; if (q.left <= 0) { P.queue.shift(); const h = this.sm.get(P.hq), st = h?.alive ? { x: h.x + Math.cos(h.yaw) * 9.5, z: h.z + Math.sin(h.yaw) * 9.5, yaw: h.yaw } : this.map.starts[P.id]; const sq = this.spawnSquad(P.id, q.squad, st.x + this.rng.range(-2, 2), st.z + this.rng.range(-3, 3), st.yaw); const r = this.musterSpot(P.id, sq); this.issue({ c: 'move', units: sq.members, x: r.x, z: r.z, yaw: st.yaw, attack: true }); if (P.human) this.emit({ t: 'alert', kind: 'reinforce', player: P.id, x: st.x, z: st.z }); } }
     }
   }
 }

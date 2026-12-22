@@ -16,7 +16,7 @@ vec3 kulFow(vec3 c, vec3 p){
   vec2 f = mix(vec2(1.), texture2D(uFow, p.xz / uMapSize).rg, uFowOn);
   float l = dot(c, vec3(.299, .587, .114));
   vec3 hidden = mix(vec3(l), c, .35) * vec3(.34, .38, .46);
-  vec3 unseen = vec3(.018, .022, .028) + hidden * .05;
+  vec3 unseen = vec3(.018, .022, .028) + hidden * .17;
   return mix(mix(unseen, hidden, f.g), c, f.r);
 }
 vec3 kulHaze(vec3 c, vec3 p, vec3 cam){
