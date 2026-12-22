@@ -4,8 +4,8 @@ import { applyWorldFx } from '../shared/worldfx';
 import { HEIGHT_GLSL, SPLAT_GLSL } from './glsl';
 import { TILE } from './bake';
 
-/** N, 8'in katı değilse taşan parçalar sınıra kıstırılır; y<0 işareti etek. */
-const VPOS = '{ vec2 kp = clamp(position.xz + instanceMatrix[3].xz, 0., uN); transformed = vec3(kp.x - instanceMatrix[3].x, kHeight(kp) + position.y * .35, kp.y - instanceMatrix[3].z); }';
+/** N, 8'in katı değilse taşan parçalar sınıra kıstırılır; y<0 işareti etek (harita sınırında etek yok: kesit duvarıyla çakışırdı). */
+const VPOS = '{ vec2 kp = clamp(position.xz + instanceMatrix[3].xz, 0., uN); transformed = vec3(kp.x - instanceMatrix[3].x, kHeight(kp) + position.y * .35 * step(.01, min(min(kp.x, kp.y), min(uN - kp.x, uN - kp.y))), kp.y - instanceMatrix[3].z); }';
 const PARS = /* glsl */`
 #define Q_LEVEL __Q__
 precision highp sampler2DArray;

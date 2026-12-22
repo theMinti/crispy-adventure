@@ -162,7 +162,7 @@ varying vec2 vP; varying vec3 vW; flat varying vec4 vA; flat varying vec4 vB;
 void main(){
   int i = int(aIdx + .5); vec4 a = D(i, 0), b = D(i, 1); float t = uT - a.w, u = t / b.w; if (t < 0. || u >= 1.) { kill(); return; }
   vec4 c = D(i, 2), col = D(i, 3), w = D(i, 6), g = D(i, 7); int fl = int(w.w + .5), kind = fl & 15; float leak = float((fl >> 8) & 1);
-  float s = mix(c.x, c.y, 1. - exp(-t / max(g.x, .01))); vec3 wp = vec3(a.x + position.x * s, 0., a.z + position.y * s); wp.y = gnd(wp.xz) + .1; if (kind == 0) wp.y += .25 * smoothstep(.6, .9, length(position.xy));
+  float s = mix(c.x, c.y, 1. - exp(-t / max(g.x, .01))); vec3 wp = vec3(a.x + position.x * s, 0., a.z + position.y * s); wp.y = (g.w > .5 ? a.y : gnd(wp.xz)) + .1; if (kind == 0) wp.y += .25 * smoothstep(.6, .9, length(position.xy));
   float vis = mix(leak * .35, 1., smoothstep(.12, .7, fowAt(a.xyz))); vP = position.xy; vW = wp;
   float cl = kulCloud(wp); vec3 L = uSunI * cl * max(uSunDir.y, .1) + uSkyI; vA = vec4(kind == 1 ? col.rgb : col.rgb * L, col.a * vis * (kind == 1 ? (1. - u) * (1. - u) : 1. - u)); vB = vec4(float(kind), fract(a.w * 7.13), u, s);
   gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.); gl_Position.z -= .0006 * gl_Position.w;

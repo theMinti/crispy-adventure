@@ -1,4 +1,5 @@
 // Arazi ve otun paylaştığı GLSL. Yükseklik fonksiyonu sim/terrain.ts ile birebir aynı.
+import { TRENCH_DEPTH } from '../../core/layout';
 import { DIG_PROFILE_GLSL } from '../../sim/terrain';
 
 export const HEIGHT_GLSL = /* glsl */`
@@ -6,7 +7,7 @@ uniform highp sampler2D uHeight, uDyn; uniform float uN;
 ${DIG_PROFILE_GLSL}
 float kDigSlope(float t){ // kulDigProfile türevi
   float a = clamp((t - .02) / .18, 0., 1.), b = clamp((t - .22) / .2, 0., 1.), c = clamp((t - .34) / .32, 0., 1.);
-  float sa = a*a*(3.-2.*a), sb = b*b*(3.-2.*b); return .24 * (6.*a*(1.-a) / .18 * (1. - sb) - sa * 6.*b*(1.-b) / .2) - 1.45 * 6.*c*(1.-c) / .32; }
+  float sa = a*a*(3.-2.*a), sb = b*b*(3.-2.*b); return .24 * (6.*a*(1.-a) / .18 * (1. - sb) - sa * 6.*b*(1.-b) / .2) - ${TRENCH_DEPTH.toFixed(3)} * 6.*c*(1.-c) / .32; }
 float kBase(vec2 p){ p = clamp(p, 0., uN - .001); ivec2 i = ivec2(p); vec2 f = p - vec2(i);
   return mix(mix(texelFetch(uHeight, i, 0).r, texelFetch(uHeight, i + ivec2(1, 0), 0).r, f.x), mix(texelFetch(uHeight, i + ivec2(0, 1), 0).r, texelFetch(uHeight, i + ivec2(1, 1), 0).r, f.x), f.y); }
 /** x: dig, y: krater; g: gradyanlar (d/dx, d/dz) dig.xy krater.zw */

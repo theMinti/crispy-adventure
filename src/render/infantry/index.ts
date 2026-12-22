@@ -27,6 +27,8 @@ const lin = (h: number) => new THREE.Color(h);
 const TOPS = [0x6b5a41, 0x3d3a36, 0x8a6a3c, 0x5d6048, 0x4c5560, 0x7a6f5c, 0x6a4038, 0x2f3130].map(lin), PANTS = [0x4b4a45, 0x5e5340, 0x3a4250, 0x6e6450, 0x33302c, 0x55583f].map(lin);
 
 export class InfantryRenderer implements RenderModule {
+  /** Yıkıntı gibi simülasyonun bilmediği yükseltiler (BuildingsRenderer.rubbleHeightAt). */
+  lift: ((x: number, z: number) => number) | null = null;
   private scene!: THREE.Scene; private group = new THREE.Group(); private data = new Float32Array(MAX * ROW); private tex!: THREE.DataTexture;
   private mat!: THREE.MeshStandardMaterial; private depth!: THREE.MeshDepthMaterial; private looks = new Map<string, { mesh: THREE.Mesh; geo: THREE.InstancedBufferGeometry; slots: THREE.InstancedBufferAttribute; n: number; heads: number }>();
   private tools!: { mesh: THREE.Mesh; geo: THREE.InstancedBufferGeometry; slots: THREE.InstancedBufferAttribute; n: number };
@@ -50,7 +52,7 @@ export class InfantryRenderer implements RenderModule {
     const q = new THREE.InstancedBufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, -1, -1, 0, 1, 1, 0, 1, 1, 0, -1], 3)); q.setIndex([0, 1, 2, 0, 2, 3]); const ia = (n: number) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(MAX * n), n); a.setUsage(THREE.DynamicDrawUsage); return a; };
     const p = ia(4), s = ia(4), n = ia(2); q.setAttribute('aP', p); q.setAttribute('aS', s); q.setAttribute('aN', n); q.instanceCount = 0; const bm = new THREE.Mesh(q, blobMaterial(env.uNoise)); bm.frustumCulled = false; bm.matrixAutoUpdate = false; bm.renderOrder = 1; bm.name = 'inf-blob'; this.group.add(bm); this.blob = { mesh: bm, geo: q, p, s, n, c: 0 };
     this.mortars = new THREE.InstancedMesh(mortarGeometry(), uberMaterial({ grime: 0.5, objectNoise: true }), MAX_MORTAR); this.mortars.castShadow = this.mortars.receiveShadow = true; this.mortars.frustumCulled = false; this.mortars.count = 0; this.mortars.visible = false; this.mortars.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.mortars.name = 'inf-mortars'; this.group.add(this.mortars);
-    ground.fn = (x, z) => this.sim.terrain.heightAt(this.rx + x * this.rc - z * this.rsn, this.rz + x * this.rsn + z * this.rc) - this.ry;
+    ground.fn = (x, z) => { const wx = this.rx + x * this.rc - z * this.rsn, wz = this.rz + x * this.rsn + z * this.rc; return this.sim.terrain.heightAt(wx, wz) + (this.lift ? this.lift(wx, wz) : 0) - this.ry; };
   }
   private makeLook!: (f: FactionId, r: Role) => { mesh: THREE.Mesh; geo: THREE.InstancedBufferGeometry; slots: THREE.InstancedBufferAttribute; n: number; heads: number };
   setQuality(q: Quality): void { this.low = q === 'low'; }
@@ -104,7 +106,7 @@ export class InfantryRenderer implements RenderModule {
 
   private draw(u: Unit, r: RS, ctx: FrameCtx, fr: number): void {
     const a = ctx.alpha, time = ctx.time, role = (WSPEC[u.type as Role] ? u.type : 'rifle') as Role, look = this.looks.get(u.faction + role) ?? this.makeLook(u.faction, role); const slot = this.used, D = this.data, o = slot * ROW, dead = !u.alive;
-    const x = lerp(u.px, u.x, a), y = lerp(u.py, u.y, a), z = lerp(u.pz, u.z, a), snap = r.frame < fr - 1, dt = ctx.simDt;
+    const x = lerp(u.px, u.x, a), z = lerp(u.pz, u.z, a), y = lerp(u.py, u.y, a) + (this.lift && u.layer === 0 && u.garrison < 0 ? this.lift(x, z) : 0), snap = r.frame < fr - 1, dt = ctx.simDt;
     let fade = 0; if (dead) fade = clamp((time - r.deadAt - CORPSE_HOLD) / CORPSE_FADE, 0, 1);
     const onTerrain = u.layer === 0 && u.garrison < 0, yawI = lerpAngle(u.pyaw, u.yaw, a), aimI = lerpAngle(u.paimYaw, u.aimYaw, a);
     // yerleşmiş ceset ya da kıpırdamayan, ateş etmeyen asker: satır önbellekten (askerde iki karede bir, cesette ~1.5 sn'de bir tazelenir)
@@ -141,7 +143,7 @@ export class InfantryRenderer implements RenderModule {
       }
       for (let i = 0; i < NB * 4; i++) L[i] = Q[i]; for (let j = 0; j < 5; j++) { const b = FREE[j] * 3, i = NB * 4 + j * 3; L[i] = P[b]; L[i + 1] = P[b + 1]; L[i + 2] = P[b + 2]; }
       // yatanlar zemine uyar
-      let tx = 0, tz = 0, gy = 0; r.gx = r.gz = 0; if (onTerrain) { const t = ctx.sim.terrain, h0 = t.heightAt(x + cy * 0.75, z + sy * 0.75), h1 = t.heightAt(x - cy * 0.75, z - sy * 0.75), h2 = t.heightAt(x - sy * 0.4, z + cy * 0.4), h3 = t.heightAt(x + sy * 0.4, z - cy * 0.4), f = clamp((h0 - h1) / 1.5, -0.8, 0.8), s = clamp((h2 - h3) / 0.8, -0.8, 0.8); r.gx = f * cy - s * sy; r.gz = f * sy + s * cy; if (O.lying) { tx = -r.gx; tz = -r.gz; gy = clamp((h0 + h1) / 2 - y, -0.25, 0.35) * 0.6; } }
+      let tx = 0, tz = 0, gy = 0; r.gx = r.gz = 0; if (onTerrain) { const t = ctx.sim.terrain, h0 = t.heightAt(x + cy * 0.75, z + sy * 0.75), h1 = t.heightAt(x - cy * 0.75, z - sy * 0.75), h2 = t.heightAt(x - sy * 0.4, z + cy * 0.4), h3 = t.heightAt(x + sy * 0.4, z - cy * 0.4), f = clamp((h0 - h1) / 1.5, -0.8, 0.8), s = clamp((h2 - h3) / 0.8, -0.8, 0.8); r.gx = f * cy - s * sy; r.gz = f * sy + s * cy; if (O.lying) { tx = -r.gx; tz = -r.gz; gy = this.lift && this.lift(x, z) > 0.05 ? 0 : clamp((h0 + h1) / 2 - y, -0.25, 0.35) * 0.6; } }
       const kn = snap ? 1 : 1 - Math.exp(-dt * 9); r.nx += (tx - r.nx) * kn; r.nz += (tz - r.nz) * kn;
       this.write(o, x, y + gy, z, yaw, r); r.yaw = yaw; r.tool = tool; { const q = snap ? 1 : 1 - Math.exp(-dt * 7); r.bL += (O.blobL - r.bL) * q; r.bW += (O.blobW - r.bW) * q; r.bX += (O.blobX - r.bX) * q; }
       const k = o + NB * 8; let bits = O.bits; if (role === 'at' && !dead && (laT < 4 || u.rockets <= 0)) bits |= Bit.NoRocket;

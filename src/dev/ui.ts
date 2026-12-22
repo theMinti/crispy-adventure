@@ -1,3 +1,4 @@
+import { creditsHtml } from '../game/credits';
 // Arayüz tezgâhı: ?screen=menu|setup|hud|build|pause|settings|help|credits|over|drone|loading|multi|struct|none|tool  &f=west|east|rebel  &mode=…  &lang=en  &anim (canlı)
 import { FONT_HREF, UI } from '../ui';
 import type { GameApi, Settings, Tool } from '../game/controller';
@@ -38,8 +39,7 @@ const g = {
   startFort(type: never) { g.tool = { kind: 'fort', type, x: 0, z: 0, yaw: 0, valid: true }; }, startPower(power: never) { g.tool = { kind: 'power', power, x: 0, z: 0, yaw: 0, aiming: false }; }, startTrench(t?: boolean) { g.tool = { kind: t ? 'digtunnel' : 'trench', path: [], cost: 0, valid: true }; }, setUnderground(o: boolean) { g.underground = o; }, toggleDroneView() { g.droneView = g.droneView < 0 ? dr.id : -1; }, lookAt: (x: number, z: number) => log('look', x | 0, z | 0), minimapOrder: (x: number, z: number) => log('mmorder', x | 0, z | 0), updateSettings(s: Partial<Settings>) { Object.assign(set, s); }, onEvent(fn: (e: SimEvent) => void) { subs.add(fn); return () => subs.delete(fn); }, uiSound() { },
 };
 const ui = new UI(document.getElementById('app')!, g as unknown as GameApi); (window as unknown as Record<string, unknown>).ui = ui; (window as unknown as Record<string, unknown>).game = g;
-// game/credits.ts ile aynı biçim: üç sütunlu, başlıksız tablo (uzun satırlar bilerek)
-ui.setCredits(`<table><tbody>${Array.from({ length: 26 }, (_, i) => [['Ekran uzayı ortam gölgelemesi', 'N8python', 'CC0'], ['Gürültü ve renk yardımcıları (fbm, curl, dither); su yüzeyi, duman ve toz parçacıklarında uyarlanarak', 'Patricio Gonzalez Vivo', 'Prosperity 3.0 (ticari olmayan)'], ['Döşenmeyi kıran altıgen doku karıştırma', 'Ameobea, Morten S. Mikkelsen yönteminden', 'MIT']][i % 3]).map(r => `<tr><td>${r[0]}</td><td><a href="https://example.com">${r[1]}</a></td><td>${r[2]}</td></tr>`).join('')}</tbody></table>`);
+ui.setCredits(creditsHtml());
 const click = (s: string, n = 0) => (document.querySelectorAll(s)[n] as HTMLElement)?.click();
 g.selectSquad(screen === 'build' || screen === 'tool' ? eng : main); ui.update(.016);
 const ev = (t: Record<string, unknown>) => ui.onEvent(t as unknown as SimEvent);

@@ -159,7 +159,7 @@ export class FxRenderer implements RenderModule {
     L[bi] = t0; L[bi + 1] = life; L[bi + 2] = pri; L[bi + 3] = x; L[bi + 4] = y; L[bi + 5] = z; L[bi + 6] = c[0]; L[bi + 7] = c[1]; L[bi + 8] = c[2]; L[bi + 9] = I; L[bi + 10] = range; L[bi + 11] = this.layer;
   }
   private dustAt(x: number, z: number, o: number[]): number[] { const s = this.layer ? Surface.Dirt : this.sim.terrain.surfaceAt(x, z); mixC(o, DUST[s] ?? DUST[Surface.Dirt], SNOW, s === Surface.Water ? 0 : env.uSnow.value * 0.75); const w = 1 - 0.45 * env.uWet.value; if (s !== Surface.Water) { o[0] *= w; o[1] *= w; o[2] *= w; } return o; }
-  private soilAt(surf: number, o: number[]): number[] { return mixC(o, SOIL[surf] ?? SOIL[Surface.Dirt], SNOW, surf === Surface.Water ? 0 : env.uSnow.value * 0.4); }
+  private soilAt(surf: number, o: number[]): number[] { return mixC(o, SOIL[surf] ?? SOIL[Surface.Dirt], SNOW, surf === Surface.Water ? 0 : env.uSnow.value * 0.07); }
   private near(x: number, z: number, m = 0): boolean { const r = this.rad + m, dx = x - this.focus.x, dz = z - this.focus.z; return dx * dx + dz * dz < r * r; }
   private rad = 80;
 

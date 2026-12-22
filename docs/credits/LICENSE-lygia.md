@@ -1,4 +1,4 @@
-Bu klasördeki shaders.ts içindeki k2rgb uyarlaması LYGIA'dan gelir.
+Bu projede LYGIA'dan uyarlanan parçaların (bkz. bu klasördeki tablolar) lisans metni.
 Contributor: Patricio Gonzalez Vivo ( patriciogonzalezvivo.com )
 Source Code: https://github.com/patriciogonzalezvivo/lygia
 

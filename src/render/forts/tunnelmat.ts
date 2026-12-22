@@ -28,7 +28,9 @@ vec3 kuTLit(vec3 p, vec3 N, vec2 sp, float h, float ao){ // p: dünya, sp: ış�
   float hl = texture2D(uTV, sp / uMapSize).b; vec3 head = vec3(1., .90, .74) * hl * (.35 + .65 * clamp(dot(N, normalize(vec3(0., .7, 0.) + (cameraPosition - p) * .004)), 0., 1.));
   return (warm * 2.5 + day * 1.5 + head * .75 + vec3(.040, .052, .078) * (.55 + .45 * N.y)) * ao;
 }
-vec3 kuTFow(vec3 c, vec2 sp){ vec2 f = mix(vec2(1.), texture2D(uTV, sp / uMapSize).rg, uFowOn); float l = dot(c, vec3(.3, .59, .11)); vec3 hid = mix(vec3(l), c, .7) * .55; return mix(mix(hid * .02, hid, f.g), c, f.r) * uFade; }`;
+vec3 kuTFow(vec3 c, vec2 sp){ vec2 f = mix(vec2(1.), texture2D(uTV, sp / uMapSize).rg, uFowOn); float l = dot(c, vec3(.3, .59, .11)); vec3 hid = mix(vec3(l), c, .7) * .55; return mix(mix(vec3(0.), hid, f.g), c, f.r) * uFade; }
+/** Hiç görülmemiş kesimi çizme: düşman ağının planı sızmasın. */
+void kuTHide(vec2 sp){ if (uFowOn > .5 && texture2D(uTV, sp / uMapSize).g < .02) discard; }`;
 
 /** Tünel gövdesi: aT = (dikey oran 0..1, duvara uzaklık (kapakta) ya da maske değeri (zeminde), dışa yön xz), aK = 0 zemin / 1 duvar / 2 kapak. */
 export function tunnelMaterial(H: number): THREE.ShaderMaterial {
@@ -66,7 +68,7 @@ void main(){
     c = mix(wet, dry, .15 + .3 * n1) * .42 * (.8 + .4 * n2); if (v.z > .86 && v.w < .26) c = vec3(.085, .08, .072); c *= mix(1., .12, smoothstep(.15, edge, vT.y)); c *= 1. + 1.8 * smoothstep(.13, .02, vT.y);
     sp -= o * .35; N = normalize(N + vec3(v.x, 0., v.y) * -.3);
   }
-  vec3 L = kuTLit(vW, N, sp, vH, ao); gl_FragColor = vec4(kuTFow(c * L, sp), 1.);
+  vec3 L = kuTLit(vW, N, sp, vH, ao); kuTHide(sp); gl_FragColor = vec4(kuTFow(c * L, sp), 1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`,
@@ -95,7 +97,7 @@ void main(){
   vec3 N = normalize(vN); vec3 an = abs(N); vec2 q = an.y > .6 ? vW.xz : an.x > an.z ? vW.zy : vW.xy; float n = texture2D(uNoise, q * .5).g, m = texture2D(uNoise, q * .11).r; vec3 c = vC * (.72 + .56 * n) * (.8 + .4 * m);
   vec3 L = kuTLit(vW, N, vW.xz, vH, mix(.55, 1., smoothstep(0., .5, vH))); vec3 V = normalize(cameraPosition - vW); float sp = pow(max(dot(reflect(-V, N), normalize(vec3(.1, .9, .1))), 0.), 18.) * (1. - vM.x) * 2.;
   float fade = 1. - smoothstep(3.4, 5.3, vH) * .75; vec3 e = vC * vM.z * 7. * (.94 + .06 * sin(uTime * 13. + texture2D(uTL, vW.xz / uMapSize).g * 60.));
-  gl_FragColor = vec4(kuTFow(c * L * (1. + sp) * fade + e, vW.xz), 1.);
+  kuTHide(vW.xz); gl_FragColor = vec4(kuTFow(c * L * (1. + sp) * fade + e, vW.xz), 1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`,
