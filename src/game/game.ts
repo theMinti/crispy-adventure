@@ -22,7 +22,7 @@ import type { GameApi, OrderPing, Settings, Tool } from './controller';
 
 const KEY = 'kulhatti.settings';
 const DEF: Settings = { quality: 'high', master: 0.8, sfx: 0.9, music: 0.55, voice: 0.7, lang: 'tr', edgeScroll: true, shake: 0.8, friendlyBars: 'damaged', grain: true };
-export interface UIHook { update(dt: number): void; onEvent(e: SimEvent): void; setLoading(p: number, text?: string): void; toggleBuildMenu(): void; toggleReinforce(): void }
+export interface UIHook { update(dt: number): void; onEvent(e: SimEvent): void; setLoading(p: number, text?: string): void; toggleBuildMenu(): void; toggleReinforce(): void; back(): boolean; openPauseMenu(): void; readonly blocking: boolean }
 
 export class Game implements GameApi {
   state: GameApi['state'] = 'loading'; sim: Sim | null = null; me = 0; selection = new Set<number>(); selectedStructure = -1; hover: GameApi['hover'] = null; tool: Tool = { kind: 'none' }; speed = 1; underground = false; droneView = -1; pings: OrderPing[] = []; settings: Settings;

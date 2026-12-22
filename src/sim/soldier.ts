@@ -197,7 +197,7 @@ function combat(sim: Sim, u: U, dt: number): void {
   if (Math.abs(angDiff(u.aimYaw, Math.atan2(az - u.z, ax - u.x))) > 0.16) return; if (moving && u.type !== 'rifle' && u.type !== 'medic' && u.type !== 'engineer') return;
   if (tgt && t - u.noLosT > 0.9) return;
   if (t >= u.fireAt) {
-    if (u.burst <= 0) u.burst = rng.int(w.burst[0], w.burst[1]); const human = sim.players[u.player].human; let acc = ACC * (1 + u.veterancy * 0.14) * (1 - u.suppression * 0.6) * (moving ? 0.35 : 1) * (blind ? 0.22 : 1) * (u.stance === Stance.Prone ? 1.15 : 1) * (nest ? 1.35 : u.type === 'mg' && u.stance !== Stance.Stand ? 1.2 : 1) * (u.faction === 'west' ? 1.08 : 1); if (!human) acc *= DIFF[sim.players[u.player].difficulty];
+    if (u.burst <= 0) u.burst = rng.int(w.burst[0], w.burst[1]); const human = sim.players[u.player].human; let acc = ACC * (1 + u.veterancy * 0.14) * (1 - u.suppression * 0.6) * (moving ? 0.35 : 1) * (blind ? 0.22 : 1) * (u.stance === Stance.Prone ? 1.15 : 1) * (nest ? 1.35 : u.type === 'mg' && u.stance !== Stance.Stand ? 1.2 : 1) * (u.faction === 'west' ? 1.15 : 1); if (!human) acc *= DIFF[sim.players[u.player].difficulty];
     const lx = u.lean ? -Math.sin(u.aimYaw) * u.lean * 0.7 : 0, lz = u.lean ? Math.cos(u.aimYaw) * u.lean * 0.7 : 0; if (tgt) sim.bullet(u, w, tgt, tgt.x, sim.topY(tgt) - 0.35, tgt.z, acc, lx, lz); else sim.bullet(u, w, null, u.groundX, 0, u.groundZ, acc, lx, lz); u.mag--; if (!nest) u.ammo = Math.max(0, u.ammo - 1); u.burst--; u.fireAt = t + (u.burst > 0 ? 1 / w.rof : rng.range(...w.pause) * (supFire && u.type !== 'mg' ? 1.8 : 1)); if (u.mag <= 0 && (u.ammo > 0 || nest)) startReload(sim, u, w.reload);
   }
 }

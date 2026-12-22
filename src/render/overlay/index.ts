@@ -223,8 +223,8 @@ export class OverlayRenderer implements RenderModule {
       case 'trench': case 'digtunnel': {
         if (T.kind === 'trench' && this.ug) return; const k = T.valid ? OK : HOSTILE, tun = T.kind === 'digtunnel', n = this.resample(T.path, tun ? 2.4 : 1.6);
         if (n < 2) { if (n === 1) I.mark(this.pts[0], this.pts[1], 7, 3, k, 1); else if (hv) { I.mark(hv.x, hv.z, 7, 3, k, 1); I.ring(hv.x, hv.z, 1.1, k, 0.8, 1.5); } return; }
-        const L = I.poly(this.pts, n, k, 0.95, tun ? Rib.Tunnel : Rib.Trench, -2.2, 1, T.valid ? 0 : 1), ex = this.pts[n * 2 - 2], ez = this.pts[n * 2 - 1];
-        I.ring(this.pts[0], this.pts[1], 1.35, k, 0.8, 1.6); I.ring(ex, ez, 1.35, k, 0.95, 2); I.number(ex, this.floor(ex, ez) + 0.4, ez, 26, L, 19, T.valid ? PAPER : HOSTILE, 1, true); break;
+        I.poly(this.pts, n, k, 0.95, tun ? Rib.Tunnel : Rib.Trench, -2.2, 1, T.valid ? 0 : 1); const ex = this.pts[n * 2 - 2], ez = this.pts[n * 2 - 1];
+        I.ring(this.pts[0], this.pts[1], 1.35, k, 0.8, 1.6); I.ring(ex, ez, 1.35, k, 0.95, 2); break; // uzunluk ve bedel imleç yanındaki arayüz ipucunda yazıyor; burada yalnız metre çentikleri
       }
       case 'power': { if (this.ug) return; this.power(T.power, T.x, T.z, T.yaw, T.aiming, me?.faction === 'east', T.power === 'ballistic' ? HOSTILE : T.power === 'recon' || T.power === 'smoke' || T.power === 'ambush' ? c : WARN, 1); break; }
       case 'attackMove': if (hv) { I.glyph(Sh.Attack, hv.x, hv.z, 1.3, 18, HOSTILE, 1, 0.6 + 0.12 * Math.sin(this.t * 5)); I.dashRing(hv.x, hv.z, Math.max(2.1, 27 * I.mpp), HOSTILE, 0.7, 1.5, 28 * I.mpp, 0.55, 1); } break;
@@ -259,7 +259,7 @@ export class OverlayRenderer implements RenderModule {
     }
     if (id === 'ballistic') { I.area(x, z, R, c, al, 1.8, 2); I.ring(x, z, R, c, al, 2.6); I.ring(x, z, R * 0.66, c, al * 0.8, 1.7); I.ring(x, z, R * 0.33, c, al * 0.8, 1.7); I.arc(x, z, R + 2.2, 0, TAU, c, al * 0.7, Rib.Ticks, -2, (R + 2.2) * TAU / 72, 0, 6); I.mark(x, z, 12, 3, c, al); return; }
     I.area(x, z, R, c, al * 0.9, 1.7, id === 'recon' ? 1 : 0); I.dashRing(x, z, R, c, al, 2, 2.1, 0.66, id === 'recon' ? 2 : 0); I.mark(x, z, 5, 3, c, al);
-    if (id === 'artillery' || id === 'mortars') { const n = id === 'mortars' ? 10 : east ? 14 : 6, s = id === 'artillery' && !east ? 5 / R : 0.96; for (let i = 0; i < n; i++) { const r = R * s * Math.sqrt((i + 0.6) / n), a = i * 2.39996 + 0.7; I.mark(x + Math.cos(a) * r, z + Math.sin(a) * r, 4.5, 0, c, al * 0.9); } if (s < 0.6) I.ring(x, z, R * s, c, al * 0.6, 1.4); }
+    if (id === 'artillery' || id === 'mortars') { const n = id === 'mortars' ? 10 : east ? 14 : 6, s = id === 'artillery' && !east ? 5 / R : 0.96; for (let i = 0; i < n; i++) { const r = R * s * Math.sqrt((i + 0.6) / n), a = i * 2.39996 + 0.7; I.mark(x + Math.cos(a) * r, z + Math.sin(a) * r, 6, 0, c, al); } if (s < 0.6) I.ring(x, z, R * s, c, al * 0.6, 1.4); }
     else if (id === 'recon') { const a = this.t * 1.1; I.line(x, z, x + Math.cos(a) * R, z + Math.sin(a) * R, c, al * 0.7, Rib.Solid, 1.6); I.arc(x, z, R * 0.5, a - 0.9, 0.9, c, al * 0.4, Rib.Fade, -R); }
     else if (id === 'fpvswarm') for (let i = 0; i < 7; i++) { const a = i / 7 * TAU + this.t * 0.35, r = R * (0.62 + 0.1 * Math.sin(this.t * 2 + i)); I.glyph(Sh.Fpv, x + Math.cos(a) * r, z + Math.sin(a) * r, 0.8, 10, c, al * 0.85); }
     else if (id === 'ambush') I.glyph(Sh.Tunnel, x, z, 2, 24, c, al);

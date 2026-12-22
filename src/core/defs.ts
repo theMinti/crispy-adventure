@@ -103,7 +103,7 @@ export const SQUAD_ORDER: SquadId[] = ['rifle', 'mg', 'at', 'sniper', 'engineer'
 export interface FortDef { id: FortType; name: string; nameEn: string; hp: number; cost: number; work: number; factions: FactionId[]; buildable: boolean; blocks: 'none' | 'vehicle' | 'infantry' | 'all'; cover: number; losH: number; desc: string; descEn: string }
 /** work: tek istihkâmcı için saniye */
 export const FORT: Record<FortType, FortDef> = {
-  hq: { id: 'hq', name: 'Karargâh', nameEn: 'Headquarters', hp: 3000, cost: 0, work: 0, factions: all, buildable: false, blocks: 'all', cover: 0.6, losH: 3, desc: 'Takviyelerin geldiği yer. Kaybedersen biter.', descEn: 'Reinforcements arrive here. Lose it and it is over.' },
+  hq: { id: 'hq', name: 'Karargâh', nameEn: 'Headquarters', hp: 5400, cost: 0, work: 0, factions: all, buildable: false, blocks: 'all', cover: 0.6, losH: 3, desc: 'Takviyelerin geldiği yer. Kaybedersen biter.', descEn: 'Reinforcements arrive here. Lose it and it is over.' },
   sandbag: { id: 'sandbag', name: 'Kum Torbası', nameEn: 'Sandbags', hp: 320, cost: 10, work: 5, factions: all, buildable: true, blocks: 'none', cover: 0.62, losH: 1, desc: 'Hızlı siper.', descEn: 'Quick cover.' },
   wire: { id: 'wire', name: 'Dikenli Tel', nameEn: 'Barbed Wire', hp: 130, cost: 8, work: 4, factions: all, buildable: true, blocks: 'none', cover: 0, losH: 0, desc: 'Piyadeyi yavaşlatır. Zırh ezip geçer.', descEn: 'Slows infantry. Armour crushes it.' },
   mine: { id: 'mine', name: 'Mayın', nameEn: 'Mine', hp: 20, cost: 15, work: 4, factions: all, buildable: true, blocks: 'none', cover: 0, losH: 0, desc: 'Basana kadar görünmez.', descEn: 'Unseen until stepped on.' },

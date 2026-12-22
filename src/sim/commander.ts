@@ -5,7 +5,9 @@ import type { SQ, Sim, U } from './sim';
 
 export class Commander {
   private at = 0; private buyAt = 4; private powAt = 25; private buildAt = 6; private pushAt = 45; private pushing = -1; private built = new Map<string, number>();
-  constructor(private sim: Sim, private p: number) { this.at = 0.5 + p * 0.3; }
+  /** Bu ana dek karşı yarıdaki bölgelere gidilmez: oyuncuya kurulma süresi. */
+  private grace = 0;
+  constructor(private sim: Sim, private p: number) { this.at = 0.5 + p * 0.3; if (sim.mode.id === 'skirmish') { const d = sim.players[p].difficulty; this.grace = d === 'easy' ? 170 : d === 'normal' ? 80 : 0; this.pushAt = d === 'easy' ? 300 : d === 'normal' ? 150 : 45; } }
   reset(): void { this.at = this.sim.time + 1; this.pushing = -1; }
   private squads(): SQ[] { return this.sim.squads.filter(q => q.player === this.p && q.members.length > 0); }
   private pos(q: SQ): { x: number; z: number; n: number } { let x = 0, z = 0, n = 0; for (const i of q.members) { const u = this.sim.unit(i); if (u?.alive && !u.downed) { x += u.x; z += u.z; n++; } } return n ? { x: x / n, z: z / n, n } : { x: q.ox, z: q.oz, n: 0 }; }
@@ -23,7 +25,7 @@ export class Commander {
     const s = this.sim, t = s.time, m = s.mode.id, me = this.p, qs = this.squads(); const foes = this.seen(); const str = (x: number, z: number, r: number, own: boolean) => { let v = 0; for (const u of s.units) if (u.alive && !u.downed && u.kind !== 'drone' && (own ? u.player === me : s.hostile(me, u.player) && (u.vis >> me & 1)) && Math.hypot(u.x - x, u.z - z) < r) v += u.kind === 'vehicle' ? (u.type === 'tank' ? 6 : u.type === 'ifv' ? 4 : 2) : 1; return v; };
     const goals: { x: number; z: number; v: number; id: number; def: boolean; r: number }[] = [];
     const h = s.structure(s.players[me].hq); if (h?.alive) { const e = str(h.x, h.z, 42, false); if (e > 0) goals.push({ x: h.x + Math.cos(h.yaw) * 9, z: h.z + Math.sin(h.yaw) * 9, v: 6 + e, id: -1, def: true, r: 14 }); }
-    for (const q of s.points) { if (q.locked) continue; const own = q.owner === me; const e = str(q.x, q.z, 26, false); let v = own ? (e > 0 || q.capturing >= 0 ? 4.5 + e * 0.3 : 0.7) : 3.6 - e * 0.05; if (m === 'frontlines' && !own) v += 2; goals.push({ x: q.x, z: q.z, v, id: q.id, def: own, r: q.r }); }
+    for (const q of s.points) { if (q.locked) continue; const own = q.owner === me; const e = str(q.x, q.z, 26, false); let v = own ? (e > 0 || q.capturing >= 0 ? 4.5 + e * 0.3 : 0.7) : 3.6 - e * 0.05; if (m === 'frontlines' && !own) v += 2; if (t < this.grace && !own) { const S = s.map.starts, d0 = Math.hypot(q.x - S[me].x, q.z - S[me].z); if (s.players.some(o => o.id !== me && o.alive && Math.hypot(q.x - S[o.id].x, q.z - S[o.id].z) < d0 * 1.08)) continue; } goals.push({ x: q.x, z: q.z, v, id: q.id, def: own, r: q.r }); }
     if (m === 'snd') { const atk = (me === 0) === s.cfg.attacker || me > 1; for (const i of s.mi.caches) { const c = s.structure(i); if (!c?.alive) continue; goals.push({ x: c.x, z: c.z, v: atk ? 6 : 4 + str(c.x, c.z, 34, false), id: 1000 + i, def: !atk, r: 9 }); } }
     if (m === 'skirmish' && t > this.pushAt) { const my = str(0, 0, 1e4, true); if (this.pushing < 0 && my > 20) { const c = s.players.filter(o => o.alive && s.hostile(me, o.id)); const e = c[Math.floor(s.rng.next() * c.length)]; if (e) this.pushing = e.id; } if (this.pushing >= 0) { const e = s.structure(s.players[this.pushing].hq); if (!e?.alive || my < 9) { this.pushing = -1; this.pushAt = t + 75; } else goals.push({ x: e.x, z: e.z, v: 5.2, id: 2000 + e.id, def: false, r: 12 }); } }
     if (!goals.length) return; const load = new Map<number, number>();
