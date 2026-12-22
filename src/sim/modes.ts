@@ -3,8 +3,8 @@ import type { FactionId, FortType, SquadId } from '../core/types';
 import type { Sim } from './sim';
 export interface ModeInternal { pts: number; nextTick: number; waveAlive: number[]; resetAt: number; winHold: number[]; caches: number[] }
 
-/** Cephe Hattı ikmal çarpanı: tek hatta yığılan savaş zırhlı orduya yarar, gerilla yerel destekle dengelenir. */
-const FRONT: Record<FactionId, number> = { west: 0.9, east: 0.97, rebel: 1.1 };
+/** Cephe Hattı ile Ara ve Yok Et ikmal çarpanı: dar alana yığılan savaş zırhlı orduya yarar, gerilla yerel destekle dengelenir. */
+const FRONT: Record<FactionId, number> = { west: 0.9, east: 0.97, rebel: 1.13 };
 const RATE = { easy: 0.75, normal: 1, hard: 1.35 };
 function placeHQ(sim: Sim, p: number): void { const s = sim.map.starts[p], c = sim.nav.nearestFree(s.x, s.z, 4, 0, 16) ?? s; const h = sim.addStructure('hq', c.x, c.z, s.yaw, p, 1); sim.players[p].hq = h.id; sim.rally[p] = { x: c.x + Math.cos(s.yaw) * 17, z: c.z + Math.sin(s.yaw) * 17 }; }
 function spawn(sim: Sim, p: number, list: SquadId[], x?: number, z?: number): void {
@@ -20,7 +20,7 @@ export function setupMode(sim: Sim): void {
   else if (m.id === 'snd') {
     const at = cfg.attacker ? 0 : 1, df = 1 - at; const s = sim.map.starts[at]; const far = [...sim.points].sort((a, b) => Math.hypot(b.x - s.x, b.z - s.z) - Math.hypot(a.x - s.x, a.z - s.z)); const A = far[0]; const B = far.slice(1, 4).sort((a, b) => Math.hypot(b.x - A.x, b.z - A.z) - Math.hypot(a.x - A.x, a.z - A.z))[0] ?? far[1];
     [A, B].forEach((q, i) => { const p = sim.nav.nearestFree(q.x, q.z, 2) ?? q; const c = sim.addStructure('cache', p.x, p.z, 0, df, 1); c.seen = 3; sim.mi.caches.push(c.id); m.objectives.push({ text: `${i ? 'Bravo' : 'Alfa'}: ${q.name}`, en: `${i ? 'Bravo' : 'Alpha'}: ${q.name}`, done: false, x: p.x, z: p.z, structure: c.id }); spawn(sim, df, i ? ['rifle', 'at', 'mg'] : ['rifle', 'mg', 'rifle'], p.x + 5, p.z + 5); fortify(sim, df, p.x, p.z, Math.atan2(s.z - p.z, s.x - p.x)); });
-    spawn(sim, df, ['engineer', 'sniper'], (A.x + B.x) / 2, (A.z + B.z) / 2); spawn(sim, at, ['rifle', 'rifle', 'rifle', 'mg', 'engineer', veh(at)]); sim.players[at].supply = 380; sim.players[df].supply = 380; m.timeLeft = 9 * 60; for (const q of sim.points) { q.locked = true; }
+    spawn(sim, df, ['engineer', 'sniper'], (A.x + B.x) / 2, (A.z + B.z) / 2); spawn(sim, at, ['rifle', 'rifle', 'rifle', 'mg', 'engineer', veh(at)]); for (const p of [at, df]) sim.players[p].supply = 380 * FRONT[sim.players[p].faction]; m.timeLeft = 9 * 60; for (const q of sim.points) { q.locked = true; }
     for (let p = 2; p < n; p++) spawn(sim, p, ['rifle', 'mg']);
     sim.rally[df] = { x: (A.x + B.x) / 2, z: (A.z + B.z) / 2 };
   } else if (m.id === 'defend') { placeHQ(sim, 0); spawn(sim, 0, ['rifle', 'rifle', 'mg', 'engineer', 'engineer', 'at']); sim.players[0].supply = 750; m.waves = 10; m.phase = 'prep'; m.nextWave = 75; for (const q of sim.points) { q.locked = true; } m.objectives = [{ text: '10 dalgaya karşı karargâhı ayakta tut', en: 'Keep the HQ standing through 10 waves', done: false, x: sim.map.starts[0].x, z: sim.map.starts[0].z, structure: sim.players[0].hq }]; }
@@ -38,7 +38,7 @@ function round(sim: Sim): void {
   for (const u of sim.units) if (u.kind !== 'soldier' || u.alive) { sim.leave(u, true); u.alive = false; u.wreckTime = -999; u.downed = false; } sim.units = sim.units.filter(u => !u.alive && u.kind === 'soldier' && u.wreckTime > 0); sim.projectiles.length = 0;
   sim.players.forEach((P, p) => { const f = P.faction; const s = sim.map.starts[p], c = center(sim), k = 0.42, x = s.x + (c.x - s.x) * k, z = s.z + (c.z - s.z) * k; const a = sim.nav.nearestFree(x, z) ?? { x, z }; spawn(sim, p, f === 'rebel' ? ['rifle', 'rifle', 'drone'] : f === 'east' ? ['rifle', 'rifle', 'mg'] : ['rifle', 'rifle', 'mg'], a.x, a.z); P.supply = 0; P.command = 45; }); sim.mode.timeLeft = 240; sim.mi.winHold = [0, 0, 0]; const c = center(sim); c.owner = -1; c.progress = 0; c.capturing = -1; sim.dirtyNav(sim.nav.n / 2, sim.nav.n / 2, sim.nav.n);
 }
-function rates(sim: Sim): void { const m = sim.mode.id; for (const P of sim.players) { const own = sim.points.filter(q => q.owner === P.id).length; let s = 0, c = 0; if (m === 'skirmish') { s = 2.6 + own * 0.95; c = 0.32 + own * 0.09; } else if (m === 'frontlines') { const k = FRONT[P.faction]; s = (4.8 + (5 - Math.min(5, own)) * 0.55) * k; c = 0.55 * k; } else if (m === 'snd') { s = (P.id === 0) === sim.cfg.attacker ? 3 : 3; c = 0.42; } else if (m === 'defend') { s = P.human ? 3.4 : 0; c = P.human ? 0.42 : 0.2; } else if (m === 'squads') { c = 0.12; } if (!P.human) { s *= RATE[P.difficulty]; c *= RATE[P.difficulty]; } P.supplyRate = s; P.commandRate = c; } }
+function rates(sim: Sim): void { const m = sim.mode.id; for (const P of sim.players) { const own = sim.points.filter(q => q.owner === P.id).length; let s = 0, c = 0; if (m === 'skirmish') { s = 2.6 + own * 0.95; c = 0.32 + own * 0.09; } else if (m === 'frontlines') { const k = FRONT[P.faction]; s = (4.8 + (5 - Math.min(5, own)) * 0.55) * k; c = 0.55 * k; } else if (m === 'snd') { s = 3 * FRONT[P.faction]; c = 0.42; } else if (m === 'defend') { s = P.human ? 3.4 : 0; c = P.human ? 0.42 : 0.2; } else if (m === 'squads') { c = 0.12; } if (!P.human) { s *= RATE[P.difficulty]; c *= RATE[P.difficulty]; } P.supplyRate = s; P.commandRate = c; } }
 function win(sim: Sim, team: number): void { if (sim.mode.phase === 'over') return; sim.mode.phase = 'over'; sim.mode.winner = team; sim.emit({ t: 'gameover', winner: team }); }
 
 export function updateMode(sim: Sim, dt: number): void {
