@@ -1,4 +1,4 @@
-import { DRONE, FACTION, FORT, HUB_RADIUS, JAM_RADIUS, POWER, ROLE, SQUAD, TICK, TRENCH_COST, TUNNEL_COST, VEHICLE, WEAPON, type WeaponDef } from '../core/defs';
+import { DRONE, FACTION, FORT, HUB_RADIUS, JAM_RADIUS, POWER, ROLE, SQUAD, TICK, TRENCH_COST, TUNNEL_COST, VEHICLE, WEAPON, type WeaponDef, TOUGH } from '../core/defs';
 import { FOOTPRINT, TUNNEL_Y, toLocal, toWorld, type Slot } from '../core/layout';
 import { Rng, angDiff, clamp, hash2 } from '../core/rng';
 import { Anim, Stance, Surface, type CapturePoint, type Command, type DroneType, type FactionId, type FortType, type HitKind, type MapData, type MatchConfig, type ModeState, type Pickup, type PlayerState, type PowerId, type Projectile, type ProjectileKind, type Prop, type Role, type SimEvent, type SimView, type Squad, type SquadId, type Structure, type StructureType, type Unit, type VehicleType, type VoiceLine, type WeaponId } from '../core/types';
@@ -143,7 +143,7 @@ export class Sim implements SimView {
   suppress(u: U, v: number, fx: number, fz: number): void { if (u.kind !== 'soldier' || !u.alive) return; const c = u.garrison >= 0 ? 0.45 : 1 - u.cover * 0.35; u.suppression = clamp(u.suppression + v * c * (1 - u.veterancy * 0.15), 0, 1); u.tx = fx; u.tz = fz; u.threatT = this.time; }
   /** Doğrudan hasar. */
   hurt(u: U, dmg: number, by: number, fx: number, fz: number, violent = false): void {
-    if (!u.alive) return; u.lastHit = this.time; const att = this.um.get(by);
+    if (!u.alive) return; if (u.kind === 'soldier') dmg *= TOUGH[u.faction]; u.lastHit = this.time; const att = this.um.get(by);
     if (u.kind === 'soldier' && u.garrison < 0) { u.tx = fx; u.tz = fz; u.threatT = this.time; }
     if (u.downed) { u.bleed += dmg / 90; if (u.bleed >= 1) this.kill(u, by, fx, fz, violent); return; }
     u.hp -= dmg; const p = this.players[u.player]; if (p.human && this.time > this.mi.nextTick) { this.mi.nextTick = this.time + 12; this.emit({ t: 'alert', kind: 'attack', player: u.player, x: u.x, z: u.z }); }

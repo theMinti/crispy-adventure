@@ -28,7 +28,7 @@ export function factory(o: BuildOpts): MapData {
   k.smoothRoads();
 
   // --- noktalar
-  k.point('Batı Kapısı', 49, 77, 8, 0); k.point('Silo Avlusu', 72, 128, 8, 1); k.point('Döküm Meydanı', 98, 93, 9, 2); k.point('Konteyner Sahası', 133, 129, 8, 3); k.point('Ray Makası', 147, 58, 8, 4); k.point('Kömür Rampası', 90, 58, 8, 2);
+  k.point('Batı Kapısı', 49, 77, 8, 0); k.point('Silo Avlusu', 72, 128, 8, 1); k.point('Döküm Meydanı', 98, 93, 9, 2); k.point('Konteyner Sahası', 133, 129, 8, 3); k.point('Ray Makası', 147, 58, 8, 4); k.point('Kömür Rampası', 100.5, 58.5, 8, 2);
 
   // --- yapılar
   const y = { yard: S.Concrete, yardR: 2, fall: 5, nudge: 5 } as const;

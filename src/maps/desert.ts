@@ -29,7 +29,7 @@ export function desert(o: BuildOpts): MapData {
   k.lane(line([[75.2, 42], [75.2, 63]]), 6.2); k.lane(line([[72.4, 95], [72.4, 118]]), 5.4); k.lane(line([[117, 114], [109, 114]]), 6.4); k.smoothRoads();
 
   // --- noktalar
-  k.point('Tuzcu Hanı', 51.5, 56, 8, 0); k.point('Kör Avlular', 71, 117, 8, 1); k.point('Tuz Pazarı', 97, 90, 9, 2); k.point('Palmiyeli Kuyu', 104, 114, 8, 3); k.point('Kuru Geçit', 139, 100, 9, 4); k.point('Kavşak Ocağı', 75, 61, 8, 1); k.point('Beyaz Çanak', 33, 156, 9, 0);
+  k.point('Tuzcu Hanı', 51.5, 56, 8, 0); k.point('Kör Avlular', 71, 117, 8, 1); k.point('Tuz Pazarı', 97, 90, 9, 2); k.point('Palmiyeli Kuyu', 104, 114, 8, 3); k.point('Kuru Geçit', 139, 100, 9, 4); k.point('Kavşak Ocağı', 115, 42, 8, 3); k.point('Beyaz Çanak', 33, 156, 9, 0);
 
   // --- kerpiç kasaba: kaydırılmış avlular, kıvrılan aralıklar
   const y = { yard: null, gap: 2.6, nudge: 5, fall: 4 } as const, C = (x: number, z: number, yaw: number) => k.bld('compound', x, z, yaw, y), H = (x: number, z: number, yaw: number) => k.bld('shop', x, z, yaw, y);
