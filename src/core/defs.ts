@@ -74,7 +74,7 @@ export const VEHICLE: Record<VehicleType, VehicleDef> = {
   ugv: { id: 'ugv', name: 'Patlayıcı Kara Dronu', nameEn: 'Explosive Ground Drone', hp: 120, speed: 5.6, turn: 2.8, radius: 0.7, len: 1.4, wid: 1.0, armor: [0.8, 0.8, 0.8], sight: 26, main: 'ugvbomb', second: null, turret: false, tracked: true },
 };
 /** Askerin aldığı hasarın çarpanı: Batı'nın plaka yeleği korur. Çatışma modunda aynalı maçlarla ayarlandı. */
-export const TOUGH: Record<FactionId, number> = { west: 0.83, east: 1.04, rebel: 0.96 };
+export const TOUGH: Record<FactionId, number> = { west: 0.82, east: 1.03, rebel: 1 };
 export const DRONE: Record<DroneType, { name: string; nameEn: string; hp: number; speed: number; sight: number; alt: number; life: number }> = {
   fpv: { name: 'FPV Dron', nameEn: 'FPV Drone', hp: 14, speed: 19, sight: 26, alt: 9, life: 26 },
   recon: { name: 'Keşif Dronu', nameEn: 'Recon Drone', hp: 30, speed: 13, sight: 48, alt: 24, life: 75 },
