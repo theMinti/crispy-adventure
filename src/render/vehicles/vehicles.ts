@@ -57,12 +57,12 @@ export class VehiclesRenderer implements RenderModule {
   setQuality(q: Quality): void { for (const v of this.list) v.mesh.castShadow = v.vm ? true : q !== 'low'; }
 
   update(ctx: FrameCtx): void {
-    this.frame++; for (const v of this.list) v.n = 0; this.discN = 0; this.glow.begin(); const R = ctx.viewRadius * 1.25 + 14, R2 = R * R;
+    this.frame++; const eye = this.eye; this.eye = -1; for (const v of this.list) v.n = 0; this.discN = 0; this.glow.begin(); const R = ctx.viewRadius * 1.25 + 14, R2 = R * R;
     const U = ctx.sim.units; for (let i = 0; i < U.length; i++) {
       const u = U[i]; if (u.kind === 'soldier') continue; let s = this.st.get(u.id);
       if (!s) { s = this.pool.pop() ?? new St(); s.fresh = true; s.v = this.resolve(u); this.st.set(u.id, s); } s.stamp = this.frame;
       const show = (u.layer === 1) === ctx.underground && (ctx.reveal || ctx.sim.visible(ctx.viewer, u)) && (u.x - ctx.focus.x) ** 2 + (u.z - ctx.focus.z) ** 2 < R2;
-      if (u.kind === 'vehicle') this.vehicle(u, s, ctx, show); else this.drone(u, s, ctx, show); s.fresh = false;
+      if (u.kind === 'vehicle') this.vehicle(u, s, ctx, show); else this.drone(u, s, ctx, show && u.id !== eye); s.fresh = false;
     }
     for (const v of this.list) { const m = v.mesh; m.count = v.n; m.visible = v.n > 0; if (v.n) { m.instanceMatrix.needsUpdate = true; v.buf.needsUpdate = true; } }
     this.discs.count = this.discN; this.discs.visible = this.discN > 0; if (this.discN) this.discs.instanceMatrix.needsUpdate = true; this.glow.end();
@@ -127,6 +127,8 @@ export class VehiclesRenderer implements RenderModule {
     _im.copy(s.m).invert(); s.tp.copy(_p1).applyMatrix4(_im); s.tq.copy(s.q).invert().multiply(_q); if (t > TF + 0.5 && st >= 1) s.done = true;
   }
 
+  /** Kamerası izlenen keşif dronu: gövdesi kendi görüşünü kapatmasın diye çizilmez. */
+  private eye = -1;
   private drone(u: Unit, s: St, ctx: FrameCtx, show: boolean): void {
     const D = s.v.dm!, a = ctx.alpha, x = lerp(u.px, u.x, a), y = lerp(u.py, u.y, a), z = lerp(u.pz, u.z, a), yaw = lerpAngle(u.pyaw, u.yaw, a), dt = Math.min(0.1, ctx.simDt);
     const vx = (u.x - u.px) / TICK, vy = (u.y - u.py) / TICK, vz = (u.z - u.pz) / TICK, c = Math.cos(yaw), n = Math.sin(yaw), vf = vx * c + vz * n, vs = -vx * n + vz * c, fpv = u.type !== 'recon', max = DRONE[fpv ? 'fpv' : 'recon'].speed;
@@ -149,7 +151,7 @@ export class VehiclesRenderer implements RenderModule {
   }
   /** FPV görüşü: kamerayı dronun burnuna, uçuş yönüne koyar (gövde yatışıyla). fov'a dokunmaz. */
   droneCamera(unitId: number, cam: THREE.PerspectiveCamera, _ctx: FrameCtx): boolean {
-    const s = this.st.get(unitId); if (!s || !s.v.dm) return false; const D = s.v.dm; _p.set(D.nose[0] + 0.06, D.nose[1] + 0.03, D.nose[2]).applyMatrix4(s.m); cam.position.copy(_p);
+    const s = this.st.get(unitId); if (!s || !s.v.dm) return false; if (s.v.key !== 'fpv') this.eye = unitId; const D = s.v.dm; _p.set(D.nose[0] + 0.06, D.nose[1] + 0.03, D.nose[2]).applyMatrix4(s.m); cam.position.copy(_p);
     // Bakış, gövde eğimine değil uçuş hattına oturur (dalışta hedefe bakar), ufuk gövdeyle yatar. three kamerası -Z'ye bakar.
     _q.setFromEuler(_e.set(s.roll * 0.8, -s.spd, s.v.key === 'fpv' ? s.acc : -0.45, 'YZX')); _q1.setFromEuler(_e.set(0, -Math.PI / 2, 0, 'XYZ')); cam.quaternion.copy(_q).multiply(_q1); cam.updateMatrixWorld(); return true;
   }

@@ -9,7 +9,7 @@ const p = await b.newPage({ viewport: { width: +w, height: +h } }); p.setDefault
 const log = s => { const n = (seen.get(s) ?? 0) + 1; seen.set(s, n); if (n === 1) console.log(s); };
 p.on('console', m => { if (['error', 'warning'].includes(m.type()) && !/GPU stall|favicon|fonts\.g/.test(m.text())) log(`[${m.type()}] ` + m.text().slice(0, 900)); }); p.on('pageerror', e => log('[pageerror] ' + e.stack?.slice(0, 900)));
 // Yazılımsal GPU'da döngü çekirdekleri doldurmasın: kareler seyrek akar (window.__raf ms), {"run":n} n kareyi elle ve sabit 1/30 sn ile ilerletir.
-await p.addInitScript(() => { window.__raf = 1500; window.requestAnimationFrame = f => setTimeout(() => f(performance.now()), window.__raf); window.cancelAnimationFrame = clearTimeout; });
+await p.mouse.move(+w / 2, +h / 2); await p.addInitScript(() => { window.__raf = 1500; window.requestAnimationFrame = f => setTimeout(() => f(performance.now()), window.__raf); window.cancelAnimationFrame = clearTimeout; });
 const T = Date.now(); let code = 0;
 try {
   await p.goto(base + '/'); await p.waitForFunction(`window.__ready===true||/başlatılamadı/.test(document.getElementById('boot')?.textContent??'')`); if (!await p.evaluate('window.__ready===true')) throw new Error('oyun açılmadı'); console.log('açılış', Date.now() - T, 'ms'); await p.evaluate(q => window.game.updateSettings({ quality: q }), process.env.Q ?? 'high');
