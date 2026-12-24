@@ -69,7 +69,7 @@ export const inkOf = (c: THREE.ColorRepresentation, k = 1) => { const o = new TH
 const deep = (c: THREE.ColorRepresentation) => { const o = new THREE.Color(c); o.getHSL(hsl, THREE.SRGBColorSpace); return '#' + o.setHSL(hsl.s < 0.12 ? 0.44 : hsl.h, Math.max(0.45, Math.min(0.75, hsl.s)), Math.min(0.27, hsl.l), THREE.SRGBColorSpace).getHexString(); };
 const FONT = '"Sansita Swashed", "Georgia", serif';
 /** Yazı tipi geç yüklenirse dokuyu yeniden çizer */
-const whenFont = (draw: () => void, t: THREE.Texture[]) => { draw(); const f = `800 40px "Sansita Swashed"`; if (document.fonts && !document.fonts.check(f)) document.fonts.load(f, 'AaĞğŞşİı').then(r => { if (r.length) { draw(); t.forEach(x => { x.needsUpdate = true; }); } }).catch(() => {}); };
+const whenFont = (draw: () => void, t: THREE.Texture[]) => { draw(); const f = `800 40px "Sansita Swashed"`; if (document.fonts && !document.fonts.check(f, 'AağВаґ')) document.fonts.load(f, 'AaĞğŞşİıВаґєї').then(r => { if (r.length) { draw(); t.forEach(x => { x.needsUpdate = true; }); } }).catch(() => {}); };
 function arcText(g: C2D, s: string, r: number, size: number, maxA: number, up: boolean) {
   const f = (z: number) => { g.font = `800 ${z}px ${FONT}`; return [...s].map(ch => g.measureText(ch).width + z * 0.03); }; let w = f(size), tot = w.reduce((a, b) => a + b, 0); if (tot / r > maxA) { size *= (maxA * r) / tot; w = f(size); tot = w.reduce((a, b) => a + b, 0); }
   g.textAlign = 'center'; g.textBaseline = 'middle'; let a = -tot / r / 2; [...s].forEach((ch, i) => { const m = a + w[i] / r / 2; g.save(); g.rotate(up ? m : -m); g.fillText(ch, 0, up ? -r : r); g.restore(); a += w[i] / r; });
@@ -103,7 +103,7 @@ export function printTex(shop: string, color: string) {
 // ── El yazısı kart: Hershey Script tek çizgi harfleri (veri ve lisans: ../decor/scriptfont.ts) ──
 const MARK: Record<string, (x: number, top: number) => number[][]> = { '\u0308': (x, t) => [[x - 14, t + 18, x - 13, t + 25], [x + 12, t + 20, x + 13, t + 27]], '\u0307': (x, t) => [[x, t + 18, x + 1, t + 25]], '\u0306': (x, t) => [[x - 16, t + 28, x - 6, t + 17, x + 6, t + 18, x + 16, t + 30]], '\u0327': x => [[x - 4, -2, x - 8, -16, x + 6, -22, x + 2, -34, x - 14, -36]], '\u0302': (x, t) => [[x - 14, t + 16, x, t + 28, x + 14, t + 16]] };
 function glyph(ch: string): { w: number; s: number[][] } {
-  if (ch === 'ı') { const g = glyph('i'); return { w: g.w, s: [[...g.s].sort((a, b) => b.length - a.length)[0]] }; } const [b, ...marks] = [...ch.normalize('NFD')], d = SCRIPT[b] ?? SCRIPT['-'] ?? '80|'; const [w, ...st] = d.split('|'); const s = st.filter(Boolean).map(q => (q.match(/-?\d+/g) ?? []).map(Number)); let x0 = 1e9, x1 = -1e9, top = 0; for (const q of s) for (let i = 0; i < q.length; i += 2) { x0 = Math.min(x0, q[i]); x1 = Math.max(x1, q[i]); top = Math.max(top, q[i + 1]); }
+  if (ch === 'ı') { const g = glyph('i'); return { w: g.w, s: [[...g.s].sort((a, b) => b.length - a.length)[0]] }; } const [b, ...marks] = SCRIPT[ch] ? [ch] : [...ch.normalize('NFD')], d = SCRIPT[b] ?? SCRIPT['-'] ?? '80|'; const [w, ...st] = d.split('|'); const s = st.filter(Boolean).map(q => (q.match(/-?\d+/g) ?? []).map(Number)); let x0 = 1e9, x1 = -1e9, top = 0; for (const q of s) for (let i = 0; i < q.length; i += 2) { x0 = Math.min(x0, q[i]); x1 = Math.max(x1, q[i]); top = Math.max(top, q[i + 1]); }
   for (const m of marks) if (MARK[m] && s.length) s.push(...MARK[m]((x0 + x1) / 2, top)); return { w: +w, s };
 }
 export function cardTex(text: string, color: string) {

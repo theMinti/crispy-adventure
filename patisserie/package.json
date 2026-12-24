@@ -10,10 +10,12 @@
     "build:single": "vite build --mode single",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "test": "tsx tools/simtest.ts"
+    "test": "tsx tools/i18n.mjs && tsx tools/simtest.ts && tsx tools/streettest.ts"
   },
   "dependencies": {
     "@fontsource-variable/figtree": "^5.3.1",
+    "@fontsource-variable/onest": "^5.3.2",
+    "@fontsource/lobster": "^5.3.1",
     "@fontsource/sansita-swashed": "^5.3.1",
     "dseg": "^0.46.0",
     "n8ao": "^2.1.2",

@@ -1,7 +1,7 @@
 // Arayüzün 3B'den istedikleri: küçük resimler (boşta sırayla üretilir), ekran izdüşümü, pencere durumu.
 import * as THREE from 'three';
 import type { Decor, GameApi, PackLook, Recipe, ToppingId } from '../core/types'; import type { DecorTool, PanelId, UiHost } from '../ui/kit'; import type { AudioApi } from '../audio';
-import { thumb } from '../render/shared/thumb'; import { createProduct } from '../render/products'; import { createTopping } from '../render/decor'; import { createIngredientProp } from '../render/ingredients'; import { createPack } from '../render/packaging';
+import { getLang } from '../core/i18n'; import { thumb } from '../render/shared/thumb'; import { createProduct } from '../render/products'; import { createTopping } from '../render/decor'; import { createIngredientProp } from '../render/ingredients'; import { createPack } from '../render/packaging';
 export interface HostExtra extends UiHost { tool: DecorTool | null; spinV: number; packLook: PackLook | null; pump(): void; screenOf: UiHost['screen'] }
 export function createHost(api: GameApi, audio: AudioApi): HostExtra {
   const cache = new Map<string, string>(), jobs = new Map<string, () => string>(), cbs: (() => void)[] = [], pcs: ((p: PanelId | null, a?: string) => void)[] = []; let fresh = false;
@@ -9,7 +9,7 @@ export function createHost(api: GameApi, audio: AudioApi): HostExtra {
   const free = (o: THREE.Object3D) => o.traverse(m => { (m as THREE.Mesh).geometry?.dispose?.(); });
   const h: HostExtra = {
     tool: null, spinV: 0, packLook: null, panel: null, sfx: id => audio.play(id),
-    ing: id => ask('i:' + id, () => thumb(createIngredientProp(id), 144, { yaw: 0.35, pitch: 0.38 })),
+    ing: id => ask(`i:${getLang()}:${id}`, () => thumb(createIngredientProp(id), 144, { yaw: 0.35, pitch: 0.38 })),
     product: (r: Recipe, d?: Decor) => ask('p:' + r.id + JSON.stringify(r.look) + (d ? JSON.stringify(d) : ''), () => { const p = createProduct({ form: r.form, ...r.look, stage: 'baked', bake: { brown: r.form === 'cheesecake' ? 0.78 : r.form === 'meringue' ? 0.07 : r.form === 'macaron' ? 0.1 : 0.5, rise: 1, spread: 1, crack: 0.5, sink: 0, set: 1, moisture: 0.55 }, seed: 3 }, d ?? r.decor); const u = thumb(p.group, 256, { yaw: 0.6, pitch: 0.55 }); p.dispose(); return u; }),
     topping: (id: ToppingId) => ask('t:' + id, () => thumb(createTopping(id), 96, { pitch: 0.7 })),
     pack: (l: PackLook) => ask('k:' + JSON.stringify(l), () => { const p = createPack(l, 0, ''); p.setClose(1); const u = thumb(p.group, 192, { yaw: 0.55, pitch: 0.42 }); p.dispose(); free(p.group); return u; }),

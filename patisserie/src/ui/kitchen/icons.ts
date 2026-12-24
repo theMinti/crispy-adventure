@@ -1,6 +1,7 @@
 // Kendi çizimim: 24'lük ızgara, 1.7 kalem, yuvarlak uç. Dolgu yalnız durum taşıyan noktalarda.
 const P: Record<string, string> = {
   check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', close: '<path d="M6 6l12 12M18 6L6 18"/>', plus: '<path d="M12 5v14M5 12h14"/>', minus: '<path d="M5 12h14"/>',
+  blender: '<path d="M9 2.500h6v9a3 3 0 0 1-6 0zM12 14.500V18M8.500 21.500c0-2.300 1.500-3.500 3.500-3.500s3.500 1.200 3.500 3.500zM12 6v2.500"/>',
   scale: '<path d="M4 7h16M6 7c0 3 2.6 5 6 5s6-2 6-5M12 12v2"/><path d="M5 20l1.2-5.2a1 1 0 0 1 1-.8h9.6a1 1 0 0 1 1 .8L19 20z"/><path d="M10 17h4"/>',
   mix: '<path d="M4 11h16a8 8 0 0 1-5 7.400V20H9v-1.600A8 8 0 0 1 4 11z"/><path d="M13 11l5-7"/><path d="M8 11c1-2 3-2 4 0"/>',
   flame: '<path d="M12 3c.5 3.500 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 .2 1.500 1 2 1.600 2C11 9 10.500 6 12 3z"/>',

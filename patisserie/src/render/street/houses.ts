@@ -28,9 +28,11 @@ export function house(k: Kit, o: HouseOpt) {
   roof(b, 0, o.w, H, DP, 0.45 * DP, o.cumba ? 0.95 : 0.5);
 }
 export function opposite(k: Kit) {
-  const H: [number, HouseOpt][] = [[-11, { w: 4.6, floors: 2, wall: 0xb9cfd6, kind: K.clap, trim: 0xf6f0e2, door: 0x7a4a2c, cumba: true }], [-6.3, { w: 4.7, floors: 3, wall: 0xe7b9a4, kind: K.plaster, trim: 0xfaf3e4, shut: 0x5d8a72, door: 0x2f5f70, fl: BLOOM.white }], [-1.5, { w: 5.0, floors: 2, wall: 0xf0d79a, kind: K.clap, trim: 0xfdf7ea, door: 0x2f5a78, cumba: true, shop: 0x2f5a78, fl: BLOOM.geranium }], [3.6, { w: 4.3, floors: 3, wall: 0xc8dbb7, kind: K.plaster, trim: 0xfaf5e8, shut: 0xa0553c, door: 0xa0402f, fl: BLOOM.pink }], [8.0, { w: 5.2, floors: 2, wall: 0xc05f4a, kind: K.clap, trim: 0xf6ead6, door: 0x30503f, cumba: true, fl: BLOOM.white }]];
+  const H: [number, HouseOpt][] = [[-11, { w: 4.6, floors: 2, wall: 0xb9cfd6, kind: K.clap, trim: 0xf6f0e2, door: 0x7a4a2c, cumba: true }], [-6.3, { w: 4.7, floors: 3, wall: 0xe7b9a4, kind: K.plaster, trim: 0xfaf3e4, shut: 0x5d8a72, door: 0x7a2f52, shop: 0x7a2f52, fl: BLOOM.white }], [-1.5, { w: 5.0, floors: 2, wall: 0xf0d79a, kind: K.clap, trim: 0xfdf7ea, door: 0x2f5a78, cumba: true, shop: 0x2f5a78, fl: BLOOM.geranium }], [3.6, { w: 4.3, floors: 3, wall: 0xc8dbb7, kind: K.plaster, trim: 0xfaf5e8, shut: 0xa0553c, door: 0xe0762a, shop: 0xe0762a, fl: BLOOM.pink }], [8.0, { w: 5.2, floors: 2, wall: 0xc05f4a, kind: K.clap, trim: 0xf6ead6, door: 0x30503f, cumba: true, fl: BLOOM.white }]];
   for (const [x, o] of H) { k.b.push(x + o.w, 0, 13.55, Math.PI); house(k, o); k.b.pop(); }
 }
+/** Karşı sıradaki rakip dükkânların tabela yerleri: [rakip, x, genişlik] */
+export const RIVAL_SIGNS: [string, number, number][] = ([['perle', -6.3, 4.7], ['kose', -1.5, 5.0], ['hop', 3.6, 4.3]] as [string, number, number][]).map(([id, x, w]) => [id, x + w - (w * 1.2 + 0.5) / 2, w * 0.8 - 1.0]);
 /** Kapakta (kamera caddede) mutfak gizli: vitrinin arkasındaki geçitten görünen hafif mutfak dekoru */
 export function kitchenSet(b: Builder) {
   const g = 0.16, P: Mat = { r: 0.5, g }, O: Mat = { r: 0.6, g, k: K.wood }, S: Mat = { r: 0.3, m: 0.6, g: 0.1 }, BR: Mat = { r: 0.25, m: 1 };

@@ -1,6 +1,11 @@
 /* "Pastane kutusu": soğuk beyaz karton, şişe yeşili baskı, vişne mühür, tereyağı sarısı vurgu. Tek süs: kalıp kesim (scallop) kenar. */
 @import '@fontsource/sansita-swashed/latin-600.css'; @import '@fontsource/sansita-swashed/latin-ext-600.css'; @import '@fontsource/sansita-swashed/latin-800.css'; @import '@fontsource/sansita-swashed/latin-ext-800.css';
 @import '@fontsource-variable/figtree/index.css';
+/* Kiril: aynı aile adıyla, yalnız kendi harf aralığında. Böylece tuval ve CSS yazıları tek adla çalışır. Kalınlık tanımları Latin yüzlerle birebir aynı olmalı, yoksa tarayıcı birleştirmez. */
+@font-face { font-family: 'Sansita Swashed'; font-weight: 600; font-display: swap; src: url('@fontsource/lobster/files/lobster-cyrillic-400-normal.woff2') format('woff2'); unicode-range: U+0301, U+0400-045F, U+0490-0491, U+2116; }
+@font-face { font-family: 'Sansita Swashed'; font-weight: 700; font-display: swap; src: url('@fontsource/lobster/files/lobster-cyrillic-400-normal.woff2') format('woff2'); unicode-range: U+0301, U+0400-045F, U+0490-0491, U+2116; }
+@font-face { font-family: 'Sansita Swashed'; font-weight: 800; font-display: swap; src: url('@fontsource/lobster/files/lobster-cyrillic-400-normal.woff2') format('woff2'); unicode-range: U+0301, U+0400-045F, U+0490-0491, U+2116; }
+@font-face { font-family: 'Figtree Variable'; font-weight: 300 900; font-display: swap; src: url('@fontsource-variable/onest/files/onest-cyrillic-wght-normal.woff2') format('woff2'); unicode-range: U+0301, U+0400-045F, U+0490-0491, U+2116; }
 @font-face { font-family: 'Seg7'; src: url('dseg/fonts/DSEG7-Classic/DSEG7Classic-Bold.woff2') format('woff2'); font-display: swap; }
 :root {
   --ink: #2b1b2e; --ink-2: #6a5a6c; --ink-3: #9a8d9b; --board: #fbfdf9; --board-2: #eef4ec; --line: #d5e0d3;

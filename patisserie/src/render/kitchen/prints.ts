@@ -1,10 +1,10 @@
 // Tek atlas (1024²): kara tahta, saat kadranı, tarif kartları, çerçeveli çizim. Tek malzeme, tek çizim çağrısı.
-import * as THREE from 'three'; import { tx } from '../../core/i18n';
+import * as THREE from 'three'; import { onLang, tx } from '../../core/i18n';
 export const ATLAS = { board: [0, 0, 640, 760], clock: [640, 0, 384, 384], card1: [640, 384, 192, 256], card2: [832, 384, 192, 256], card3: [640, 640, 192, 256], art: [832, 640, 192, 256] } as const;
 export function printMaterial() {
   const c = document.createElement('canvas'); c.width = c.height = 1024; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const m = new THREE.MeshStandardMaterial({ map: t, roughness: 0.82 }); m.name = 'kitchen:print';
   const draw = () => { paintAtlas(c.getContext('2d')!); t.needsUpdate = true; }; draw();
-  void document.fonts?.load("600 40px 'Sansita Swashed'", 'şığ').then(f => { if (f.length) draw(); }).catch(() => {}); return m;
+  const load = () => void Promise.all([document.fonts?.load("600 40px 'Sansita Swashed'", 'şığВаґї'), document.fonts?.load("600 30px 'Figtree Variable'", 'ıВаґї')]).then(draw, () => {}); load(); onLang(() => { draw(); load(); }); return m;
 }
 /** Atlas bölgesine bakan düzlem (w×h metre) */
 export function printPlane(k: keyof typeof ATLAS, w: number, h: number) { const [x, y, a, b] = ATLAS[k], g = new THREE.PlaneGeometry(w, h), u = g.attributes.uv as THREE.BufferAttribute; for (let i = 0; i < 4; i++) u.setXY(i, (x + 1 + u.getX(i) * (a - 2)) / 1024, 1 - (y + 1 + (1 - u.getY(i)) * (b - 2)) / 1024); return g; }

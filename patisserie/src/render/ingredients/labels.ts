@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import '@fontsource/sansita-swashed/latin-800.css'; import '@fontsource/sansita-swashed/latin-ext-800.css'; import '@fontsource-variable/figtree/index.css';
-import { ING } from '../../data/ingredients';
+import { ING } from '../../data/ingredients'; import { grams, onLang, tx as tr } from '../../core/i18n';
 import { hash, mulberry } from '../../core/rng';
 // "Dükkân etiketi": beyaz karton, kalıp kesim (scallop) kenar, şişe yeşili baskı, vişne mühür. Renk ve desen kategoriden, çizim malzemeden gelir.
 type C = CanvasRenderingContext2D;
@@ -52,8 +52,8 @@ const ICON: Record<string, (c: C) => void> = {
   banana: c => { P(c, 'M-30 -30C-28 10 0 34 38 24C40 18 38 14 34 14C8 16 -12 0 -20 -32Z', '#ffd93b'); P(c, 'M-26 -24C-20 6 4 26 36 19', null, '#c99a14'); P(c, 'M-31 -30L-32 -40L-23 -41L-20 -32Z', '#7a5a1c'); }, ladyfinger: c => { for (const x of [-22, 0, 22]) { P(c, `M${x - 9} -26C${x - 9} -38 ${x + 9} -38 ${x + 9} -26L${x + 9} 26C${x + 9} 38 ${x - 9} 38 ${x - 9} 26Z`, '#efc27c'); c.fillStyle = '#ffffff'; for (let i = 0; i < 6; i++) { c.beginPath(); c.arc(x - 5 + ((i * 7) % 11), -24 + i * 9.5, 1.7, 0, 7); c.fill(); } } },
   water: c => { drop(c, 0, -4, 1.1, '#8fd0e0'); P(c, 'M-36 38C-26 30 -14 46 0 38C14 30 26 46 36 38', null, '#3f86ab'); }, 'food-color': c => { drop(c, -18, 8, 0.8, '#e4447c'); drop(c, 18, 8, 0.8, '#3fa7c9'); drop(c, 0, -14, 0.8, '#ffc933'); },
 };
-export const splitName = (id: string): [string, string] => { const m = /^(.*?)\s*\((.*)\)$/.exec(ING[id]?.name.tr ?? id); return m ? [m[1], m[2]] : [ING[id]?.name.tr ?? id, '']; };
-const kg = (g: number) => (g >= 1000 ? `${String(g / 1000).replace('.', ',')} kg` : `${g} g`);
+export const splitName = (id: string): [string, string] => { const n = ING[id] ? tr(ING[id].name) : id, m = /^(.*?)\s*\((.*)\)$/.exec(n); return m ? [m[1], m[2]] : [n, '']; };
+const kg = grams, brand = () => tr('Vanilya Sokağı', 'Vanilla Street').toLocaleUpperCase(tr('tr', 'en') === 'tr' ? 'tr' : 'uk');
 function scallop(c: C, x: number, y: number, w: number, h: number, r: number) { const nx = Math.max(3, Math.round(w / r / 1.9)), ny = Math.max(3, Math.round(h / r / 1.9)), sx = w / nx, sy = h / ny; c.beginPath(); c.moveTo(x, y); for (let i = 0; i < nx; i++) c.quadraticCurveTo(x + (i + 0.5) * sx, y - r * 0.9, x + (i + 1) * sx, y); for (let i = 0; i < ny; i++) c.quadraticCurveTo(x + w + r * 0.9, y + (i + 0.5) * sy, x + w, y + (i + 1) * sy); for (let i = nx; i > 0; i--) c.quadraticCurveTo(x + (i - 0.5) * sx, y + h + r * 0.9, x + (i - 1) * sx, y + h); for (let i = ny; i > 0; i--) c.quadraticCurveTo(x - r * 0.9, y + (i - 0.5) * sy, x, y + (i - 1) * sy); c.closePath(); }
 export function pattern(c: C, x: number, y: number, w: number, h: number, id: string, s: number, strong = false) {
   const k = catOf(id); c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip(); c.fillStyle = strong ? k.c : k.soft; c.fillRect(x, y, w, h); c.fillStyle = c.strokeStyle = strong ? '#ffffff' : k.c; c.globalAlpha = strong ? 0.3 : 0.2; c.lineWidth = s * 0.16; const nx = Math.ceil(w / s) + 1, ny = Math.ceil(h / s) + 1;
@@ -75,18 +75,19 @@ export function card(c: C, x: number, y: number, w: number, h: number, id: strin
   // ad
   c.fillStyle = INK; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; const tx = land ? x + w * 0.67 : x + w / 2, tw = land ? w * 0.54 : w * 0.82; const words = n1.split(' '), two = words.length > 1 && n1.length > (land ? 9 : 10); const lines = two ? [words.slice(0, Math.ceil(words.length / 2)).join(' '), words.slice(Math.ceil(words.length / 2)).join(' ')] : [n1];
   const max = land ? h * (two ? 0.27 : 0.36) : h * (two ? 0.135 : 0.19); const sz = Math.min(...lines.map(t => fit(c, t, tw, max, DISPLAY))); c.font = `800 ${sz}px ${DISPLAY}`; let ty = land ? y + h * (two ? 0.4 : 0.53) : y + h * (two ? 0.7 : n2 ? 0.725 : 0.755); for (const t of lines) { c.fillText(t, tx, ty); ty += sz * 0.98; }
-  const small = land ? h * 0.1 : h * 0.054; if (n2) { c.fillStyle = k.c; fit(c, n2, tw, small * 1.25, BODY, 700); c.fillText(n2, tx, ty - sz * 0.98 + small * 1.7); } c.fillStyle = INK; c.globalAlpha = 0.8; fit(c, 'VANİLYA SOKAĞI', tw * 0.8, small * 0.86, BODY, 700); c.fillText('VANİLYA SOKAĞI', tx, land ? y + h * 0.83 : y + h * 0.872); c.globalAlpha = 1;
+  const small = land ? h * 0.1 : h * 0.054; if (n2) { c.fillStyle = k.c; fit(c, n2, tw, small * 1.25, BODY, 700); c.fillText(n2, tx, ty - sz * 0.98 + small * 1.7); } c.fillStyle = INK; c.globalAlpha = 0.8; fit(c, brand(), tw * 0.8, small * 0.86, BODY, 700); c.fillText(brand(), tx, land ? y + h * 0.83 : y + h * 0.872); c.globalAlpha = 1;
   // mühür
   if (o.seal !== false && ING[id]) { const sr = (land ? h * 0.15 : w * 0.115), sx = land ? x + w * 0.9 : x + w * 0.83, sy = land ? y + h * 0.2 : y + h * 0.185; c.beginPath(); for (let i = 0; i <= 28; i++) { const a = (i / 28) * 6.2832, q = sr * (i % 2 ? 0.9 : 1.04); c.lineTo(sx + Math.cos(a) * q, sy + Math.sin(a) * q); } c.fillStyle = '#d6233f'; c.fill(); c.fillStyle = '#fff'; fit(c, kg(ING[id].pack), sr * 1.6, sr * 0.72, BODY, 800); c.fillText(kg(ING[id].pack), sx, sy + sr * 0.26); }
   c.restore();
 }
 // ── dokular ──
-const cache = new Map<string, THREE.CanvasTexture>(), redraw: (() => void)[] = []; let ready = false;
+const cache = new Map<string, THREE.CanvasTexture>(), redraw: (() => void)[] = [];
 export function tex(key: string, w: number, h: number, draw: (c: C, w: number, h: number) => void): THREE.CanvasTexture {
-  let t = cache.get(key); if (t) return t; const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const c = cv.getContext('2d')!; t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const go = () => { c.clearRect(0, 0, w, h); draw(c, w, h); t!.needsUpdate = true; }; go(); if (!ready) redraw.push(go); cache.set(key, t); return t;
+  let t = cache.get(key); if (t) return t; const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const c = cv.getContext('2d')!; t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const go = () => { c.clearRect(0, 0, w, h); draw(c, w, h); t!.needsUpdate = true; }; go(); redraw.push(go); cache.set(key, t); return t;
 }
 /** Yazı tipi gelince etiketler yeniden çizilir; küçük resim üretmeden önce beklenebilir */
-export const labelsReady: Promise<void> = Promise.all([document.fonts.load('800 40px "Sansita Swashed"', 'Aa'), document.fonts.load('800 40px "Sansita Swashed"', 'ğşıİ'), document.fonts.load('700 20px "Figtree Variable"', 'Aa'), document.fonts.load('700 20px "Figtree Variable"', 'ğşıİ')]).then(() => { ready = true; for (const f of redraw) f(); redraw.length = 0; }, () => { ready = true; });
+const loadAll = (): Promise<void> => Promise.all([document.fonts.load('800 40px "Sansita Swashed"', 'Ваґєї'), document.fonts.load('700 20px "Figtree Variable"', 'Ваґєї'), document.fonts.load('800 40px "Sansita Swashed"', 'Aa'), document.fonts.load('800 40px "Sansita Swashed"', 'ğşıİ'), document.fonts.load('700 20px "Figtree Variable"', 'Aa'), document.fonts.load('700 20px "Figtree Variable"', 'ğşıİ')]).then(() => { for (const f of redraw) f(); }, () => {});
+export const labelsReady: Promise<void> = loadAll(); onLang(() => { for (const f of redraw) f(); void loadAll(); });
 export const labelTex = (id: string, land = false) => tex(`l:${id}:${land}`, land ? 384 : 288, land ? 240 : 352, (c, w, h) => card(c, 4, 4, w - 8, h - 8, id, { flat: true }));
 /** Kraft kâğıt lekesi */
 export function kraft(c: C, x: number, y: number, w: number, h: number, base: string, seed: string, a = 0.05) { c.fillStyle = base; c.fillRect(x, y, w, h); const r = mulberry(hash(seed)); for (let i = 0; i < (w * h) / 90; i++) { c.fillStyle = r() < 0.5 ? `rgba(70,35,10,${a * r()})` : `rgba(255,250,235,${a * 1.4 * r()})`; const l = 2 + r() * 7; c.fillRect(x + r() * w, y + r() * h, l, 0.8 + r()); } }

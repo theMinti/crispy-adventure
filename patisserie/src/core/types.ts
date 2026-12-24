@@ -1,5 +1,5 @@
 import type { L, Lang } from './i18n';
-import type { Allergen } from '../data/ingredients';
+import type { Allergen } from '../data/ingredients'; import type { GearId } from '../data/gear';
 // ───────────── Reçete ─────────────
 export type FormId = 'cookie' | 'cupcake' | 'cheesecake' | 'brownie' | 'loaf' | 'tart' | 'round-cake' | 'revani' | 'lava' | 'tiramisu' | 'macaron' | 'croissant' | 'eclair' | 'cinnamon-roll' | 'pogaca' | 'meringue';
 export type BaseKind = 'cookie' | 'sponge' | 'cheesecake' | 'brownie' | 'loafcake' | 'enriched' | 'shortcrust' | 'choux' | 'semolina' | 'meringue' | 'cream-dessert' | 'macaron' | 'laminated';
@@ -52,16 +52,30 @@ export interface PackSpec { id: PackKind; name: L; cost: number; /** en çok par
 export type Service = 'dinein' | 'takeaway' | 'pickup' | 'delivery' | 'gift';
 export interface OrderLine { recipeId: string; qty: number; whole?: boolean }
 export type OrderStatus = 'asking' | 'accepted' | 'packing' | 'ready' | 'served' | 'lost';
-export interface Order { id: number; customer: CustomerSpec; customerId?: number; service: Service; lines: OrderLine[]; /** müşterinin sözü */ say: L; note?: L; avoid?: Allergen; placedAt: number; /** gün*1440+dakika */ dueAt: number; status: OrderStatus; pack?: PackLook; total: number; tip: number; rating?: number; comment?: L; patience: number }
+export interface Order { id: number; customer: CustomerSpec; customerId?: number; service: Service; lines: OrderLine[]; /** müşterinin sözü */ say: L; note?: L; avoid?: Allergen; placedAt: number; /** gün*1440+dakika */ dueAt: number; status: OrderStatus; pack?: PackLook; total: number; tip: number; rating?: number; comment?: L; patience: number; /** yanına kahve */ coffee?: { n: number; price: number; cost: number }; regular?: boolean }
 export interface CustomerSpec { seed: number; name: string; kind: 'adult' | 'child' | 'elder' | 'courier'; mood: number }
 export interface DisplayItem { recipeId: string; count: number; quality: number; madeAt: number; decor: Decor; bake?: BakeState }
 export interface MenuEntry { recipeId: string; price: number; active: boolean }
 export interface OvenState { on: boolean; setC: number; tempC: number; fan: boolean; light: boolean; doorOpen: boolean; slots: (number | null)[]; /** kalan dk; -1 kapalı */ timer: number }
 export interface MixerState { on: boolean; speed: number; tool: ToolId }
 export interface StoveState { power: number; stirring: boolean }
-export interface Upgrades { ovenDecks: number; bigMixer: boolean; secondFridge: boolean; apprentice: boolean; terrace: boolean }
-export interface DayLedger { day: number; revenue: number; tips: number; cogs: number; packaging: number; labor: number; rent: number; energy: number; waste: number; commission: number; purchases: number; served: number; lost: number; sold: Record<string, { qty: number; revenue: number; cost: number }>; ratings: number[] }
-export interface Settings { lang: Lang; music: number; sfx: number; quality: 'low' | 'med' | 'high'; calm: boolean; currency: '₺' | '€' | '$' }
+/** Kademeler data/gear.ts içinde. Sayı: 0 yok, 1.. kademe */
+export interface Upgrades { mixer: number; blender: number; oven: number; scale: number; showcase: number; coffee: number; ovenDecks: number; secondFridge: boolean; apprentice: boolean; terrace: boolean }
+// ───────────── Yorumlar ve rakipler ─────────────
+export type Aspect = 'taste' | 'price' | 'pack' | 'wait';
+export type ReplyKind = 'thanks' | 'sorry' | 'explain' | 'gift';
+export interface Review { id: number; day: number; clock: number; name: string; stars: number; text: L[]; recipeId: string; /** 0..1 */ asp: Record<Aspect, number>; /** şikâyetin konusu; yoksa memnun */ gripe?: Aspect; regular?: boolean; seen?: boolean; reply?: ReplyKind; /** müşterinin cevaba karşılığı */ after?: L; was?: number }
+export interface Regular { seed: number; name: string; kind: CustomerSpec['kind']; visits: number; love: string }
+/** price: sokak ortalamasına oran; today: bugünkü müşteri */
+export interface Rival { id: string; price: number; quality: number; look: number; service: number; rep: number; hype: number; cups: number; today: number; sale?: { recipeId: string; off: number }; shut?: boolean; /** arkadaş kodundan gelen dükkân */ friend?: { shop: string; owner: string; level: number } }
+export interface LeagueRow { id: string; customers: number; rating: number; price: number; score: number }
+export interface League { /** sezonun ilk günü */ from: number; total: Record<string, number>; last: { day: number; rows: LeagueRow[] } | null; cups: number; /** son biten sezon */ done?: { rank: number; prize: number; winner: string; day: number } }
+export interface ContestRow { id: string; taste: number; look: number; value: number; score: number }
+export interface Contest { day: number; recipeId: string; entry?: { quality: number; look: number; price: number }; rows?: ContestRow[]; prize?: number }
+export interface News { day: number; text: L; tone: 'info' | 'good' | 'warn'; who?: string }
+export type PromoKind = 'tasting' | 'photo';
+export interface DayLedger { day: number; revenue: number; tips: number; cogs: number; packaging: number; labor: number; rent: number; energy: number; waste: number; commission: number; purchases: number; served: number; lost: number; sold: Record<string, { qty: number; revenue: number; cost: number }>; ratings: number[]; coffee?: { qty: number; revenue: number; cost: number }; promo?: number }
+export interface Settings { lang: Lang; music: number; sfx: number; quality: 'low' | 'med' | 'high'; calm: boolean; currency: '₺' | '€' | '$' | '₴' }
 /** Dükkânın gerçek maliyetleri: oyuncu kendi dükkânına göre değiştirir */
 export interface CostBook { ing: Record<string, number>; hourly: number; rentDay: number; kwh: number; packs: Partial<Record<PackKind, number>>; targetFoodCost: number; courierPct: number; vatPct: number }
 export type StationId = 'title' | 'shop' | 'display' | 'bench' | 'mixer' | 'stove' | 'oven' | 'fridge' | 'rack' | 'decor' | 'pack' | 'office' | 'overview';
@@ -72,6 +86,7 @@ export interface GameState {
   station: StationId; stock: Record<string, number>; packStock: Record<PackKind, number>; recipes: Recipe[]; menu: MenuEntry[]; mastery: Record<string, number>;
   batches: Batch[]; active: number | null; pouring: string | null; scaleG: number; oven: OvenState; mixer: MixerState; stove: StoveState;
   orders: Order[]; activeOrder: number | null; display: (DisplayItem | null)[]; upgrades: Upgrades; ledger: DayLedger; history: DayLedger[]; costs: CostBook; settings: Settings; tutorial: number; lessons: string[];
+  reviews: Review[]; regulars: Regular[]; rivals: Rival[]; league: League; contest: Contest | null; news: News[]; promo: { kind: PromoKind; until: number } | null;
 }
 // ───────────── Hesaplar ─────────────
 export interface CostBreakdown { ingredients: { id: string; g: number; cost: number }[]; food: number; packaging: number; labor: number; energy: number; overhead: number; waste: number; /** porsiyon başı toplam */ perUnit: number; foodPerUnit: number; batch: number; units: number }
@@ -82,7 +97,7 @@ export interface Analysis { totalG: number; flourG: number; hydration: number; s
 export type Toast = { id: number; text: L; tone: 'info' | 'good' | 'warn' | 'bad'; icon?: string };
 export type GameEvent =
   | { e: 'toast'; toast: Toast } | { e: 'stepDone'; batch: number; line?: ScoreLine } | { e: 'batchDone'; batch: number; quality: number } | { e: 'ovenDing' } | { e: 'burning'; batch: number }
-  | { e: 'customerIn'; order: number } | { e: 'served'; order: number; rating: number; total: number; tip: number } | { e: 'lost'; order: number } | { e: 'money'; delta: number } | { e: 'levelUp'; level: number }
+  | { e: 'customerIn'; order: number } | { e: 'served'; order: number; rating: number; total: number; tip: number } | { e: 'review'; id: number; order: number } | { e: 'blend'; sec: number } | { e: 'contest' } | { e: 'lost'; order: number } | { e: 'money'; delta: number } | { e: 'levelUp'; level: number }
   | { e: 'dayEnd' } | { e: 'station'; to: StationId } | { e: 'pour'; ing: string; on: boolean } | { e: 'egg'; ing: string } | { e: 'portion'; g: number } | { e: 'fold'; n: number } | { e: 'overmix'; batch: number } | { e: 'lesson'; id: string } | { e: 'ui'; id: string };
 // ───────────── Oyun arayüzü (UI + 3B bunu kullanır; durum salt okunur) ─────────────
 export interface GameApi {
@@ -99,13 +114,15 @@ export interface GameApi {
   // tartı
   pourStart(ing: string): void; pourStop(): void; /** kaşıkla geri al */ scoopBack(ing: string, g: number): void; addExact(ing: string): void; weighAll(): void; target(ing: string): number; current(ing: string): number;
   /** elle bitirilen adımlar (tartı, karıştırma, ocak, soğutma…) */ finishStep(): void; canFinish(): boolean;
-  mixer(p: Partial<MixerState>): void; stove(p: Partial<StoveState>): void; fold(precision: number): void; portion(g: number): void; portionAll(): void;
+  /** el blenderi: bu adımda işe yarar mı, kullanıldı mı */ canBlend(): 'yes' | 'used' | 'no'; blend(): void; mixer(p: Partial<MixerState>): void; stove(p: Partial<StoveState>): void; fold(precision: number): void; portion(g: number): void; portionAll(): void;
   sendTo(where: RestPlace): void; takeOut(id: number): void;
   oven(p: Partial<Pick<OvenState, 'on' | 'setC' | 'fan' | 'light' | 'doorOpen' | 'timer'>>): void; ovenLoad(slot: number): void; ovenUnload(slot: number): void; /** kürdan / termometre */ probe(batch: number): { coreC: number; say: L; ready: number };
   setDecor(p: Partial<Decor>): void; addStroke(s: Stroke): void; addPlaced(p: Placed): void; undoDecor(): void; finishDecor(): void;
   // dükkân
   accept(order: number): void; decline(order: number): void; focusOrder(order: number | null): void; canServe(order: number): { ok: boolean; missing: OrderLine[] }; serve(order: number, pack: PackLook): void;
-  buy(ing: string, packs: number): void; buyPack(kind: PackKind, n: number): void; buyUpgrade(k: keyof Upgrades): void; upgradePrice(k: keyof Upgrades): number;
+  buy(ing: string, packs: number): void; buyPack(kind: PackKind, n: number): void; buyUpgrade(k: GearId): void; upgradePrice(k: GearId): number; /** bir sonraki kademenin günlük tahmini getirisi (₺); bilinmiyorsa 0 */ upgradeGain(k: GearId): number;
+  /** yoruma cevap */ reply(review: number, kind: ReplyKind): void; giftCost(review: number): number; seeReviews(): void;
+  /** rakipler */ promote(k: PromoKind): void; promoPrice(k: PromoKind): number; enterContest(): void; /** yarışmaya girecek vitrin gözü */ contestSlot(): number; shopCode(): string; addFriend(code: string): 'ok' | 'bad' | 'self' | 'full'; dropFriend(id: string): void; rivalPrices(recipeId: string): { id: string; price: number; sale: boolean }[];
   setPrice(recipeId: string, price: number): void; setMenu(recipeId: string, active: boolean): void; setCosts(p: Partial<CostBook>): void; cost(recipeId: string, pack?: PackKind): CostBreakdown; advice(recipeId: string, price?: number): PriceAdvice;
   /** şu an ne yapmalı */ hint(): L; discardDisplay(slot: number): void; readLesson(id: string): void;
 }

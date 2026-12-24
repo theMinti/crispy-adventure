@@ -82,3 +82,6 @@ export const stepMin = (st?: Step) => (st && 'min' in st ? st.min : 0);
 export function stars(q: number, size = 18): HTMLElement { const n = clamp(q) * 5, w = h('span', { class: 'stars', role: 'img', 'aria-label': tx(`5 üzerinden ${num(n, 1)}`, `${num(n, 1)} out of 5`) }); for (let i = 0; i < 5; i++) { const f = h('span', { class: 'kst-f' }, icon('star', size)); f.style.width = clamp(n - i) * 100 + '%'; w.append(h('span', { class: 'kst' }, icon('star', size), f)); } return w; }
 /** 3B kameranın boş alanı (px): yan sütunlar düşülmüş. Ana oturum kadrajı buna göre kaydırabilir. */
 export function kitchenInsets(w = innerWidth) { const narrow = w <= 760, side = narrow ? 0 : clamp(w * 0.2, 224, 312) + 24; return { left: side, right: side, top: 64, bottom: 76 }; }
+
+/** El blenderi düğmesi: yalnız alet varsa ve bu adımda işe yarıyorsa görünür */
+export function blendBtn(c: Ctx): { el: HTMLElement; upd(): void } { const el = h('button', { type: 'button', class: 'btn', title: tx('Topakları alır, kesilen kremayı toparlar', 'Clears lumps and rescues a split cream'), on: { click: () => { c.api.blend(); } } }, icon('blender', 18), h('span', { class: 'bl' })); return { el, upd() { const k = c.api.canBlend(); show(el, k !== 'no'); setDis(el, k !== 'yes'); setLabel(el, k === 'used' ? tx('Blenderdan geçti', 'Blended') : tx('Blenderla', 'Blend smooth')); } }; }

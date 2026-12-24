@@ -3,7 +3,7 @@ import type { Batch, Step } from '../../core/types';
 import { type Ctx, type View, h, setText, icon, tx, num, grams, btn, approach, lcd, segNum, holdable, setCls, setStyle, setDis, show, clamp } from './common';
 export function shapeView(c: Ctx, b: Batch, st: Extract<Step, { k: 'shape' }>): View {
   const { api } = c, r = api.recipe(b.recipeId), n = Math.max(1, Math.ceil(r.pieces * b.scale)), T = st.gEach, mold = r.pieces === 1; let g = 0, on = false, last = 0;
-  const G = lcd('8888', 'g', 'big'), ap = approach(), name = h('strong', { class: 'display' }), dev = h('span', { class: 'tag' }), dots = h('div', { class: 'sh-dots', role: 'img', 'aria-label': tx('Tepsideki parçalar', 'Pieces on the tray') }), avg = h('small');
+  const G = lcd('8888', tx('g'), 'big'), ap = approach(), name = h('strong', { class: 'display' }), dev = h('span', { class: 'tag' }), dots = h('div', { class: 'sh-dots', role: 'img', 'aria-label': tx('Tepsideki parçalar', 'Pieces on the tray') }), avg = h('small');
   const fill = h('button', { class: 'btn primary hold', type: 'button' }, icon(mold ? 'cake' : 'dough', 22), h('span', { class: 'bl' }, mold ? tx('Basılı tut, kalıba dök', 'Hold to fill the tin') : tx('Basılı tut, hamur al', 'Hold to scoop')), h('kbd', {}, tx('Boşluk', 'Space')));
   const hold = holdable(fill, () => { if (b.pieces.length >= n) return; on = true; g = 0; last = 0; }, () => { if (!on) return; on = false; if (g > T * 0.08) { last = g; c.host.sfx('plop'); api.portion(Math.round(g * 10) / 10); } g = 0; upd(); });
   const each = btn(c, 'sm', mold ? tx('Tam ölçüyle dök', 'Fill to the mark') : tx('Hepsini eşit böl', 'Portion evenly'), () => api.portionAll(), 'all', 'plop');

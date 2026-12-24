@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { ING } from '../../data/ingredients';
-import { hash, lerp, mulberry, smooth } from '../../core/rng';
+import { hash, lerp, mulberry, smooth } from '../../core/rng'; import { tx } from '../../core/i18n';
 import { lathe, merge, rbox, roundProfile } from '../shared/geo';
 import { COL, foodMat, glassTint } from './mats';
 import { card, catOf, kraft, pattern } from './labels';
@@ -55,7 +55,7 @@ export function carton(id: string): Parts {
   const mat = print(`carton:${id}`, 512, 768, (c, w, H) => {
     const y0 = H * (1 - FH); c.fillStyle = '#fbfcf8'; c.fillRect(0, 0, w, H); c.fillStyle = main; c.fillRect(0, 0, w, y0 + 4); for (let i = 0; i < 12; i++) { c.beginPath(); c.arc((i + 0.5) * (w / 12), y0 + 3, w / 24, 0, Math.PI); c.fill(); }
     const wave = (x: number, y: number, al: number) => { c.globalAlpha = al; c.beginPath(); c.moveTo(x, H); for (let i = 0; i <= 40; i++) c.lineTo(x + (256 * i) / 40, y + Math.sin((i / 40) * TAU) * 14); c.lineTo(x + 256, H); c.fill(); c.globalAlpha = 1; }; for (const x of [0, 256]) { wave(x, H * 0.7, 0.35); wave(x, H * 0.77, 1); }
-    card(c, 18, y0 + 58, 220, 276, id); c.save(); c.translate(384, y0 + 190); c.rotate(-Math.PI / 2); c.textAlign = 'center'; c.font = '800 46px "Sansita Swashed", serif'; c.fillText(cream ? '%35 yağlı' : 'Günlük', 0, 16); c.restore(); }, 0.42, DS);
+    card(c, 18, y0 + 58, 220, 276, id); c.save(); c.translate(384, y0 + 190); c.rotate(-Math.PI / 2); c.textAlign = 'center'; c.font = '800 46px "Sansita Swashed", serif'; c.fillText(cream ? tx('%35 yağlı', '35% fat') : tx('Günlük', 'Fresh daily'), 0, 16); c.restore(); }, 0.42, DS);
   const milk = new THREE.PlaneGeometry(2 * a - 0.002, 2 * a - 0.002).rotateX(-Math.PI / 2).translate(0, h, 0); milk.deleteAttribute('uv'); return { body: [M(g, mat), M(milk, pourMat(id), false)], mouth: [T[0], T[1], 0], tilt: 1.12 };
 }
 export function bottle(id: string): Parts {

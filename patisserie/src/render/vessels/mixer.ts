@@ -61,14 +61,18 @@ export function buildMixer(vessel: VesselX): MixerModel {
   let st = { on: false, speed: 0, tool: 'paddle' as ToolId, headUp: false }, up = 0, w = 0, kn = 0, th = 0.6, ps = 0, phase = 0, fold = 0, first = true; const local = new THREE.Vector3();
   const show = (t: ToolId) => { if (t !== 'spatula' && !tools[t]) { const m = mesh(toolGeo(t), t === 'whisk' ? chrome : steelMat()); m.position.y = -TY; spinG.add(m); m.name = 'mixer:tool'; tools[t] = m; } for (const k of Object.keys(tools) as ToolId[]) tools[k]!.visible = k === t; };
   show('paddle'); vessel.setTool('paddle', true);
+  // kademe: gövde rengi köşe renginde durur; ilk seferde hangi köşelerin gövde olduğu işaretlenir
+  let tier = 2; const green = new THREE.Color(GREEN), LOOK = [{ c: '#d8cfb2', r: 0.78, k: 0, m: 0, cr: 0.42 }, { c: GREEN, r: 0.42, k: 1, m: 0, cr: 0.13 }, { c: '#a3182f', r: 0.34, k: 1, m: 0.15, cr: 0.1 }, { c: '#c9764c', r: 0.24, k: 1, m: 0.92, cr: 0.08 }];
+  const painted = [bodyM, headM].map(o => { const a = o.geometry.attributes.color as THREE.BufferAttribute, on: number[] = []; for (let i = 0; i < a.count; i++) if (Math.abs(a.getX(i) - green.r) + Math.abs(a.getY(i) - green.g) + Math.abs(a.getZ(i) - green.b) < 0.004) on.push(i); return { a, on }; });
+  function setTier(n: number) { if (n === tier) return; tier = n; const q = LOOK[Math.max(0, Math.min(3, n - 1))], c = new THREE.Color(q.c); for (const { a, on } of painted) { for (const i of on) a.setXYZ(i, c.r, c.g, c.b); a.needsUpdate = true; } enamel.roughness = q.r; enamel.clearcoat = q.k; enamel.metalness = q.m; chrome.roughness = q.cr; }
   return {
-    group, vessel, pick,
+    group, vessel, pick, setTier,
     set(o) { if (o.tool !== st.tool || first) { show(o.tool); vessel.setTool(o.tool, o.tool !== 'spatula'); } const wasUp = st.headUp || st.tool === 'spatula', nowUp = o.headUp || o.tool === 'spatula'; if (nowUp && !wasUp && !first && st.tool !== 'spatula') vessel.lift(Math.cos(th) * OR, -Math.sin(th) * OR); st = { ...o }; if (first) { up = nowUp ? 1 : 0; first = false; } },
     update(ctx) {
       const dt = Math.min(ctx.dt, 0.1), wantUp = st.headUp || st.tool === 'spatula' ? 1 : 0, run = st.on && !wantUp && up < 0.06; up = damp(up, wantUp, 5.5, dt); const e = up * up * (3 - 2 * up); head.rotation.x = -0.80 * e;
       // hız 1..8 → gezegen turu 0.6..2.6 tur/sn; takım ters yöne ~2.4 kat döner
       const target = run ? (0.45 + 0.27 * Math.max(0.5, st.speed)) * Math.PI * 2 : 0; w = damp(w, target, run ? 3.5 : 5, dt); th += w * dt; ps -= w * dt * 2.4; orbit.rotation.y = th; spinG.rotation.y = ps - th; kn = damp(kn, st.on ? st.speed : 0, 9, dt); knob.rotation.x = -2.2 + (Math.min(8, kn) / 8) * 4.4;
-      phase += dt * w * 2; const shake = Math.min(1, w / 14) * 0.0005; head.position.y = HY + Math.sin(phase * 3.1) * shake; vessel.group.position.x = Math.sin(phase * 2.3) * shake;
+      phase += dt * w * 2; const shake = Math.min(1, w / 14) * (tier === 1 ? 0.0016 : tier === 4 ? 0.0002 : 0.0005); head.position.y = HY + Math.sin(phase * 3.1) * shake; vessel.group.position.x = Math.sin(phase * 2.3) * shake;
       if (w > 0.4 && st.tool !== 'spatula' && up < 0.15) { local.set(Math.cos(th) * OR, 0, -Math.sin(th) * OR); vessel.stir(Math.atan2(local.z, local.x), OR + 0.012 * Math.sin(ps * 0.5), Math.min(1, 0.25 + w / 18)); }
       if (st.tool === 'spatula' && st.on) { fold += dt * (1.6 + 0.35 * st.speed); vessel.stir(fold, 0.045 + 0.022 * Math.sin(fold * 0.37), 0.55); } // elle katlama
       const u = vessel.uniforms, stick = vessel.style.stiff * smooth(0.15, 0.6, u.uHomog.value) * (vessel.style.total > 20 ? 1 : 0), hookBall = st.tool === 'hook'; cling.visible = stick > 0.22 && st.tool !== 'spatula' && !hookBall; if (cling.visible) { const wh = st.tool === 'whisk'; (ballU.uBall.value as THREE.Vector4).set(0.035, 0.35 + 0.45 * u.uAir.value, 0, 0); cling.position.set(0, -TY + (wh ? 0.026 : 0.030), 0); const k = 0.65 + 0.35 * stick; if (wh) cling.scale.set(k, 0.9 * k, k); else cling.scale.set(k, 0.8 * k, 0.26 * k); }

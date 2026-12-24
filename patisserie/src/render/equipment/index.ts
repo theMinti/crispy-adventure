@@ -4,4 +4,4 @@ export { createFridge } from './fridge';
 export { createStove } from './stove';
 export { createScale, createRack, createTurntable } from './small';
 export { createPan, sheetCapacity } from './pans';
-export { createHandTool } from './tools';
+export { createHandTool } from './tools'; export { createBlender, createCoffee, createDock } from './gear';
