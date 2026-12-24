@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Vanilya Sokağı</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Vanilya Sokağı: gerçek gramajla tart, karıştır, pişir, süsle, paketle ve kendi pastaneni yönet. Ticari olmayan bir demo.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M4 13a12 9 0 0 1 24 0z' fill='%23f7b9c8'/%3E%3Cpath d='M6 15h20l-3 13H9z' fill='%231f5b4c'/%3E%3Ccircle cx='16' cy='5' r='3' fill='%23d6233f'/%3E%3C/svg%3E">
+<style>
+html,body{margin:0;height:100%;background:#1f5b4c;color:#fbfdf9;overflow:hidden;overscroll-behavior:none;-webkit-user-select:none;user-select:none;font:500 16px/1.5 system-ui,sans-serif}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block;outline:0;touch-action:none}
+#boot{position:fixed;inset:0;display:grid;place-content:center;gap:18px;background:#1f5b4c;z-index:99;text-align:center;padding:24px;transition:transform .8s cubic-bezier(.7,0,.2,1)}
+#boot::after{content:'';position:absolute;left:0;right:0;top:100%;height:44px;background:radial-gradient(22px at 22px 0,#1f5b4c 98%,#0000) 0 0/44px 44px repeat-x}
+#boot.gone{transform:translateY(calc(-100% - 44px))}#boot b{font-size:34px}#boot span{display:block;width:220px;height:8px;border-radius:9px;background:#17473b;overflow:hidden;margin:auto}#boot i{display:block;height:100%;width:4%;background:#ffd35c;border-radius:9px;transition:width .3s}
+</style>
+</head>
+<body>
+<canvas id="view"></canvas><div id="ui"></div>
+<div id="boot"><b>Vanilya Sokağı</b><span><i></i></span><p>Fırın ısınıyor</p></div>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

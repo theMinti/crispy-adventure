@@ -1,0 +1,14 @@
+// Paketleme ve servis: createPack(look, n, dükkânAdı, tek ürün boyutu?) + kurdele makarası
+import type { PackKind, PackLook } from '../../core/types'; import type { PackModel } from '../contracts';
+import type { Size } from './build'; import { cakeBox, cookieBox, cupcakeBox, giftTin, macaronBox, type Part } from './boxes'; import { deliveryBag, kraftBag } from './bags'; import { cakeStand, glassCup, plate } from './tableware';
+export { createRibbonSpool } from './ribbon';
+export type PackItemSize = Size;
+/** Brifingteki gerçek ölçüler (metre): integrasyon `size` vermek için kullanabilir */
+export const ITEM_SIZE: Record<string, Size> = { cookie: { w: 0.085, d: 0.085, h: 0.02 }, macaron: { w: 0.045, d: 0.045, h: 0.028 }, croissant: { w: 0.14, d: 0.08, h: 0.055 }, eclair: { w: 0.13, d: 0.04, h: 0.04 }, pogaca: { w: 0.08, d: 0.08, h: 0.045 }, meringue: { w: 0.08, d: 0.08, h: 0.07 }, cupcake: { w: 0.07, d: 0.07, h: 0.09 }, 'round-cake': { w: 0.18, d: 0.18, h: 0.1 }, cheesecake: { w: 0.2, d: 0.2, h: 0.07 }, tart: { w: 0.22, d: 0.22, h: 0.045 }, brownie: { w: 0.065, d: 0.065, h: 0.032 }, revani: { w: 0.07, d: 0.07, h: 0.035 }, loaf: { w: 0.11, d: 0.02, h: 0.09 }, 'loaf-whole': { w: 0.24, d: 0.11, h: 0.09 }, lava: { w: 0.07, d: 0.07, h: 0.045 }, 'cinnamon-roll': { w: 0.09, d: 0.09, h: 0.045 }, tiramisu: { w: 0.07, d: 0.07, h: 0.09 }, slice: { w: 0.09, d: 0.06, h: 0.08 } };
+const MAKE: Record<PackKind, (l: PackLook, n: number, shop: string, s: Size) => Part> = { 'kraft-bag': kraftBag, 'cookie-box': cookieBox, 'cake-box': cakeBox, 'cupcake-box': cupcakeBox, 'macaron-box': macaronBox, 'gift-tin': giftTin, 'delivery-bag': deliveryBag, plate, 'cake-stand': cakeStand, 'glass-cup': glassCup };
+const guess = (k: PackKind, n: number): Size => ITEM_SIZE[k === 'cake-box' || k === 'cake-stand' ? (n === 1 ? 'round-cake' : 'slice') : k === 'cupcake-box' ? 'cupcake' : k === 'macaron-box' ? 'macaron' : k === 'glass-cup' ? 'tiramisu' : k === 'plate' ? (n === 1 ? 'slice' : 'cookie') : 'cookie'];
+/** `size`: tek ürünün yerel boyutu (metre). Kap ve dizilim ona göre uyarlanır; ürünü `slots[i]` nesnesine ÇOCUK olarak ekle (konum + eğim taşır). Ön yüz +z. */
+export function createPack(l: PackLook, n: number, shopName: string, size?: Size): PackModel {
+  n = Math.max(1, Math.min(24, Math.round(n) || 1)); const s = size && size.w > 0 && size.d > 0 && size.h > 0 ? { w: size.w, d: size.d, h: size.h } : guess(l.kind, n), p = (MAKE[l.kind] ?? cookieBox)(l, n, shopName || 'Pastane', s); let last = -1;
+  const setClose = (t: number) => { t = t < 0 ? 0 : t > 1 ? 1 : t || 0; if (t === last) return; last = t; p.set(t); }; setClose(0); p.group.name = 'pack:' + l.kind; return { group: p.group, slots: p.slots, setClose, dispose() { p.group.removeFromParent(); p.own.forEach(o => o.dispose()); } };
+}

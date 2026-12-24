@@ -1,0 +1,31 @@
+{
+  "name": "vanilya-sokagi",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Vanilya Sokağı - tarayıcıda çalışan pastane ve fırıncılık simülasyonu (ticari olmayan demo)",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "build:single": "vite build --mode single",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx tools/simtest.ts"
+  },
+  "dependencies": {
+    "@fontsource-variable/figtree": "^5.3.1",
+    "@fontsource/sansita-swashed": "^5.3.1",
+    "dseg": "^0.46.0",
+    "n8ao": "^2.1.2",
+    "postprocessing": "^6.39.6",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/three": "^0.187.0",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vite-plugin-singlefile": "^2.3.4"
+  }
+}

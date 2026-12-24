@@ -1,0 +1,28 @@
+// Yaprak ve çiçekler: iki InstancedMesh (yaprak kümesi, taç yaprağı kümesi)
+import * as THREE from 'three'; import { mulberry } from './util'; import type { Builder } from './builder';
+const G1 = [0x5f8f3a, 0x7aa845, 0x4c7a34, 0x8fb653], G2 = [0x3f6f3c, 0x2f5c35, 0x54854a], IVY = [0x3c6a34, 0x55803a, 0x2f5630];
+export const GREENS = { fresh: G1, deep: G2, ivy: IVY, olive: [0x7d8f63, 0x97a67c, 0x65784f], lime: [0xa3c25a, 0x86ad48, 0xbdd273] };
+export const BLOOM = { geranium: [0xd6233f, 0xe8455a, 0xf07a90], pink: [0xf2a3b8, 0xf7c4d0, 0xe77f9c], lilac: [0xa88bd6, 0xc3aee6, 0x8d6fc4], white: [0xfaf5ea, 0xf3ead6], butter: [0xffd35c, 0xffe08a, 0xf7b93e], blue: [0x7f9fdc, 0xa3b8ea, 0x9a8fd8] };
+type Inst = { m: number[]; c: number[]; d: number[] };
+function leafCluster(n: number, len: number, wid: number, r: () => number) { // sivri, katlı yaprak: 4 üçgen
+  const P: number[] = [], C: number[] = [], I: number[] = [], N: number[] = []; const q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), nn = new THREE.Vector3();
+  for (let i = 0; i < n; i++) { e.set((r() - 0.5) * 1.8, (i / n) * 6.283 + r(), (r() - 0.35) * 1.3); q.setFromEuler(e); const s = 0.75 + r() * 0.5, k = P.length / 3, f = 0.8 + r() * 0.35; for (const [x, y, z, t] of [[0, 0, 0, 0.55], [0.45, 0.10, wid, 1], [0.45, 0, 0, 0.8], [0.45, 0.10, -wid, 1], [1, -0.08, 0, 1.1]]) { v.set(x * len * s + 0.12 * len, y * len * s, z * len * s).applyQuaternion(q); nn.set(0, 1, 0).applyQuaternion(q); P.push(v.x, v.y, v.z); N.push(nn.x, nn.y, nn.z); C.push(f * t, f * t, f * t); } I.push(k, k + 1, k + 2, k, k + 2, k + 3, k + 1, k + 4, k + 2, k + 2, k + 4, k + 3); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I); return g;
+}
+export class Flora {
+  L: Inst = { m: [], c: [], d: [] }; F: Inst = { m: [], c: [], d: [] }; r = mulberry(77);
+  private _m = new THREE.Matrix4(); private _q = new THREE.Quaternion(); private _c = new THREE.Color();
+  put(o: Inst, p: THREE.Vector3, s: number, dir: THREE.Vector3, pal: number[], shade = 1, wind = 1) { const r = this.r; this._q.setFromEuler(new THREE.Euler((r() - 0.5) * 2.4, r() * 6.28, (r() - 0.5) * 2.4)); this._m.compose(p, this._q, new THREE.Vector3(s, s, s)); o.m.push(...this._m.elements); this._c.set(pal[Math.floor(r() * pal.length)]).multiplyScalar(shade * (0.86 + r() * 0.28)); o.c.push(this._c.r, this._c.g, this._c.b); o.d.push(dir.x, dir.y, dir.z, wind); }
+  leaf(p: THREE.Vector3, s: number, dir: THREE.Vector3, pal: number[], shade = 1, wind = 1) { this.put(this.L, p, s, dir, pal, shade, wind); }
+  bloom(p: THREE.Vector3, s: number, dir: THREE.Vector3, pal: number[], shade = 1, wind = 0.6) { this.put(this.F, p, s, dir, pal, shade, wind); }
+  /** yumru taç; dış kabuğa yığılır, alt-iç gölgeli */
+  crown(b: Builder, x: number, y: number, z: number, rx: number, ry: number, rz: number, n: number, size: number, pal: number[], flowers?: number[], nf = 0, wind = 1, fs = size) { const r = this.r, d = new THREE.Vector3(); for (let i = 0; i < n + nf; i++) { const u = r() * 2 - 1, a = r() * 6.283, s = Math.sqrt(1 - u * u); d.set(s * Math.cos(a), u, s * Math.sin(a)); const f = i < n, k = (f ? 0.62 + 0.42 * Math.sqrt(r()) : 1.02) * (0.9 + 0.2 * Math.sin(d.x * 5 + d.y * 4 + x) * Math.cos(d.z * 6 + d.y * 3)); const p = b.world(x + d.x * rx * k, y + d.y * ry * k, z + d.z * rz * k); const sh = 0.42 + 0.62 * Math.min(1, Math.max(0, (k - 0.55) * 1.3 + (d.y + 0.4) * 0.35)); f ? this.leaf(p, size, d, pal, sh, wind) : this.bloom(p, fs, d, flowers!, 0.8 + 0.25 * sh, wind); } }
+  /** saksıdan sarkan bitki */
+  trail(b: Builder, x0: number, x1: number, y: number, z: number, drop: number, n: number, pal: number[], fl: number[], nf: number, s = 0.085) { const r = this.r, d = new THREE.Vector3(); for (let i = 0; i < n + nf; i++) { const t = r(), h = Math.pow(r(), 1.5), x = x0 + (x1 - x0) * t, wave = 0.65 + 0.35 * Math.sin(x * 9 + y); const f = i < n; d.set((r() - 0.5) * 0.8, 0.6 - h * 0.8, 0.9).normalize(); const up = r() < 0.55; const p = up ? b.world(x, y + r() * 0.17, z - 0.06 + r() * 0.16) : b.world(x, y - h * drop * wave, z + 0.05 + r() * 0.05); f ? this.leaf(p, s, d, pal, 0.62 + 0.4 * r(), 0.8) : this.bloom(b.world(x, up ? y + 0.1 + r() * 0.14 : y - h * drop * 0.8 * wave, z + 0.05 + r() * 0.09), s * 0.95, d, fl, 1, 0.8); } }
+  /** mor salkım: aşağı incelen salkımlar */
+  raceme(b: Builder, x: number, y: number, z: number, len: number, pal: number[]) { const n = Math.max(4, Math.round(len / 0.032)), d = new THREE.Vector3(), r = this.r; for (let i = 0; i < n; i++) { const t = i / n, w = 0.052 * Math.sin(Math.min(1, t * 2.2 + 0.35) * 1.57) * (1 - t * 0.75); for (let j = 0; j < (t < 0.6 ? 2 : 1); j++) { const a = r() * 6.28; d.set(Math.cos(a), 0.25, Math.sin(a)).normalize(); this.bloom(b.world(x + Math.cos(a) * w, y - t * len, z + Math.sin(a) * w), 0.062 * (1 - t * 0.45), d, pal, 1.05 - t * 0.25, 0.9); } } }
+  build(mat: THREE.Material) {
+    const r = mulberry(5), lg = leafCluster(6, 1, 0.24, r), fg = leafCluster(8, 0.52, 0.42, r); const mk = (g: THREE.BufferGeometry, o: Inst, cast: boolean) => { const n = o.c.length / 3; g.setAttribute('aDir', new THREE.InstancedBufferAttribute(new Float32Array(o.d), 4)); const m = new THREE.InstancedMesh(g, mat, n); (m.instanceMatrix.array as Float32Array).set(o.m); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(o.c), 3); m.castShadow = cast; m.receiveShadow = true; m.computeBoundingSphere(); return m; };
+    return [mk(lg, this.L, true), mk(fg, this.F, false)].filter(m => m.count > 0);
+  }
+}

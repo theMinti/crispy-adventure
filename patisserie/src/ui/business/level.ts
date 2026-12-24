@@ -1,0 +1,2 @@
+import type { GameState } from '../../core/types'; import { num, tx } from '../../core/i18n'; import { xpFor } from '../../sim/game';
+export const xpSpan = (s: GameState): { f: number; text: string } => { const a = xpFor(s.level), z = xpFor(s.level + 1); if (z <= a) return { f: 1, text: tx('En yüksek seviye', 'Top level') }; const n = Math.max(0, z - s.xp); return { f: Math.max(0, Math.min(1, (s.xp - a) / (z - a))), text: tx(`Sonraki seviyeye ${num(n)} puan`, `${num(n)} points to the next level`) }; };

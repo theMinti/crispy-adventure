@@ -1,0 +1,6 @@
+import { studio, q } from './harness'; import * as THREE from 'three'; import { createKitchen } from '../render/kitchen'; import { createFridge, createOven, createRack, createStove } from '../render/equipment'; import { FRIDGE, OVEN, RACK, STOVE } from '../core/layout'; import { env } from '../render/shared/env';
+// /dev/kitchen.html?st=bench&still  &wet=1 yağmur, &night=1, &gear=0 ekipmansız
+studio({ station: 'overview', ground: false, build(ctx) { const t0 = performance.now(), k = createKitchen(); console.warn('kitchen ms', Math.round(performance.now() - t0)); ctx.scene.add(k.group); env.uWet.value = +(q.get('wet') ?? 0); env.uNight.value = +(q.get('night') ?? 0);
+  if (!q.has('look')) ctx.scene.traverse(o => { const l = o as THREE.DirectionalLight; if (l.isDirectionalLight) { l.shadow.camera.left = l.shadow.camera.bottom = -6; l.shadow.camera.right = l.shadow.camera.top = 6; l.shadow.camera.updateProjectionMatrix(); } });
+  if (q.get('gear') !== '0') { const put = (o: { group: THREE.Group }, p: readonly number[], ry = 0) => { o.group.position.set(p[0], p[1], p[2]); o.group.rotation.y = ry; ctx.scene.add(o.group); }; put(createFridge(), FRIDGE.p); put(createStove(), STOVE.p); put(createOven(), OVEN.p); put(createRack(), RACK.p, -Math.PI / 2); }
+  return c => k.update(c); } });

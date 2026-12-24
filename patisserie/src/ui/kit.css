@@ -1,0 +1,30 @@
+/* "Pastane kutusu": soğuk beyaz karton, şişe yeşili baskı, vişne mühür, tereyağı sarısı vurgu. Tek süs: kalıp kesim (scallop) kenar. */
+@import '@fontsource/sansita-swashed/latin-600.css'; @import '@fontsource/sansita-swashed/latin-ext-600.css'; @import '@fontsource/sansita-swashed/latin-800.css'; @import '@fontsource/sansita-swashed/latin-ext-800.css';
+@import '@fontsource-variable/figtree/index.css';
+@font-face { font-family: 'Seg7'; src: url('dseg/fonts/DSEG7-Classic/DSEG7Classic-Bold.woff2') format('woff2'); font-display: swap; }
+:root {
+  --ink: #2b1b2e; --ink-2: #6a5a6c; --ink-3: #9a8d9b; --board: #fbfdf9; --board-2: #eef4ec; --line: #d5e0d3;
+  --green: #1f5b4c; --green-2: #2f7a66; --pista: #a9cda4; --pista-2: #dcebd8; --cherry: #d6233f; --cherry-2: #f9d9de; --butter: #ffd35c; --butter-2: #fff1c7; --sky: #bfe0ea; --blue: #3f4b8f; --choco: #4a2619;
+  --good: #2b8a57; --warn: #c97a08; --bad: #c4213b;
+  --display: 'Sansita Swashed', 'Figtree Variable', sans-serif; --body: 'Figtree Variable', system-ui, sans-serif; --seg: 'Seg7', ui-monospace, monospace;
+  --r-s: 8px; --r-m: 14px; --r-l: 22px; --shadow: 0 1px 0 #fff inset, 0 10px 30px -12px rgba(43, 27, 46, .45), 0 2px 6px rgba(43, 27, 46, .12); --ease: cubic-bezier(.2, .8, .2, 1);
+}
+#ui { position: fixed; inset: 0; pointer-events: none; font: 500 15px/1.45 var(--body); color: var(--ink); font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
+#ui > * { pointer-events: none; } #ui .hit, #ui button, #ui input, #ui select, #ui .card, #ui .sheet { pointer-events: auto; }
+#ui *, #ui *::before, #ui *::after { box-sizing: border-box; } #ui h1, #ui h2, #ui h3, #ui p { margin: 0; }
+#ui h1, #ui h2, #ui .display { font-family: var(--display); font-weight: 600; line-height: 1.1; text-wrap: balance; } #ui h1 { font-size: 40px; font-weight: 800; } #ui h2 { font-size: 24px; } #ui h3 { font-size: 15px; font-weight: 700; } #ui small, #ui .small { font-size: 13px; color: var(--ink-2); }
+.card { background: var(--board); border-radius: var(--r-m); box-shadow: var(--shadow); padding: 14px 16px; }
+/* Büyük pencere: üstünde şişe yeşili tente kenarı */
+.sheet { background: var(--board); border-radius: 0 0 var(--r-l) var(--r-l); box-shadow: var(--shadow); position: relative; display: flex; flex-direction: column; min-height: 0; }
+.sheet::before { content: ''; position: absolute; left: 0; right: 0; top: -16px; height: 28px; background: repeating-linear-gradient(90deg, var(--green) 0 28px, #fff 28px 56px); -webkit-mask: radial-gradient(14px at 14px 14px, #000 98%, #0000) 0 0/28px 28px repeat-x, linear-gradient(#000 0 0) 0 0/100% 14px no-repeat; mask: radial-gradient(14px at 14px 14px, #000 98%, #0000) 0 0/28px 28px repeat-x, linear-gradient(#000 0 0) 0 0/100% 14px no-repeat; z-index: 2; pointer-events: none; }
+.sheet > header { padding: 30px 26px 14px; display: flex; align-items: center; gap: 16px; } .sheet > .body { padding: 4px 26px 24px; overflow: auto; min-height: 0; scrollbar-width: thin; scrollbar-color: var(--pista) transparent; }
+.btn { font: 650 15px/1 var(--body); color: var(--ink); background: var(--pista-2); border: 0; border-radius: 999px; padding: 12px 18px; min-height: 42px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; transition: transform .18s var(--ease), background .18s, box-shadow .18s; white-space: nowrap; }
+.btn:hover { background: #cde2c8; } .btn:active { transform: translateY(1px) scale(.985); } .btn:focus-visible, #ui input:focus-visible, #ui select:focus-visible, #ui [tabindex]:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+.btn.primary { background: var(--cherry); color: #fff; box-shadow: 0 3px 0 #9c1229; } .btn.primary:hover { background: #e2304c; } .btn.primary:active { box-shadow: 0 1px 0 #9c1229; transform: translateY(2px); } .btn.green { background: var(--green); color: #fff; } .btn.green:hover { background: var(--green-2); } .btn.ghost { background: transparent; } .btn.ghost:hover { background: var(--board-2); } .btn.sm { min-height: 32px; padding: 8px 12px; font-size: 13px; } .btn.on { background: var(--green); color: #fff; } .btn:disabled { opacity: .42; cursor: not-allowed; box-shadow: none; transform: none; }
+.meter { height: 10px; border-radius: 99px; background: var(--board-2); position: relative; overflow: hidden; box-shadow: inset 0 1px 2px rgba(43, 27, 46, .16); } .meter > i { position: absolute; inset: 0 auto 0 0; background: var(--green-2); border-radius: 99px; transition: width .2s linear, background .3s; } .meter > u { position: absolute; top: 0; bottom: 0; background: rgba(255, 211, 92, .75); } .meter.good > i { background: var(--good); } .meter.warn > i { background: var(--butter); } .meter.bad > i { background: var(--bad); }
+.tag { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 600; padding: 3px 9px; border-radius: 99px; background: var(--board-2); color: var(--ink); white-space: nowrap; } .tag.good { background: #d8f0e0; color: #17603b; } .tag.warn { background: var(--butter-2); color: #7a4a00; } .tag.bad { background: var(--cherry-2); color: #951329; }
+.seg { font-family: var(--seg); letter-spacing: .04em; }
+#ui input[type=text], #ui input[type=number], #ui select { font: 600 15px var(--body); color: var(--ink); background: #fff; border: 1.5px solid var(--line); border-radius: 10px; padding: 9px 11px; min-height: 42px; user-select: text; } #ui input[type=range] { accent-color: var(--cherry); }
+.row { display: flex; align-items: center; gap: 10px; } .col { display: flex; flex-direction: column; gap: 10px; } .grow { flex: 1; min-width: 0; } .num { text-align: right; font-variant-numeric: tabular-nums; }
+@keyframes rise-in { from { opacity: 0; transform: translateY(14px) scale(.985); } } .rise { animation: rise-in .34s var(--ease) both; }
+@media (prefers-reduced-motion: reduce) { #ui * { animation-duration: .01ms !important; transition-duration: .01ms !important; } }

@@ -1,0 +1,24 @@
+import type { GameApi, StationId } from '../core/types'; import type { UiHost } from './kit'; import './kitchen.css';
+import { type Ctx, type View, KITCHEN, h, setCls, tx, refreshThumbs, show } from './kitchen/common'; import { ticketView, waiting } from './kitchen/ticket'; import { weighView } from './kitchen/weigh'; import { mixView } from './kitchen/mix'; import { cookView } from './kitchen/cook'; import { shapeView, laminateView } from './kitchen/shape'; import { chooseView, waitView, shelfView } from './kitchen/rest'; import { ovenView } from './kitchen/oven'; import { decorView } from './kitchen/decor'; import { packView, live } from './kitchen/pack'; import { overlay } from './kitchen/overlay';
+export { kitchenInsets } from './kitchen/common';
+/** Mutfak istasyonlarının arayüzü. DOM yalnız durak/adım/dil değişince kurulur; subscribe'da yalnız değişen metin yazılır. */
+export function mountKitchenUI(root: HTMLElement, api: GameApi, host: UiHost): void {
+  const L = h('div', { class: 'kx-l' }), T = h('div', { class: 'kx-t' }), S = h('div', { class: 'kx-s' }), R = h('div', { class: 'kx-r' }), F = h('div', { class: 'kx-f' }), side = h('div', { class: 'kx-res' }), el = h('div', { class: 'kx' }, L, T, S, R, side); root.append(F, el);
+  let key = '', views: View[] = [], state: unknown = null; const c: Ctx = { api, host, rebuild() { key = ''; sync(); } }; let ov = overlay(c, T, side), lang = '';
+  const isRest = (st: StationId) => st !== 'pack' && st !== 'decor' && st !== 'oven';
+  function pickViews(): View[] {
+    const s = api.s, at = s.station; if (!KITCHEN.includes(at)) return []; if (at === 'pack') return [packView(c)]; const b = api.activeBatch(), st = b && api.step(b), out: View[] = [ticketView(c)];
+    if (b && st) { if (st.k === 'weigh' && at === 'bench') out.push(weighView(c, b, st)); else if (st.k === 'mix' && at === 'mixer') out.push(mixView(c, b, st)); else if (st.k === 'cook' && at === 'stove') out.push(cookView(c, b, st)); else if (st.k === 'shape' && at === 'bench') out.push(shapeView(c, b, st)); else if (st.k === 'laminate' && at === 'bench') out.push(laminateView(c, b, st)); else if (st.k === 'decorate' && at === 'decor') out.push(decorView(c, b)); else if (st.k === 'rest' && !waiting(b) && isRest(at)) out.push(chooseView(c, st)); else if ((st.k === 'rest' || st.k === 'cool') && waiting(b) && isRest(at)) out.push(waitView(c, b, st)); }
+    if (at === 'oven') out.push(ovenView(c)); else if (at === 'fridge') out.push(shelfView(c, ['fridge', 'freezer'])); else if (at === 'rack') out.push(shelfView(c, ['rack', 'room', 'proof'])); return out;
+  }
+  function sync() {
+    const s = api.s, b = api.activeBatch(), k = [s.station, b?.id, b?.step, b && waiting(b) ? b.place : '', s.settings.lang, s.settings.currency, s.station === 'pack' ? `${s.activeOrder}/${s.orders.filter(live).map(o => `${o.id}${o.customerId != null ? 'h' : ''}`).join()}` : ''].join('|');
+    if (k !== key || state !== s) { key = k; state = s; const old = views; views = []; for (const v of old) v.dispose?.(); if (lang !== s.settings.lang) { lang = s.settings.lang; ov.off(); T.replaceChildren(); ov = overlay(c, T, side); } views = pickViews(); const put = (z: HTMLElement, p: 'left' | 'right' | 'strip' | 'float') => z.replaceChildren(...views.map(v => v[p]).filter((x): x is HTMLElement => !!x)); put(L, 'left'); put(R, 'right'); put(S, 'strip'); put(F, 'float'); el.dataset.st = s.station; setCls(el, 'has-r', !!R.childElementCount); const st = b && api.step(b); ov.setMute(L.childElementCount && s.station !== 'pack' && st && 'cue' in st && st.cue ? tx(st.cue) : ''); }
+    for (const v of views) v.update(); const play = s.station !== 'title' && s.phase !== 'title'; show(el, play && !host.panel); show(F, play && !host.panel); ov.update(play);
+  }
+  api.subscribe(sync); host.onPanel(() => sync()); host.onThumbs(refreshThumbs);
+  // Boşluk: durağın "basılı tut" işi. Metin alanındayken ve pencere açıkken karışmaz.
+  let held: View['hold']; const typing = (t: EventTarget | null) => t instanceof HTMLInputElement && t.type === 'text' || t instanceof HTMLInputElement && t.type === 'number' || t instanceof HTMLSelectElement || t instanceof HTMLTextAreaElement, rel = () => { held?.stop(); held = undefined; };
+  addEventListener('keydown', e => { if (e.code !== 'Space' || typing(e.target) || host.panel) return; const v = views.find(x => x.hold)?.hold; if (!v) return; e.preventDefault(); if (e.repeat || held) return; held = v; v.start(); }); addEventListener('keyup', e => { if (e.code !== 'Space') return; if (held) e.preventDefault(); rel(); }); addEventListener('blur', rel);
+  let last = performance.now(); const loop = (n: number) => { const dt = Math.min(0.1, (n - last) / 1000); last = n; if (!el.hidden) for (const v of views) v.frame?.(dt); requestAnimationFrame(loop); }; requestAnimationFrame(loop); sync();
+}
