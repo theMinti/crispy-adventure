@@ -1,0 +1,21 @@
+/* SÖZLEŞME — arayüz teması. Fikir: karantina bürosu evrakı. Panel = açık renk, soluk yeşilimsi karbon kopya form kâğıdı (koyu dünyanın üstünde okunur);
+   seçili/etkin/uyarı = kabartma Dymo şeridi (siyah ya da bordo plastik, beyaz harf). Yuvarlak köşe, cam efekti, neon, degrade parlama yok. */
+@import '@fontsource/archivo-narrow/400.css'; @import '@fontsource/archivo-narrow/600.css'; @import '@fontsource/archivo-narrow/700.css'; @import '@fontsource/courier-prime/400.css'; @import '@fontsource/courier-prime/700.css'; @import '@fontsource/archivo-black/400.css';
+:root{
+  --paper:#c9ccba; --paper-2:#bcc0ac; --paper-3:#adb29d; --ink:#1d2320; --ink-2:#48524a; --ink-3:#6e7768; --rule:#8d9581;
+  --tape:#17191a; --tape-red:#7c1f1c; --tape-blue:#22405a; --emboss:#f1efe6; --stamp:#9a2b22; --ok:#2f6a45; --warn:#a0651a; --bad:#9a2b22;
+  --night:#101412; --night-2:#1a201d; --night-ink:#d5d8c8; --night-ink-2:#939b8b;
+  --f:'Archivo Narrow',system-ui,sans-serif; --type:'Courier Prime',ui-monospace,monospace; --head:'Archivo Black','Archivo Narrow',sans-serif; --u:calc(1px*var(--ui,1));
+}
+.si{font:400 calc(15*var(--u))/1.35 var(--f);color:var(--ink);-webkit-font-smoothing:antialiased}
+.si *{box-sizing:border-box}.si button,.si input,.si select{font:inherit;color:inherit}
+.si .paper{background:var(--paper);background-image:repeating-linear-gradient(0deg,transparent 0 calc(27*var(--u)),rgba(72,82,74,.07) calc(27*var(--u)) calc(28*var(--u)));border:1px solid #6a7262;box-shadow:0 calc(10*var(--u)) calc(34*var(--u)) rgba(0,0,0,.5)}
+.si .tape{display:inline-block;background:var(--tape);color:var(--emboss);font-weight:700;padding:calc(3*var(--u)) calc(8*var(--u));text-shadow:0 1px 0 rgba(255,255,255,.35),0 -1px 0 rgba(0,0,0,.6);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),inset 0 -1px 0 rgba(0,0,0,.5)}
+.si .tape.red{background:var(--tape-red)}.si .tape.blue{background:var(--tape-blue)}
+.si .typed{font-family:var(--type)}
+.si .btn{background:var(--paper-2);border:1px solid var(--ink-2);padding:calc(7*var(--u)) calc(14*var(--u));font-weight:600;cursor:pointer;text-align:left}
+.si .btn:hover:not(:disabled){background:var(--paper-3)}.si .btn:active:not(:disabled){transform:translateY(1px)}.si .btn.on,.si .btn.main{background:var(--tape);color:var(--emboss);border-color:#000;text-shadow:0 -1px 0 rgba(0,0,0,.6)}.si .btn:disabled{opacity:.45;cursor:not-allowed}
+.si :focus-visible{outline:2px solid var(--tape-blue);outline-offset:2px}
+.si .meter{height:calc(7*var(--u));background:rgba(29,35,32,.18);position:relative}.si .meter>i{position:absolute;inset:0 auto 0 0;background:var(--ink)}
+.si ::-webkit-scrollbar{width:calc(9*var(--u));height:calc(9*var(--u))}.si ::-webkit-scrollbar-thumb{background:var(--ink-3)}.si ::-webkit-scrollbar-track{background:rgba(29,35,32,.12)}
+@media (prefers-reduced-motion:reduce){.si *{animation:none!important;transition:none!important}}
