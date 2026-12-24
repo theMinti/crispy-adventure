@@ -11,7 +11,7 @@ export function sayFor(r: Rng, s: Service, k: CustomerSpec['kind'], what: L, due
     takeaway: [{ tr: `Günaydın, ${w.tr} paket olsun.`, en: `Morning! ${w.en} to go.` }, { tr: `Kokusu köşeden beni çağırdı. ${w.tr} lütfen.`, en: `I smelled it from the corner. ${w.en}, please.` }, { tr: `Otobüsüm beş dakikaya geliyor, ${w.tr} alayım.`, en: `My bus comes in five. ${w.en}, please.` }],
     gift: [{ tr: `Anneme götüreceğim: ${w.tr}. Güzelce paketler misiniz?`, en: `It is for my mother: ${w.en}. Could you wrap it nicely?` }, { tr: `Yeni komşuya hoş geldin hediyesi. ${w.tr}, kurdeleli olsun.`, en: `A welcome gift for the new neighbour. ${w.en}, with a ribbon.` }],
     pickup: [{ tr: `Sipariş vermek istiyorum: ${w.tr}. ${due?.tr ?? ''} gelip alırım.`, en: `I would like to order ${w.en}. I will pick it up ${due?.en ?? ''}.` }],
-    delivery: [{ tr: `Uygulamadan sipariş: ${w.tr}. ${due?.tr ?? ''} kuryem kapıda olur.`, en: `App order: ${w.en}. The courier arrives ${due?.en ?? ''}.` }] };
+    delivery: [{ tr: `Uygulama siparişini almaya geldim: ${w.tr}.`, en: `Picking up an app order: ${w.en}.` }, { tr: `Motor çalışıyor, ${w.tr} hazır mı?`, en: `Engine is running. ${w.en}, all packed?` }] };
   if (k === 'child' && s !== 'pickup' && s !== 'delivery') return { tr: `Harçlığımı biriktirdim! ${w.tr} lütfen.`, en: `I saved my pocket money! ${w.en}, please.` }; return pick(r, T[s]);
 }
 export function commentFor(o: Order, q: number, packOk: number, fair: number, late: number): L {

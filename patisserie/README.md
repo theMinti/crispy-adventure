@@ -20,6 +20,7 @@ npm run dev
 | `npm run build:single` | Tek HTML dosyası, `dist-single/index.html` (çift tıklayınca da açılır) |
 | `npm test` | Pişme, maliyet ve bir günlük satış denetimi |
 | `node tools/play.mjs title,weigh,oven` | Sahneleri oynatıp `shots/` altına çeker |
+| `node tools/e2e.mjs` | Geliştirme sunucusu 5210 portunda açıkken oyunu düğmelerle bir gün oynar (`npx vite --port 5210`) |
 
 WebGL2 gerekir. Kayıt tarayıcının yerel deposunda durur, sunucu gerekmez.
 
