@@ -26,20 +26,20 @@ export const REGISTER: V3 = [-0.45, 1.02, 1.2];
 export const HANDOVER: V3 = [-1.45, 1.02, 1.3]; // paketin teslim edildiği yer
 /** Müşterinin durduğu yerler; -z'ye bakarlar. Kapı: x=-3.0, z=6 */
 export const QUEUE: V3[] = [[-1.4, 0, 2.35], [-0.35, 0, 2.45], [-2.35, 0, 2.6], [0.9, 0, 2.75], [2.1, 0, 2.9]];
-export const DOOR: V3 = [-3.0, 0, 6]; export const STREET_SPAWN: V3[] = [[-9, 0, 7.6], [9, 0, 7.8]];
+export const DOOR: V3 = [-3.0, 0, 6]; export const STREET_SPAWN: V3[] = [[-6.6, 0, 7.6], [6.8, 0, 7.8]];
 export const SEATS: { p: V3; yaw: number }[] = [{ p: [2.55, 0, 4.0], yaw: Math.PI / 2 }, { p: [3.85, 0, 4.0], yaw: -Math.PI / 2 }, { p: [2.55, 0, 5.15], yaw: Math.PI / 2 }, { p: [3.85, 0, 5.15], yaw: -Math.PI / 2 }];
 /** Kamera durakları: konum, bakış noktası, FOV (dikey), odak uzaklığı için hedef */
 export const STATIONS: Record<StationId, { p: V3; look: V3; fov: number; focus?: V3 }> = {
   title: { p: [-3.4, 1.7, 14.2], look: [0.3, 2.05, 6], fov: 38 },
   shop: { p: [-0.75, 1.72, -0.35], look: [-0.62, 1.3, 2.6], fov: 50, focus: [-0.9, 1.45, 2.4] },
   display: { p: [1.4, 1.62, 3.55], look: [1.4, 0.82, 1.3], fov: 40, focus: [1.4, 0.9, 1.5] },
-  bench: { p: [0, 1.82, -1.92], look: [0, 1.0, -3.22], fov: 42, focus: BOWL },
+  bench: { p: [0, 1.84, -1.8], look: [0, 1.04, -3.24], fov: 48, focus: BOWL },
   mixer: { p: [1.0, 1.78, -2.4], look: [1.4, 1.1, -3.08], fov: 42, focus: [1.42, 1.1, -3.0] },
   stove: { p: [-2.2, 1.72, -4.85], look: [-2.35, 1.0, -6.05], fov: 42, focus: POT },
   oven: { p: [-0.1, 1.45, -4.2], look: [-0.45, 1.2, -6.0], fov: 42, focus: [-0.45, 1.2, -5.75] },
   fridge: { p: [-2.95, 1.55, -4.25], look: [-3.92, 1.1, -6.0], fov: 46, focus: [-3.92, 1.2, -5.8] },
   rack: { p: [2.55, 1.6, -4.2], look: [3.95, 1.05, -4.8], fov: 44, focus: [3.9, 1.1, -4.75] },
-  decor: { p: [-2.78, 1.42, -1.95], look: [-3.6, 1.0, -2.4], fov: 34, focus: [-3.62, 1.0, -2.4] },
+  decor: { p: [-2.78, 1.42, -1.95], look: [-3.6, 1.05, -2.4], fov: 37, focus: [-3.62, 1.0, -2.4] },
   pack: { p: [2.6, 1.55, -1.5], look: [3.6, 1.0, -1.95], fov: 40, focus: PACKT },
   office: { p: [1.9, 2.0, -0.7], look: [-1.6, 1.1, -4.6], fov: 46 },
   overview: { p: [3.75, 2.75, -0.55], look: [-0.9, 0.75, -4.3], fov: 50 },

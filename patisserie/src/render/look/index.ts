@@ -21,16 +21,18 @@ export function createLook(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ca
   const size = renderer.getSize(new THREE.Vector2());
   const resize = (w: number, h: number) => { w = Math.max(2, w); h = Math.max(2, h); camera.aspect = w / h; camera.updateProjectionMatrix(); post.setSize(w, h); };
   setQuality('high'); resize(size.x || 2, size.y || 2);
-  const step = (dt: number) => {
+  let lastT = -1;
+  const step = (dt: number, final = true) => {
     const T = WX[weather]; if (first) { hour = tHour; Object.assign(wx, T); } else { let d = tHour - hour; if (Math.abs(d) > 12) hour = tHour, d = 0; hour = Math.abs(d) < 0.02 ? tHour : damp(hour, tHour, 2.2, dt); wx.ov = damp(wx.ov, T.ov, 0.9, dt); wx.dim = damp(wx.dim, T.dim, 0.9, dt); wx.cool = damp(wx.cool, T.cool, 0.9, dt); wx.snow = damp(wx.snow, T.snow, 0.9, dt); }
-    evalMood(mood, hour, wx); focus.copy(tf); const td = Math.max(0.12, camera.position.distanceTo(tf)); if (first || (fk < 0.02 && tk > 0)) fd = td; else fd = damp(fd, td, 5, dt); fk = first ? tk : damp(fk, tk, 4.5, dt); if (fk < 0.004 && tk === 0) fk = 0;
-    rig.update(dt, mood, camera, focus, fk); const z = rig.zone, out = z === 'street'; envMap.update(out ? 'out' : 'in', mood); scene.environmentRotation.y = z === 'kitchen' ? 0 : Math.PI; scene.environmentIntensity = (0.8 + 0.2 * rig.zoneK) * (z === 'shop' ? 1.3 - 0.18 * mood.night : 1) * (1 - 0.24 * rig.heroClose);   // yakın planda dolgu azalır → krema ve hamurda kabartı okunur
+    if (first) rig.reset(); evalMood(mood, hour, wx); focus.copy(tf); const td = Math.max(0.12, camera.position.distanceTo(tf)); if (first || (fk < 0.02 && tk > 0)) fd = td; else fd = damp(fd, td, 5, dt); fk = first ? tk : damp(fk, tk, 4.5, dt); if (fk < 0.004 && tk === 0) fk = 0;
+    rig.update(dt, mood, camera, focus, fk); const z = rig.zone, out = z === 'street'; if (final) envMap.update(out ? 'out' : 'in', mood); scene.environmentRotation.y = z === 'kitchen' ? 0 : Math.PI; scene.environmentIntensity = (0.8 + 0.2 * rig.zoneK) * (z === 'shop' ? 1.3 - 0.18 * mood.night : 1) * (1 - 0.24 * rig.heroClose);   // yakın planda dolgu azalır → krema ve hamurda kabartı okunur
     const s = out ? 0.18 : 0.16; bg.setRGB(mood.hor[0] * s + mood.sky[0] * 0.05, mood.hor[1] * s + mood.sky[1] * 0.05, mood.hor[2] * s + mood.sky[2] * 0.05); post.focusDist = fd; post.focusK = fk; const hc = rig.heroClose, nt = mood.night; mood.exp *= 1 + (0.05 + 0.24 * nt) * hc; mood.wb[0] *= 1 - 0.045 * hc * nt; mood.wb[2] *= 1 + 0.15 * hc * nt; post.setMood(mood); first = false;   // gece yakın planda lamba sarısı dengelenir: krema krem rengi kalsın
   };
   const look: LookX = {
     setTime(h, w) { tHour = h; weather = WX[w] ? w : 'sun'; }, setFocus(p, k) { if (p) tf.copy(p); tk = p ? THREE.MathUtils.clamp(k, 0, 1) : 0; }, setZone(z: Zone) { if (first) rig.zone = z; rig.setZone(z); }, setQuality, resize, snap() { first = true; },
     render(ctx: Ctx) {
-      if (first && ctx.quality) setQuality(ctx.quality); step(Math.min(0.1, ctx.dt)); const every = quality === 'high' ? 1 : quality === 'med' ? 2 : 3; renderer.shadowMap.needsUpdate = rig.shadowDirty || frame % every === 0; rig.shadowDirty = false; rig.hero.shadow.autoUpdate = rig.heroOn; frame++;
+      if (first && ctx.quality) setQuality(ctx.quality); { const el = Math.min(2, Math.max(ctx.dt, lastT < 0 ? 0 : ctx.time - lastT)), n = Math.max(1, Math.ceil(el / 0.1)); lastT = ctx.time; for (let i = 1; i <= n; i++) step(el / n, i === n); }   // çizilmeden geçen süre (sekme arkada, test atlaması) geçişleri yarım bırakmasın
+      const every = quality === 'high' ? 1 : quality === 'med' ? 2 : 3; renderer.shadowMap.needsUpdate = rig.shadowDirty || frame % every === 0; rig.shadowDirty = false; rig.hero.shadow.autoUpdate = rig.heroOn; frame++;
       post.render(ctx.dt, ctx.time);
     },
     async prewarm(sc = scene, cam = camera) {

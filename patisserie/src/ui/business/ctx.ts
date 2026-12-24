@@ -44,7 +44,7 @@ export const template = (form: string) => RECIPES.find(r => r.form === form) ?? 
 export const menuOf = (b: Biz, id: string) => b.api.s.menu.find(m => m.recipeId === id);
 export const priceOf = (b: Biz, r: Recipe) => menuOf(b, r.id)?.price ?? r.price;
 /** "12 adet" / "12 pieces" */ export const qty = (n: number, r: Recipe) => `${num(n)} ${getLang() === 'tr' ? r.unit.tr : r.unit.en === 'each' ? (n === 1 ? 'piece' : 'pieces') : r.unit.en + (n === 1 ? '' : 's')}`;
-export const pct = (x: number, d = 0) => (getLang() === 'tr' ? `%${num(x, d)}` : `${num(x, d)}%`);
+export const pct = (x: number, d = 0) => (getLang() === 'tr' ? `${x < 0 ? '-' : ''}%${num(Math.abs(x), d)}` : `${num(x, d)}%`);
 
 export type CostKey = 'food' | 'packaging' | 'labor' | 'energy' | 'overhead' | 'waste';
 // Sıra sabit; dataviz denetleyicisinden geçti (komşu renk körlüğü farkı 16,5, normal görüş 22,7)

@@ -49,7 +49,7 @@ export function compose(E: Entry[], c: VesselContents, o: Style): Style {
   o.stiff = tot ? clamp(Math.max(smooth(0.3, 1.0, ratio) * (D > 1 ? 1 : 0), (wet ? fatS / wet : 0) * mel, airy * 1.02, thick * 0.72, c.goal === 'panade' ? c.heat * 0.95 : 0)) : 0;
   o.clear = tot ? clamp((clear / tot - 0.55) * 2.2) * (1 - airy) * (1 - thick) : 0;
   o.gloss = clamp(0.62 - o.stiff * 0.28 + o.choc * 0.5 + o.clear * 0.4 + (eggy && !D ? 0.12 : 0) - o.dough * 0.25);
-  if (sw > 0) { const white = 1 + (9 * airy + c.air * 1.2) * (1 - 0.85 * smooth(0.6, 1.1, c.over)), deep = 1 + thick * 0.35 * (eggy > 0 ? 1 : 0); o.color.setRGB(inv(((k0 / sw) * deep) / white), inv(((k1 / sw) * deep * 1.4) / white), inv(((k2 / sw) * deep) / white)); } else o.color.setRGB(0.9, 0.88, 0.8);
+  if (sw > 0) { const white = 1 + (9 * airy + c.air * 1.2) * (1 - 0.85 * smooth(0.6, 1.1, c.over)), deep = 1 + thick * 0.2 * (eggy > 0 ? 1 : 0); o.color.setRGB(inv(((k0 / sw) * deep) / white), inv(((k1 / sw) * deep * 1.18) / white), inv(((k2 / sw) * deep) / white)); } else o.color.setRGB(0.9, 0.88, 0.8);
   if (c.goal === 'caramel') { const s = E.reduce((a, e) => a + (e.id === 'sugar' ? e.g : 0), 0) / (tot || 1), t = smooth(0.35, 0.85, c.heat) * smooth(0.25, 0.6, s); o.color.lerp(AMBER, t).lerp(DARK, smooth(0.95, 1.3, c.heat) * t); o.clear *= 1 - t * 0.6; o.gloss = Math.max(o.gloss, t * 0.95); }
   if (dw > 0) { o.dry.setRGB(dr / dw, dg / dw, db / dw); o.grain = sug / dw; } else { o.dry.copy(o.color); o.grain = 0; }
   const puff = 1 + clamp(c.air, 0, 1.1) * Math.max(0, fz) * (1 - 0.25 * smooth(0.8, 1.3, c.over)); o.volume = vol * puff * 1e-6; o.fluid = fluid * puff * 1e-6; return o;

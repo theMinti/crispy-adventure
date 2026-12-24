@@ -63,7 +63,7 @@ export class EnvMap {
   /** Değişiklik gözle görülmeyecek kadar küçükse çizim yapmaz. */
   update(kind: 'in' | 'out', m: Mood) {
     const c = this.c;
-    if (kind === 'in') { set3(c[0], m.sky, 1.1); set3(c[1], m.hor, 0.85); set3(c[2], [14, 10.4, 6.8], m.lamp); set3(c[3], m.bounce, 0.5); set3(c[4], [m.bounce[0] * 0.92, m.bounce[1] * 0.85, m.bounce[2] * 0.74], 0.46); set3(c[5], [0.42, 0.33, 0.25], m.lamp * 0.5); }
+    if (kind === 'in') { set3(c[0], m.sky, 1.1); set3(c[1], m.hor, 0.85); set3(c[2], [7.5, 5.8, 4.1], m.lamp); set3(c[3], m.bounce, 0.5); set3(c[4], [m.bounce[0] * 0.92, m.bounce[1] * 0.85, m.bounce[2] * 0.74], 0.46); set3(c[5], [0.42, 0.33, 0.25], m.lamp * 0.5); }
     else { set3(c[0], m.sky, 0.15); set3(c[1], m.hor, 0.15); set3(c[2], m.sun, Math.min(1.6, m.sunI * 0.3)); const d = (m.hor[0] + m.hor[1] + m.hor[2]) / 3; set3(c[3], [0.07, 0.066, 0.062], d); set3(c[4], [0.11, 0.097, 0.08], d); set3(c[5], [2.6, 1.5, 0.65], m.night); }
     const u = this.cur; for (let i = 0; i < 6; i++) { u[i * 3] = c[i].x; u[i * 3 + 1] = c[i].y; u[i * 3 + 2] = c[i].z; } u[18] = kind === 'in' ? 0 : 1; let df = Math.abs(u[18] - this.last[18]); for (let i = 0; i < 18; i++) df = Math.max(df, Math.abs(u[i] - this.last[i]) / (0.02 + Math.abs(u[i])));
     if (df < 0.012) return; this.last.set(u); const [a, b] = this.build(kind), t = this.target, un = this.comp.uniforms; un.tA.value = a.texture; un.tB.value = b.texture; this.box.material = this.comp; const ac = this.r.autoClear; this.r.autoClear = false;

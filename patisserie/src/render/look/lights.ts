@@ -16,7 +16,7 @@ const BOX: Record<Zone, { c: readonly [number, number, number]; r: number; d: nu
 { const C = THREE.ShaderChunk as unknown as Record<string, string>, src = C.shadowmap_pars_fragment, N = 9; const out = src.replace(/shadow = \(\s*(texture\( shadowMap, vec3\( shadowCoord\.xy \+ vogelDiskSample\( \d, 5, phi \) \* radius, shadowCoord\.z \) \)\s*\+?\s*){5}\) \* 0\.2;/, () => `shadow = ( ${Array.from({ length: N }, (_, i) => `texture( shadowMap, vec3( shadowCoord.xy + vogelDiskSample( ${i}, ${N}, phi ) * radius, shadowCoord.z ) )`).join(' + ')} ) * ${(1 / N).toFixed(6)};`); if (out === src) console.info('look: gölge yaması uygulanmadı'); C.shadowmap_pars_fragment = out; }
 // Ortam ışığı tek ve küresel: gece dükkândan bakınca sokak da iç mekân lambasıyla aydınlanıyordu. Çözüm: AmbientLight rengi "dışarısı çarpanı" olarak taşınır; ön cephenin (z>6.2) ve arka duvarın (z<-6.72)
 // ötesindeki yüzeylerin dolaylı ışığı bununla çarpılır. AmbientLight yoksa (küçük resim, ışıksız dev sayfası) çarpan 1. (Özgün yama; three r187 parçaları üzerine.)
-{ const C = THREE.ShaderChunk as unknown as Record<string, string>, a = 'getAmbientLightIrradiance( ambientLightColor )'; if (C.lights_fragment_begin.includes(a)) { C.lights_fragment_begin = C.lights_fragment_begin.replace(a, 'vec3( 0.0 )'); C.lights_fragment_maps += `
+{ const C = THREE.ShaderChunk as unknown as Record<string, string>, a = 'vec3 irradiance = ambientLightColor;'; if (C.lights_pars_begin.includes(a)) { C.lights_pars_begin = C.lights_pars_begin.replace(a, 'vec3 irradiance = vec3( 0.0 );'); C.lights_fragment_maps += `
 #if defined( RE_IndirectDiffuse ) || defined( RE_IndirectSpecular )
 { float lkZ = cameraPosition.z + dot( viewMatrix[2].xyz, geometryPosition ), lkS = ambientLightColor.r + ambientLightColor.g + ambientLightColor.b; vec3 lkO = mix( vec3( 1.0 ), ambientLightColor, lkS > 0.0 ? max( smoothstep( 6.16, 6.24, lkZ ), smoothstep( 6.68, 6.76, - lkZ ) ) : 0.0 );
 #if defined( RE_IndirectDiffuse )
@@ -28,6 +28,20 @@ radiance *= lkO; clearcoatRadiance *= lkO;
 }
 #endif
 `; } }
+// Nokta/spot ışık sonsuz küçük kaynaktır; cilalı mermerde patlamış beyaz leke yapıyordu. Lambanın speküleri kısılır ve üst sınıra yumuşakça oturtulur (güneş ve pencere yansımaları aynen kalır). (Özgün yama.)
+{ const C = THREE.ShaderChunk as unknown as Record<string, string>, call = 'RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );'; let src = C.lights_fragment_begin;
+  const wrap = (loop: string, k: string, cap: string) => { const a = src.indexOf(loop), b = a < 0 ? -1 : src.indexOf(call, a); if (b < 0) { console.info('look: speküler yaması uygulanmadı'); return; }
+    src = src.slice(0, b) + `{ vec3 lkA = reflectedLight.directSpecular; reflectedLight.directSpecular = vec3( 0.0 );
+#ifdef USE_CLEARCOAT
+vec3 lkC = clearcoatSpecularDirect; clearcoatSpecularDirect = vec3( 0.0 );
+#endif
+${call}
+vec3 lkS = reflectedLight.directSpecular * ${k}; reflectedLight.directSpecular = lkA + lkS / ( 1.0 + max( lkS.r, max( lkS.g, lkS.b ) ) / ${cap} );
+#ifdef USE_CLEARCOAT
+lkS = clearcoatSpecularDirect * ${k}; clearcoatSpecularDirect = lkC + lkS / ( 1.0 + max( lkS.r, max( lkS.g, lkS.b ) ) / ${cap} );
+#endif
+}` + src.slice(b + call.length); };
+  wrap('i < NUM_POINT_LIGHTS', '0.16', '0.22'); wrap('i < NUM_SPOT_LIGHTS', '0.40', '0.60'); C.lights_fragment_begin = src; }
 const RAD = Math.PI / 180, damp = (a: number, b: number, k: number, dt: number) => a + (b - a) * (1 - Math.exp(-k * dt));
 
 export class Rig {
@@ -44,6 +58,8 @@ export class Rig {
     for (const l of [sun, hero]) { l.shadow.camera.layers.set(0); l.shadow.camera.layers.enable(31); }
   }
   setQuality(q: Quality) { const s = q === 'high' ? 3072 : q === 'med' ? 2048 : 1024; if (this.sun.shadow.mapSize.x !== s) { this.sun.shadow.mapSize.set(s, s); this.sun.shadow.map?.dispose(); this.sun.shadow.map = null; } this.sun.shadow.normalBias = q === 'low' ? 0.008 : 0.0012; const h = q === 'low' ? 512 : 1024; if (this.hero.shadow.mapSize.x !== h) { this.hero.shadow.mapSize.set(h, h); this.hero.shadow.map?.dispose(); this.hero.shadow.map = null; } this.shadowDirty = true; }
+  /** sonraki güncellemede geçiş yapma, doğrudan hedefe otur */
+  reset() { this.snap = true; this.zone = this.want; this.dip = 1; this.shadowDirty = true; }
   setZone(z: Zone) { this.want = z; if (this.snap) { this.zone = z; this.dip = 1; } }
   /** Güneş yönü (dünyaya göre güneşe doğru). Mutfakta lavabo penceresinden (-z), dükkân/caddede ön vitrinden (+z) gelir. */
   private sunDir(m: Mood, z: Zone, o: THREE.Vector3) {
@@ -56,7 +72,7 @@ export class Rig {
     // güneş + gölge kutusu
     if (this.snap || this.shadowDirty || this.lastDir.distanceToSquared(this.dir) > 1.2e-5) { this.lastDir.copy(this.dir); this.shadowDirty = true; const c = sun.shadow.camera; sun.target.position.set(b.c[0], b.c[1], b.c[2]); sun.position.copy(sun.target.position).addScaledVector(this.dir, b.d); c.left = c.bottom = -b.r; c.right = c.top = b.r; c.near = 0.3; c.far = b.far; c.updateProjectionMatrix(); }
     sun.color.setRGB(m.sun[0], m.sun[1], m.sun[2]); sun.intensity = m.sunI * k * (z === 'street' ? 0.6 : 1); env.uSunDir.value.copy(this.lastDir); env.uSunColor.value.setRGB(m.sun[0], m.sun[1], m.sun[2]).multiplyScalar(Math.min(1, m.sunI / 6)); env.uNight.value = m.night;
-    const hk = z === 'street' ? 1.2 * (1 - m.night * 0.35) : 0.42; hemi.color.setRGB(m.hemiS[0], m.hemiS[1], m.hemiS[2]); hemi.groundColor.setRGB(m.hemiG[0], m.hemiG[1], m.hemiG[2]); hemi.intensity = hk;
+    const hk = z === 'street' ? 1.2 * (1 - m.night * 0.35) : 0.66 - 0.24 * m.night; hemi.color.setRGB(m.hemiS[0], m.hemiS[1], m.hemiS[2]); hemi.groundColor.setRGB(m.hemiG[0], m.hemiG[1], m.hemiG[2]); hemi.intensity = hk;
     { const nt = m.night, d = 1.55 * (1 - nt); if (z === 'street') this.outside.color.setRGB(1, 1, 1); else this.outside.color.setRGB(d + 0.075 * nt, d + 0.10 * nt, d + 0.21 * nt); }
     for (let i = 0; i < 4; i++) { const s = LAMPS[z][i], l = this.lamps[i]; l.position.set(s.p[0], s.p[1], s.p[2]); l.distance = s.d; l.color.set(s.c ?? WARM); l.intensity = s.i * k * m.lamp * (1 - 0.35 * this.heroK * (1 - 0.4 * m.night)) * (s.day + (1 - s.day) * m.night); }
     // ürün ışığı: odağın yanından-arkasından, kameraya göre; yavaş izler (ürün döndürülürken ışık savrulmaz)

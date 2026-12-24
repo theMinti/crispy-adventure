@@ -7,3 +7,6 @@ export const smooth = (a: number, b: number, x: number) => { const t = clamp((x 
 /** Kare hızından bağımsız yumuşatma: x = damp(x, hedef, hız, dt) */
 export const damp = (x: number, to: number, rate: number, dt: number) => lerp(x, to, 1 - Math.exp(-rate * dt));
 export const pick = <T,>(r: Rng, a: readonly T[]): T => a[Math.floor(r() * a.length)];
+
+/** Müşterinin görünüşü ile adı aynı tohumdan aynı karara varsın (characters/style.ts ve sim/customers.ts) */
+export const femme = (seed: number, odds = 0.55) => { const r = mulberry(seed * 2654435761 + 17); r(); r(); r(); return r() < odds; };
