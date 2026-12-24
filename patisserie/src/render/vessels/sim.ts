@@ -26,7 +26,7 @@ void main(){
   float n = vmix_sn2(p * 260.0, 0.0), n2 = vmix_sn2(p * 60.0 + 7.0, 0.0);
   for (int i = 0; i < ${SEGS}; i++) { vec4 P = uSegP[i]; if (P.z <= 0.0) continue; vec2 a = uSeg[i].xy, V = uSeg[i].zw - a; float L2 = dot(V, V), k = L2 > 1e-10 ? clamp(dot(p - a, V) / L2, 0.0, 1.0) : 0.0; vec2 e = p - a - V * k; float ds = length(e), w = P.x, hold = 0.12 + 0.88 * body;
     float side = L2 > 1e-10 ? (V.x * e.y - V.y * e.x) / sqrt(L2) : ds; float groove, mask;
-    if (P.y > 0.5) { mask = exp(-pow(ds / w, 4.0)); groove = (cos(side * 6.2832 / 0.0105) * 0.0024 + (ds * ds / (w * w) - 0.4) * 0.0040) * hold * (1.0 + n2 * 0.25); }
+    if (P.y > 0.5) { mask = exp(-pow(ds / w, 4.0)); groove = (cos(side * 6.2832 / 0.0105 + n2 * 1.3) * 0.0024 + (ds * ds / (w * w) - 0.4) * 0.0040) * hold * (1.0 + n2 * 0.25); }
     else { mask = exp(-pow(ds / (w * 1.9), 4.0)); groove = (-exp(-ds * ds / (w * w)) + 0.62 * exp(-pow((ds - 1.45 * w) / (0.5 * w), 2.0))) * 0.0062 * hold * (1.0 + n2 * 0.3); }
     float m = mask * P.z; h = mix(h, groove + h * mix(0.35, 0.82, B.a * (1.0 - uFollow)), m * mix(0.25, 0.8, body)); v -= mask * liq * 0.0005 * P.z; }
   // homojenleşme: boya karışım rengine, kuruluk sıfıra, gövde karışımın kıvamına gider

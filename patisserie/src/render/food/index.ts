@@ -17,6 +17,7 @@ function patch(s: THREE.WebGLProgramParametersWithUniforms, g: number) {
 }
 export function food(kind: FoodKind, p: FoodParams = {}): FoodMaterial {
   const k = KINDS[kind] ?? KINDS.dough, m = new THREE.MeshPhysicalMaterial({ color: k.c, roughness: k.r }) as FoodMaterial, last: FoodParams = {};
+  m.shadowSide = THREE.FrontSide; // gölge haritasında ön yüz: fThin gerçek kalınlığı görsün (varsayılan arka yüzdür, kalın pasta da ışık geçirir görünür)
   if (k.g === 2) { m.clearcoat = k.cc ?? 0.5; m.clearcoatRoughness = k.ccr ?? 0.2; }
   const u = { ...noiseUniforms(), uFQ, uFA: { value: new THREE.Vector4(k.bake ?? (k.raw ? 0 : 0.5), k.raw ?? 0, 0, 1) }, uFB: { value: new THREE.Vector4(0, k.sss, k.crack ?? 0, k.top ?? 0) }, uFC: { value: new THREE.Vector4(k.depth ?? 0, k.glint ?? 0, 0, 0) }, uC2: { value: new THREE.Color(k.c2) }, uDC: { value: new THREE.Color('#fffdf8') }, uTint: { value: new THREE.Color(k.tint) }, uPat: { value: k.p } };
   const A = u.uFA.value, B = u.uFB.value;

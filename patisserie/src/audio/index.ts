@@ -20,7 +20,7 @@ export function createAudio(): AudioApi {
       if (dead) return; if (c) { if (c.state !== 'running' && !document.hidden) void c.resume().catch(() => {}); return; }
       const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext; if (!AC) { dead = true; return; } try { c = new AC({ latencyHint: 'interactive' }); } catch { dead = true; return; } born = performance.now(); void c.resume().catch(() => {});
       const bank = new Bank(); mx = new Mixer(c, bank); mu = new Music(c, bank, mx.duck, room(c.sampleRate)); mx.sfx.gain.value = curve(vs) * SFXG; mx.music.gain.value = curve(vm) * MUSIC; apply(); mu.want = mood; for (const [id, [v, r]] of loops) mx.loop(id, v, r);
-      bank.queue(keys(FIRST)); bank.queue(musicKeys()); bank.queue(keys((Object.keys(SFX) as Sfx[]).filter(i => !FIRST.includes(i)))); bank.queue((['mixer', 'oven-hum', 'pour-powder', 'pour-liquid', 'whisk'] as Sfx[]).map(i => Mixer.keyOf(i, 0, true)));
+      bank.queue(keys(FIRST)); bank.queue(musicKeys()); bank.queue(keys((Object.keys(SFX) as Sfx[]).filter(i => !FIRST.includes(i)))); bank.queue((['ambience-shop', 'mixer', 'oven-hum', 'pour-powder', 'pour-liquid', 'pour-pieces', 'whisk', 'pipe', 'sizzle', 'boil'] as Sfx[]).map(i => Mixer.keyOf(i, 0, true)));
       document.addEventListener('visibilitychange', hidden); setInterval(safe(() => { if (c!.state === 'running') { mu!.tick(); mx!.tick(); } }), 100);
     }),
     play: safe((id, o) => { if (mx && vs > 0.001 && (c!.state === 'running' || performance.now() - born < 600)) mx.play(id, o); }),

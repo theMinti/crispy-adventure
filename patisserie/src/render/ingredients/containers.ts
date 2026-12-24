@@ -6,7 +6,7 @@ import { COL, foodMat, glassTint } from './mats';
 import { card, catOf, kraft, pattern } from './labels';
 import { piece } from './pieces';
 import { LiquidBody } from './liquid';
-import { GL, M, S, TAU, core, flatLabel, mtx, pieceFill, place, pourMat, print, ring, scoop, surf, t, tubeG, vesselG, wrapLabel, inst, type G, type Parts, type V2 } from './build';
+import { GL, M, S, TAU, core, flatLabel, mtx, pieceFill, place, pourMat, print, ring, scoop, stowed, surf, t, tubeG, vesselG, wrapLabel, inst, type G, type Parts, type V2 } from './build';
 const DS = { side: THREE.DoubleSide } as const;
 /** Kâğıt çuval / ayaklı paket: tek yüzey (süperelips kesit), kırışıklık + dışa kıvrık ağız */
 export function sack(id: string, a: number, b: number, H: number, kr: boolean, base: string, withScoop: boolean): Parts {
@@ -24,7 +24,7 @@ export function sack(id: string, a: number, b: number, H: number, kr: boolean, b
     const cw = q * 0.82, ch = Math.min(h * 0.64, cw * 1.22); for (const X of [q * 0.5, q * 2.5]) card(c, X - cw / 2, h * (kr ? 0.2 : 0.16), cw, ch, id); }, 0.86, DS);
   const top = surf(44, 7, (u, v, o) => { const f = 1 - v; sec(u, fill, o, -0.002); o[0] *= f; o[2] *= f; o[1] = fill - 0.003 + (1 - f * f) * b * 0.44 + 0.008 * Math.sin(u * TAU * 2 + 1) * f * (1 - f); }); top.deleteAttribute('uv');
   const extra = withScoop ? place(scoop(0.075, kr ? 1.05 : 0.8), a * 0.3, fill + b * 0.44 + 0.012, -b * 0.1, 0.3, 0.5, -0.5) : [];
-  return { body: [M(outer, mat), S(t(inner, new THREE.Color(base).lerp(new THREE.Color('#fff4dc'), 0.3), 0.9, 0, 'kraft'), ...extra), M(top, pourMat(id))], mouth: [a * 0.97, H, 0], tilt: 1.42 };
+  return { body: [M(outer, mat), S(t(inner, new THREE.Color(base).lerp(new THREE.Color('#fff4dc'), 0.3), 0.9, 0, 'kraft')), M(top, pourMat(id)), ...(extra.length ? [stowed(...extra)] : [])], mouth: [a * 0.97, H, 0], tilt: 1.42 };
 }
 /** Yaylı kapaklı kavanoz */
 export function jar(id: string): Parts {
@@ -33,15 +33,15 @@ export function jar(id: string): Parts {
   const steel = [ring(nk + 0.0022, 0.0011, wy), tubeG([[-0.012, wy, -nk - 0.002], [-0.013, H, -nk - 0.007], [0, H + 0.006, -nk - 0.009], [0.013, H, -nk - 0.007], [0.012, wy, -nk - 0.002]], 0.0011, 20, 6), tubeG([[-nk - 0.003, wy, 0.004], [-nk * 0.8, wy - 0.022, nk * 0.78], [0, wy - 0.03, nk + 0.014], [nk * 0.8, wy - 0.022, nk * 0.78], [nk + 0.003, wy, 0.004]], 0.0011, 28, 6), ring(nk + 0.003, 0.0011, 0.0045).applyMatrix4(lm)];
   const fit = [t(ring(nk + 0.0028, 0.002, H - 0.001), ['sugar-brown', 'semolina', 'hazelnut', 'almond'].includes(id) ? COL.pista : '#e2603c', 0.7), ...steel.map(g => t(g, COL.steel, 0.25, 1))], lab = wrapLabel(id, v.R, H * 0.09, H * 0.67), glassM = GL(v.g, lid);
   if (ING[id]?.pour === 'pieces') { const p = piece(id); return { body: [M(core(v.Rin, 0.0075, fill, id === 'almond' ? 0.93 : 0.86, 0.006), foodMat(p.mat.food.kind, { color: new THREE.Color(ING[id].color).multiplyScalar(0.6).getStyle() })), pieceFill(id, v.Rin, 0.008, fill, 0.008), S(...fit), lab, glassM], mouth: [nk, H, 0], tilt: 1.38 }; }
-  const L = new LiquidBody(v.Rin, 0.0075, fill, H, pourMat(id), 0.006, 0.5); return { body: [L.mesh, S(...fit, ...place(scoop(0.06), 0.006, fill + 0.016, -0.004, 0.45, 0.4, -0.32)), lab, glassM], mouth: [nk, H, 0], tilt: 1.38, liquid: L };
+  const L = new LiquidBody(v.Rin, 0.0075, fill, H, pourMat(id), 0.006, 0.5); return { body: [L.mesh, S(...fit), stowed(...place(scoop(0.06), 0.006, fill + 0.016, -0.004, 0.45, 0.4, -0.32)), lab, glassM], mouth: [nk, H, 0], tilt: 1.38, liquid: L };
 }
 /** Bal ve reçel: vidalı kavanoz, kapak yanda */
 export function screwJar(id: string): Parts {
   const honey = id === 'honey', r = honey ? 0.042 : 0.039, H = honey ? 0.105 : 0.112, nk = r * 0.8, v = vesselG(honey ? roundProfile([[r * 0.72, 0], [r * 0.92, 0.004], [r, H * 0.38], [r * 0.96, H * 0.66], [nk, H * 0.82], [nk, H]], 0.018) : roundProfile([[r * 0.8, 0], [r, 0.004], [r, H * 0.72], [nk, H * 0.84], [nk, H]], 0.01), 0.0026, 0.007), L = new LiquidBody(v.Rin, 0.0072, H * 0.8, H, pourMat(id), 0, honey ? 0.12 : 0.5);
   const lidR = nk + 0.003, lid = S(t(lathe(roundProfile([[0, 0], [lidR, 0], [lidR, 0.013], [0, 0.0135]], 0.0025), 40), honey ? COL.brass : COL.cherry, honey ? 0.3 : 0.35, honey ? 1 : 0.2)); lid.position.set(r * 0.72, 0.032, -r * 0.95); lid.rotation.set(-1.15, 0, -0.25);
   const ext: G[] = [0.9, 0.95].map(f => t(ring(nk + 0.0006, 0.0009, H * f, 36), honey ? COL.brass : '#dfeae6', 0.2, honey ? 1 : 0));
-  if (honey) { const d = [0.006, 0.0085, 0.0095, 0.0085, 0.006].map((q, i) => t(ring(q, 0.0024, -0.012 - i * 0.006, 20), COL.oak, 0.55, 0, 'wood')); d.push(t(new THREE.CylinderGeometry(0.004, 0.006, 0.04, 10).translate(0, -0.022, 0), COL.oak, 0.55, 0, 'wood'), t(new THREE.CapsuleGeometry(0.0036, 0.08, 3, 8).translate(0, 0.038, 0), COL.oak, 0.55, 0, 'wood')); ext.push(...place(d, -0.004, H * 0.86, 0, -0.3, 0, 0.32)); } else ext.push(t(ring(nk + 0.0016, 0.0013, H * 0.865, 36), '#c79a62', 0.9));
-  return { body: [L.mesh, S(...ext), wrapLabel(id, v.R, H * 0.08, H * 0.66), GL(v.g)], rest: [lid], mouth: [nk, H, 0], tilt: honey ? 1.3 : 0.45, liquid: L };
+  let dip: THREE.Object3D[] = []; if (honey) { const d = [0.006, 0.0085, 0.0095, 0.0085, 0.006].map((q, i) => t(ring(q, 0.0024, -0.012 - i * 0.006, 20), COL.oak, 0.55, 0, 'wood')); d.push(t(new THREE.CylinderGeometry(0.004, 0.006, 0.04, 10).translate(0, -0.022, 0), COL.oak, 0.55, 0, 'wood'), t(new THREE.CapsuleGeometry(0.0036, 0.08, 3, 8).translate(0, 0.038, 0), COL.oak, 0.55, 0, 'wood')); dip = [stowed(...place(d, -0.004, H * 0.86, 0, -0.3, 0, 0.32))]; } else ext.push(t(ring(nk + 0.0016, 0.0013, H * 0.865, 36), '#c79a62', 0.9));
+  return { body: [L.mesh, S(...ext), ...dip, wrapLabel(id, v.R, H * 0.08, H * 0.66), GL(v.g)], rest: [lid], mouth: [nk, H, 0], tilt: honey ? 1.3 : 0.45, liquid: L };
 }
 /** Üçgen çatılı karton; sağ ucu açılmış ağız */
 export function carton(id: string): Parts {
@@ -62,7 +62,7 @@ export function bottle(id: string): Parts {
   if (id === 'oil') { const H = 0.25, r = 0.036, v = vesselG(roundProfile([[r * 0.86, 0], [r, 0.004], [r, H * 0.6], [0.013, H * 0.82], [0.0125, H * 0.965], [0.0145, H * 0.97], [0.0145, H]], 0.022), 0.0024, 0.007), L = new LiquidBody(v.Rin, 0.0075, H * 0.72, H, pourMat(id)); L.mesh.renderOrder = 1;
     const sp = [t(new THREE.CylinderGeometry(0.0105, 0.009, 0.02, 16).translate(0, H + 0.001, 0), COL.cork, 0.8, 0, 'wood'), t(tubeG([[0, H + 0.008, 0], [0.001, H + 0.024, 0], [0.008, H + 0.036, 0], [0.02, H + 0.045, 0]], 0.0036, 14, 10), COL.steel, 0.2, 1), t(lathe([[0.004, 0], [0.011, 0.001], [0.011, 0.003], [0.004, 0.004]], 20).translate(0, H + 0.01, 0), COL.steel, 0.2, 1)];
     return { body: [L.mesh, S(...sp), wrapLabel(id, v.R, H * 0.1, H * 0.5), GL(v.g)], mouth: [0.021, H + 0.046, 0], tilt: 1.75, liquid: L }; }
-  if (id === 'vanilla') { const H = 0.106, r = 0.0215, v = vesselG(roundProfile([[r * 0.86, 0], [r, 0.003], [r, H * 0.62], [0.0085, H * 0.8], [0.0085, H * 0.95], [0.0105, H * 0.955], [0.0105, H]], 0.009), 0.002, 0.005); glassTint(v.g, '#c07a48'); const L = new LiquidBody(v.Rin, 0.0055, H * 0.66, H, pourMat(id)); L.mesh.renderOrder = 1;
+  if (id === 'vanilla') { const H = 0.106, r = 0.0215, v = vesselG(roundProfile([[r * 0.86, 0], [r, 0.003], [r, H * 0.62], [0.0085, H * 0.8], [0.0085, H * 0.95], [0.0105, H * 0.955], [0.0105, H]], 0.009), 0.002, 0.005); glassTint(v.g, '#93522a'); const L = new LiquidBody(v.Rin, 0.0055, H * 0.66, H, pourMat(id)); L.mesh.renderOrder = 1;
     const pods = [0, 1, 2].map(i => t(tubeG([[-0.006 + i * 0.006, 0.008, -r - 0.0045], [-0.008 + i * 0.008, 0.06, -r - 0.004], [-0.016 + i * 0.014, 0.112, -r - 0.001], [-0.03 + i * 0.024, 0.136 - i * 0.004, 0.002]], 0.0021, 18, 6), '#2c160b', 0.5)), cork = S(t(new THREE.CylinderGeometry(0.0095, 0.0075, 0.018, 16).rotateZ(1.5708).translate(0.036, 0.0085, 0.012), COL.cork, 0.85, 0, 'wood'));
     return { body: [L.mesh, S(...pods, t(ring(r + 0.0012, 0.001, H * 0.65, 30).scale(1, 1, 1.16), '#c79a62', 0.9)), wrapLabel(id, v.R, H * 0.05, H * 0.59), GL(v.g)], rest: [cork], mouth: [0.0105, H, 0], tilt: 1.62, liquid: L }; }
   // gıda boyası: üç küçük damlalık; öndeki (pembe) kalkar
@@ -93,7 +93,7 @@ export function tub(id: string): Parts {
   const yo = id === 'yogurt', feta = id === 'feta', r0 = yo ? 0.044 : 0.048, r1 = yo ? 0.053 : 0.055, H = yo ? 0.098 : id === 'mascarpone' ? 0.06 : 0.068, k = catOf(id), top = H - 0.011, R = (y: number) => lerp(r0, r1, y / H) + 0.0004;
   const wrap = surf(56, 3, (u, v, q) => { const a = (u - 0.5) * TAU, y = lerp(0.006, H - 0.006, v); q[0] = Math.sin(a) * R(y); q[1] = y; q[2] = Math.cos(a) * R(y); }, true), W = 1024, Hh = Math.round((W * (H - 0.012)) / (Math.PI * (r0 + r1)));
   const mat = print(`tub:${id}`, W, Hh, (c, w, h) => { c.fillStyle = '#fcfdfa'; c.fillRect(0, 0, w, h); pattern(c, 0, h * 0.2, w, h * 0.6, id, w * 0.02); pattern(c, 0, 0, w, h * 0.2, id, w * 0.02, true); pattern(c, 0, h * 0.8, w, h * 0.2, id, w * 0.02, true); const ch = h * 0.86, cw = yo ? ch * 0.95 : ch * 1.5; for (const x of [0.5, 0, 1]) card(c, w * x - cw / 2, h * 0.07, cw, ch, id, { seal: false }); }, 0.32);
-  const body: THREE.Object3D[] = [S(t(lathe([[0, 0], [r0 * 0.94, 0], [r0, 0.004], [r1, H - 0.004], [r1 + 0.0035, H - 0.003], [r1 + 0.0035, H], [r1 - 0.001, H], [r1 - 0.0025, H - 0.008], [r0 - 0.001, 0.006], [0, 0.005]], 48), '#fbfbf8', 0.35)), M(wrap, mat)];
+  const body: THREE.Object3D[] = [S(t(lathe([[0, 0], [r0 * 0.94, 0], [r0, 0.004], [r1, H - 0.004], [r1 + 0.0035, H - 0.003], [r1 + 0.0035, H], [r1 - 0.001, H], [r1 - 0.0025, H - 0.008], [r0 - 0.001, 0.006], [0, 0.005]], 56), '#fbfbf8', 0.35)), M(wrap, mat)];
   const lid = S(t(lathe(roundProfile([[0, 0], [r1 + 0.004, 0], [r1 + 0.004, 0.006], [r1 - 0.004, 0.0055], [r1 - 0.006, 0.0035], [0, 0.0035]], 0.0015), 44), k.c, 0.35)); lid.position.set(r1 * 0.5, r1 * 0.94, -r1 - 0.026); lid.rotation.x = -1.25;
   if (feta) { const rin = (y: number) => lerp(r0, r1, y / H) - 0.003; body.push(M(lathe([[rin(top), top - 0.012], [0, top - 0.011]], 30), foodMat('liquid', { color: '#f1f0df', gloss: 0.9 })), pieceFill(id, rin, top - 0.02, top - 0.008, 0.012)); }
   else { const g = surf(56, 14, (u, v, q) => { const an = u * TAU, r = 1 - v, ph = an + r * 7.5; q[0] = Math.sin(an) * r * (r1 - 0.0025); q[2] = Math.cos(an) * r * (r1 - 0.0025); q[1] = top + (yo ? 0.0014 : 0.0034) * Math.sin(ph * 2) * Math.min(1, r * 3) * (1 - smooth(0.7, 1, r)) + (yo ? 0.001 : 0.005) * (1 - r) ** 2 + 0.0008 * Math.sin(ph * 6) * (1 - r) * r; }, true); g.deleteAttribute('uv'); body.push(M(g, pourMat(id))); }
@@ -103,9 +103,9 @@ export function tub(id: string): Parts {
 export function tin(id: string): Parts {
   const r = 0.0415, H = 0.112, fill = H * 0.86, body = surf(56, 2, (u, v, o) => { const a = (u - 0.5) * TAU; o[0] = Math.sin(a) * r; o[1] = lerp(0.005, H - 0.006, v); o[2] = Math.cos(a) * r; }, true);
   const mat = print(`tin:${id}`, 1024, 400, (c, w, h) => { const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#6a3220'); g.addColorStop(1, '#4a2012'); c.fillStyle = g; c.fillRect(0, 0, w, h); c.strokeStyle = '#d9b26a'; c.globalAlpha = 0.55; c.lineWidth = 2; for (let i = 0; i < 32; i++) for (const s of [0, 1]) { c.beginPath(); c.moveTo(((i + s) * w) / 32, h * 0.15); c.lineTo(((i + 1 - s) * w) / 32, h * 0.85); c.stroke(); } c.globalAlpha = 1; pattern(c, 0, 0, w, h * 0.13, id, 22, true); pattern(c, 0, h * 0.87, w, h * 0.13, id, 22, true); c.lineWidth = 5; for (const y of [0.15, 0.85]) { c.beginPath(); c.moveTo(0, h * y); c.lineTo(w, h * y); c.stroke(); } for (const x of [0.5, 0, 1]) card(c, w * x - 146, h * 0.05, 292, h * 0.9, id); }, 0.34, { metalness: 0.3 });
-  const parts = [...[0.003, H - 0.003].map(y => t(ring(r, 0.0024, y, 48), COL.brass, 0.28, 1)), t(lathe([[r - 0.0008, H - 0.001], [r - 0.0014, H * 0.5], [r - 0.0014, 0.004], [0, 0.004]], 40), '#d8c9a6', 0.35, 0.9), ...place(scoop(0.06, 0.95, true), 0.004, fill + 0.015, 0, 0.4, 0.4, -0.35)];
+  const parts = [...[0.003, H - 0.003].map(y => t(ring(r, 0.0024, y, 48), COL.brass, 0.28, 1)), t(lathe([[r - 0.0008, H - 0.001], [r - 0.0014, H * 0.5], [r - 0.0014, 0.004], [0, 0.004]], 40), '#d8c9a6', 0.35, 0.9)];
   const lid = S(t(lathe(roundProfile([[0, 0], [r - 0.0015, 0], [r + 0.0015, 0.0015], [r + 0.0015, 0.012], [r * 0.62, 0.012], [r * 0.56, 0.014], [0, 0.014]], 0.0016), 44), COL.brass, 0.3, 1)); lid.position.set(r * 0.62, r * 0.92, -r - 0.026); lid.rotation.x = 1.3; const L = new LiquidBody(() => r - 0.0022, 0.006, fill, H, pourMat(id), 0.008, 0.55);
-  return { body: [M(body, mat), S(...parts), L.mesh], rest: [lid], mouth: [r, H, 0], tilt: 1.4, liquid: L };
+  return { body: [M(body, mat), S(...parts), stowed(...place(scoop(0.06, 0.95, true), 0.004, fill + 0.015, 0, 0.4, 0.4, -0.35)), L.mesh], rest: [lid], mouth: [r, H, 0], tilt: 1.4, liquid: L };
 }
 /** Tuzluk, tarçınlık, susamlık */
 export function shaker(id: string): Parts {

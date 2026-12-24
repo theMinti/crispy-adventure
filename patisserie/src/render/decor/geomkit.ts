@@ -43,7 +43,7 @@ function gridNormals(nu: number, nv: number, P: ArrayLike<number>, wu: boolean, 
     const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx, l = Math.hypot(x, y, z); if (l > 1e-13) { N[k] = x / l; N[k + 1] = y / l; N[k + 2] = z / l; }
   }
   const zero = (k: number) => N[k] === 0 && N[k + 1] === 0 && N[k + 2] === 0;
-  for (let i = 0; i < nu; i++) { let any = false; for (let j = 0; j < nv && !any; j++) any = zero((i * nv + j) * 3); if (!any) continue; for (const i1 of [i + 1, i - 1]) { if (i1 < 0 || i1 >= nu) continue; let x = 0, y = 0, z = 0; for (let j = 0; j < nv; j++) { const k = (i1 * nv + j) * 3; x += N[k]; y += N[k + 1]; z += N[k + 2]; } const l = Math.hypot(x, y, z); if (l < 1e-6) continue; for (let j = 0; j < nv; j++) { const k = (i * nv + j) * 3; if (zero(k)) { N[k] = x / l; N[k + 1] = y / l; N[k + 2] = z / l; } } break; } }
+  for (let i = 0; i < nu; i++) { let all = true; for (let j = 0; j < nv && all; j++) all = zero((i * nv + j) * 3); if (!all) continue; for (const i1 of [i + 1, i - 1]) { if (i1 < 0 || i1 >= nu) continue; let x = 0, y = 0, z = 0; for (let j = 0; j < nv; j++) { const k = (i1 * nv + j) * 3; x += N[k]; y += N[k + 1]; z += N[k + 2]; } const l = Math.hypot(x, y, z); if (l < 1e-6) continue; for (let j = 0; j < nv; j++) { const k = (i * nv + j) * 3; if (zero(k)) { N[k] = x / l; N[k + 1] = y / l; N[k + 2] = z / l; } } break; } }
   for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { const k = (i * nv + j) * 3; if (!zero(k)) continue; const q = (i * nv + (j ? j - 1 : Math.min(1, nv - 1))) * 3; if (zero(q)) N[k + 1] = 1; else { N[k] = N[q]; N[k + 1] = N[q + 1]; N[k + 2] = N[q + 2]; } }
   return N;
 }

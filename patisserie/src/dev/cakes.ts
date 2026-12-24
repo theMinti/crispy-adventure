@@ -1,11 +1,11 @@
 // /dev/cakes.html?still            9 form × (çiğ, pişmiş, yanık, kesik, dilim)
 //   &mix=loaf:cut,tart:slice  serbest dizi
 //   &r=loaf&k=cut,slice,baked  tek form yakın plan   &row=raw,cut  seçili sıralar   &decor  süsle   &bench  süre ölç
-import * as THREE from 'three'; import { studio, q } from './harness'; import { createProduct, instanceProduct } from '../render/products'; import { createSlice } from '../render/products/cakes'; import { RECIPES } from '../data/recipes'; import type { ProductLook } from '../render/contracts'; import type { FormId } from '../core/types';
+import * as THREE from 'three'; import { studio, q, qn } from './harness'; import { createProduct, instanceProduct } from '../render/products'; import { createSlice } from '../render/products/cakes'; import { RECIPES } from '../data/recipes'; import type { ProductLook } from '../render/contracts'; import type { FormId } from '../core/types';
 const F: FormId[] = ['round-cake', 'cheesecake', 'tart', 'brownie', 'revani', 'loaf', 'cupcake', 'lava', 'tiramisu'], W = [0.21, 0.24, 0.25, 0.23, 0.31, 0.26, 0.1, 0.12, 0.1], one = q.get('r'), row = q.get('row');
 studio({ dist: q.has('mix') ? 1 : one ? 0.62 : row ? 1.25 : 2.4, yaw: one ? 0.35 : 0, pitch: one || q.has('mix') ? 0.5 : row ? 0.6 : 0.95, look: [0, 0.03, 0], fov: 30, build(ctx) {
   const mk = (f: FormId, kind: string, seed = 1) => {
-    const r = RECIPES.find(x => x.form === f)!, half = kind === 'half', raw = kind === 'raw' || half, l: ProductLook = { form: f, ...r.look, stage: raw ? 'raw' : 'baked', seed, cut: kind === 'cut', bake: half ? { rise: 0.6, set: 0.5, brown: 0.2 } : raw ? {} : { brown: kind === 'burnt' ? 1 : 0.45, rise: 1, ...(kind === 'sunk' ? { sink: 0.9 } : {}) } }, d = q.has('decor') ? r.decor : undefined;
+    const r = RECIPES.find(x => x.form === f)!, half = kind === 'half', raw = kind === 'raw' || half, l: ProductLook = { form: f, ...r.look, stage: raw ? 'raw' : 'baked', seed, cut: kind === 'cut', bake: half ? { rise: 0.6, set: 0.5, brown: 0.2 } : raw ? {} : { brown: kind === 'burnt' ? 1 : qn('b', 0.45), rise: 1, ...(kind === 'sunk' ? { sink: 0.9 } : {}) } }, d = q.has('decor') ? r.decor : undefined;
     return kind === 'inst' ? instanceProduct(l, d, [new THREE.Matrix4()]) : kind === 'slice' ? createSlice(l, r.decor) : createProduct(l, d).group; };
   const t0 = performance.now(), put = (o: THREE.Object3D, x: number, z: number) => { o.position.x += x; o.position.z += z; ctx.scene.add(o); };
   if (one) { const f = one as FormId, w = W[F.indexOf(f)] ?? 0.2, ks = (q.get('k') ?? 'cut,slice,baked').split(','); ks.forEach((k, j) => put(mk(f, k, 1 + j), (j - (ks.length - 1) / 2) * w * 1.08, 0)); }

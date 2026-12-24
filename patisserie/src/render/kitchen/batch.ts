@@ -17,8 +17,9 @@ export class Batch {
   /** fn içindeki her şey bu yerleşimle eklenir (iç içe olabilir) */
   xf(x: number, y: number, z: number, ry: number, fn: () => void, rx = 0, rz = 0) { const o = this.M; this.M = o.clone().multiply(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')), new THREE.Vector3(1, 1, 1))); fn(); this.M = o; }
   matrix() { return this.M; }
+  /** g'yi SAHİPLENİR (yerinde değiştirir): her çağrıya taze geometri ver */
   add(m: THREE.Material, g: THREE.BufferGeometry, color?: Col, cast = true) {
-    const a = g.index ? g.clone() : g.clone().setIndex(Array.from({ length: g.attributes.position.count }, (_, i) => i));
+    const a = g.index ? g : g.setIndex(Array.from({ length: g.attributes.position.count }, (_, i) => i));
     if (!(m as THREE.MeshStandardMaterial).map) a.deleteAttribute('uv'); a.deleteAttribute('uv1');
     if ((m as THREE.MeshStandardMaterial).vertexColors) { if (!a.attributes.color || color !== undefined) tint(a, color ?? 0xffffff); } else a.deleteAttribute('color');
     a.applyMatrix4(this.M); let p = this.parts.get(m); if (!p) this.parts.set(m, p = { g: [], cast }); p.g.push(a);

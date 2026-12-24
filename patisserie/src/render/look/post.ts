@@ -49,7 +49,7 @@ export class Post {
     this.ao?.setSize(W, H); this.ao?.setDepthTexture(this.rtS.depthTexture!); this.bloom!.setSize(w2, h2); this.aa!.setSize(W, H); this.mFin.uniforms.uTexel.value.set(1 / W, 1 / H); this.mG.uniforms.uTexel.value.set(1 / w2, 1 / h2); this.mT1.uniforms.uTexel.value.set(1 / w8, 1 / h8); this.mFin.uniforms.uAspect.value = W / H; this.mMix.uniforms.uMaxR.value = h2 * 0.024;
   }
   setMood(m: Mood) { const u = this.mFin.uniforms; u.uExposure.value = m.exp; u.uWb.value.set(m.wb[0], m.wb[1], m.wb[2]); u.uSat.value = m.sat; u.uCon.value = m.con; u.uShT.value.set(m.shT[0], m.shT[1], m.shT[2]); u.uHiT.value.set(m.hiT[0], m.hiT[1], m.hiT[2]); u.uBloom.value = m.bloom; }
-  private quad(m: THREE.ShaderMaterial, map: THREE.Texture, rt: THREE.WebGLRenderTarget) { m.uniforms.tMap.value = map; this.tri.material = m; this.r.setRenderTarget(rt); this.r.render(this.tri, this.cam2); }
+  private quad(m: THREE.ShaderMaterial, map: THREE.Texture, rt: THREE.WebGLRenderTarget) { const r = this.r, ac = r.autoClear; r.autoClear = false; m.uniforms.tMap.value = map; this.tri.material = m; r.setRenderTarget(rt); r.render(this.tri, this.cam2); r.autoClear = ac; }   // autoClear kapalı ŞART: rtLate sahnenin derinlik dokusunu paylaşır, temizlenirse saydamlar opakların içinden görünür
   /** Saydam ve parçacıklar derinlik yazmaz: bulanıklık onları arkalarındaki yüzeyin derinliğiyle bozardı. Odağa yakın/öndekiler ve tüm parçacıklar DoF'tan SONRA net çizilir; uzaktaki saydamlar sahneyle birlikte bulanır.
    *  Elle seçim: `object.userData.dof = 'late' | 'scene'`. */
   private collect() {

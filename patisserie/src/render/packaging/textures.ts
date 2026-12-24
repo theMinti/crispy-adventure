@@ -80,7 +80,7 @@ export function labelTex(shop: string, color: string) {
   const key = shop + color; let e = labels.get(key); if (e) return e; const N = 512, [c, g] = canvas(N), [m, k] = canvas(256), dk = deep(color), map = texOf(c, true), mr = texOf(m, false);
   whenFont(() => {
     g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#fffaf0'; g.fillRect(0, 0, N, N); g.translate(256, 256); k.setTransform(1, 0, 0, 1, 0, 0); k.fillStyle = 'rgb(0,140,0)'; k.fillRect(0, 0, 256, 256); k.setTransform(0.5, 0, 0, 0.5, 128, 128);
-    g.fillStyle = dk; g.beginPath(); g.arc(0, 0, 256, 0, 7); g.arc(0, 0, 214, 0, 7, true); g.fill();
+    g.fillStyle = dk; g.fillRect(-256, -256, 512, 512); g.fillStyle = '#fffaf0'; g.beginPath(); g.arc(0, 0, 214, 0, 7); g.fill();
     const foil = (f: (q: C2D) => void) => { g.strokeStyle = g.fillStyle = '#e2b85f'; f(g); k.strokeStyle = k.fillStyle = 'rgb(0,62,255)'; f(k); };
     foil(q => { q.lineWidth = 6; q.beginPath(); q.arc(0, 0, 206, 0, 7); q.stroke(); q.lineWidth = 2.5; q.beginPath(); q.arc(0, 0, 118, 0, 7); q.stroke(); for (let i = 0; i < 36; i++) { const a = (i / 36) * 6.2832; q.beginPath(); q.arc(Math.cos(a) * 232, Math.sin(a) * 232, 5, 0, 7); q.fill(); } for (const s of [-1, 0, 1]) { const a = Math.PI / 2 + s * 0.2; q.beginPath(); q.arc(Math.cos(a) * 161, Math.sin(a) * 161, s ? 5 : 8, 0, 7); q.fill(); } });
     g.fillStyle = g.strokeStyle = dk; arcText(g, shop, 160, 62, 4.4, true); motif(g, 'cake', 0, -4, 176, 0, 0.045);
@@ -103,7 +103,7 @@ export function printTex(shop: string, color: string) {
 // ── El yazısı kart: Hershey Script tek çizgi harfleri (veri ve lisans: ../decor/scriptfont.ts) ──
 const MARK: Record<string, (x: number, top: number) => number[][]> = { '\u0308': (x, t) => [[x - 14, t + 18, x - 13, t + 25], [x + 12, t + 20, x + 13, t + 27]], '\u0307': (x, t) => [[x, t + 18, x + 1, t + 25]], '\u0306': (x, t) => [[x - 16, t + 28, x - 6, t + 17, x + 6, t + 18, x + 16, t + 30]], '\u0327': x => [[x - 4, -2, x - 8, -16, x + 6, -22, x + 2, -34, x - 14, -36]], '\u0302': (x, t) => [[x - 14, t + 16, x, t + 28, x + 14, t + 16]] };
 function glyph(ch: string): { w: number; s: number[][] } {
-  if (ch === 'ı') { const g = glyph('i'); return { w: g.w, s: g.s.slice(0, 1) }; } const [b, ...marks] = [...ch.normalize('NFD')], d = SCRIPT[b] ?? SCRIPT['-'] ?? '80|'; const [w, ...st] = d.split('|'); const s = st.filter(Boolean).map(q => (q.match(/-?\d+/g) ?? []).map(Number)); let x0 = 1e9, x1 = -1e9, top = 0; for (const q of s) for (let i = 0; i < q.length; i += 2) { x0 = Math.min(x0, q[i]); x1 = Math.max(x1, q[i]); top = Math.max(top, q[i + 1]); }
+  if (ch === 'ı') { const g = glyph('i'); return { w: g.w, s: [[...g.s].sort((a, b) => b.length - a.length)[0]] }; } const [b, ...marks] = [...ch.normalize('NFD')], d = SCRIPT[b] ?? SCRIPT['-'] ?? '80|'; const [w, ...st] = d.split('|'); const s = st.filter(Boolean).map(q => (q.match(/-?\d+/g) ?? []).map(Number)); let x0 = 1e9, x1 = -1e9, top = 0; for (const q of s) for (let i = 0; i < q.length; i += 2) { x0 = Math.min(x0, q[i]); x1 = Math.max(x1, q[i]); top = Math.max(top, q[i + 1]); }
   for (const m of marks) if (MARK[m] && s.length) s.push(...MARK[m]((x0 + x1) / 2, top)); return { w: +w, s };
 }
 export function cardTex(text: string, color: string) {

@@ -45,7 +45,7 @@ vec3 fBake( vec3 c, float b ) {
   vec3 o = mix( raw, straw, smoothstep( 0.0, 0.3, b ) ); o = mix( o, gold, smoothstep( 0.22, 0.5, b ) ); o = mix( o, dark, smoothstep( 0.5, 0.8, b ) ); return mix( o, burnt, smoothstep( 0.78, 1.0, b ) );
 }
 struct Food { vec3 c; float r; vec4 H; vec4 Hc; float ao; float cc; float b; float sss; vec3 inner; };
-vec3 fSSScol = vec3( 0.0 ), fLit = vec3( -1.0 ), fGlN = vec3( 0.0 ), fInner = vec3( 0.0 ), fVC = vec3( 1.0 ); float fSSS = 0.0, fGl = 0.0, fAO = 1.0, fDust = 0.0, fCC = 1.0;
+vec3 fSSScol = vec3( 0.0 ), fLit = vec3( -1.0 ), fGlN = vec3( 0.0 ), fInner = vec3( 0.0 ), fVC = vec3( 1.0 ); float fPale = 0.0, fUp = 1.0, fSSS = 0.0, fGl = 0.0, fAO = 1.0, fDust = 0.0, fCC = 1.0;
 `;
 /** Köşe/örnek rengi pişme ve desenden SONRA doğrusal çarpan olarak uygulanır */
 export const FRAG_COLOR = /* glsl */`
@@ -86,8 +86,10 @@ float fThin( F_SMP m, vec4 c, mat4 M ) {
   #ifdef USE_REVERSED_DEPTH_BUFFER
     k = - k;
   #endif
-  float a = fTap( m, vec3( c.xy, c.z - 0.032 * k ) ); if ( uFQ < 1.5 ) return a * 0.7;
-  return a * 0.4 + 0.6 * fTap( m, vec3( c.xy, c.z - 0.016 * k ) );
+  // kalınlık bilinmediği için ışık yönünde titretilmiş 1–3 örnek: ince yerler aydınlık, kalınlaştıkça yumuşakça söner
+  float n = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) );
+  if ( uFQ < 1.5 ) return 0.75 * fTap( m, vec3( c.xy, c.z - ( 0.014 + 0.022 * n ) * k ) );
+  float a = 0.0; for ( int i = 0; i < 3; i ++ ) a += fTap( m, vec3( c.xy, c.z - ( 0.006 + 0.014 * ( float( i ) + n ) ) * k ) ); return a / 3.0;
 }
 #endif
 `;
@@ -200,7 +202,7 @@ export const FRAG_MAIN = /* glsl */`
   } else if ( uPat == 13 ) { // çilek: çekirdekler Y ekseni etrafında satır satır (satır yarıçapı normalden kestirilir)
     vec3 bc = f.c * fVC; float red = smoothstep( 0.1, 0.35, bc.r - bc.g ), rr = length( q.xz ), rs = 0.0036, row = floor( q.y / rs ), best = 9.0, hz = max( length( fNo.xz ), 0.25 ), slope = clamp( - fNo.y / hz, -2.5, 2.5 ), an = atan( q.z, q.x ); vec2 bd = vec2( 0.0 );
     for ( int i = -1; i <= 1; i ++ ) { float R = row + float( i ), yc = ( R + 0.5 ) * rs, r0 = max( rr + ( yc - q.y ) * slope, 0.0004 ), n = max( 2.0 * floor( 3.14159 * r0 / 0.0041 + 0.5 ), 1.0 ), st = 6.28318 / n, a = an / st + 0.5 * mod( R, 2.0 ), id = floor( a ); vec3 h = h33( ivec3( int( R ) + 99, int( mod( id, n ) ), 5 ) ); vec2 d = vec2( ( a - id - 0.5 - 0.22 * ( h.x - 0.5 ) ) * st * max( rr, 0.0004 ), ( q.y - yc - 0.0008 * ( h.y - 0.5 ) ) / hz ); float l = length( d * vec2( 1.35, 0.85 ) ); if ( l < best ) { best = l; bd = d; } }
-    vec3 tA = vec3( -sin( an ), 0.0, cos( an ) ), tB = normalize( cross( tA, fNo ) + 1e-6 ); if ( tB.y < 0.0 ) tB = -tB; vec3 gd = ( tA * bd.x * 1.82 + tB * bd.y * 0.72 ) / max( best, 1e-5 ); float fade = red * smoothstep( 0.0015, 0.0035, rr ) * smoothstep( 0.9, 0.72, abs( fNo.y ) );
+    vec3 tA = vec3( -sin( an ), 0.0, cos( an ) ), tB = normalize( cross( tA, fNo ) + 1e-6 ); if ( tB.y < 0.0 ) tB = -tB; vec3 gd = ( tA * bd.x * 1.82 + tB * bd.y * 0.72 ) / max( best, 1e-5 ); float fade = red * smoothstep( 0.0015, 0.0035, rr ) * smoothstep( 0.9, 0.72, abs( fNo.y ) ) * smoothstep( 0.35, 0.7, dot( q.xz, fNo.xz ) / max( rr * hz, 0.00001 ) ); // kesit yüzünde (normal ışınsal değil) çekirdek yok
     vec4 dd = vec4( best, gd ), pit = ( dK( 1.0 ) - dS( 0.0005, 0.0016, dd ) ) * fade, sd = ( dK( 1.0 ) - dS( 0.00035, 0.00068, dd ) ) * fade;
     f.H = 0.0004 * L + 0.00006 * M - 0.0006 * pit + 0.0004 * sd; f.Hc = f.H * 0.7; f.ao = 1.0 - 0.45 * pit.x * ( 1.0 - sd.x );
     f.c *= 1.0 + 0.18 * L.x * red; f.c = mix( f.c, f.c * vec3( 0.75, 0.5, 0.5 ), pit.x * 0.6 ); f.c = mix( f.c, uC2, sd.x * 0.85 ); f.sss *= 1.0 - 0.6 * sd.x; f.cc = 1.0 - 0.5 * sd.x;
@@ -229,6 +231,7 @@ export const FRAG_MAIN = /* glsl */`
   #ifdef USE_CLEARCOAT
     vec3 gc = f.Hc.yzw; gc -= dot( gc, fNo ) * fNo; gc *= 1.0 / max( 1.0, length( gc ) / 1.6 ); clearcoatNormal = normalize( clearcoatNormal - vFR * gc ); clearcoatNormal = normalize( clearcoatNormal + fV * max( 0.1 - dot( clearcoatNormal, fV ), 0.0 ) );
   #endif
+  fPale = smoothstep( 0.4, 0.85, dot( f.c, vec3( 0.2126, 0.7152, 0.0722 ) ) ) * ( 1.0 - 0.5 * fDust ); fUp = 0.5 + 0.5 * dot( normal, viewMatrix[1].xyz ); f.c *= 1.0 - fPale * vec3( 0.05, 0.065, 0.085 ); f.ao = mix( f.ao, f.ao * f.ao, fPale );
   diffuseColor.rgb = clamp( f.c, 0.0, 1.0 ); roughnessFactor = f.r; fAO = clamp( f.ao, 0.15, 1.0 ); fCC = saturate( f.cc ); fInner = f.inner;
   fSSS = uFB.y * f.sss * ( 1.0 - 0.5 * fDust ); fSSScol = uTint * mix( diffuseColor.rgb, sqrt( diffuseColor.rgb ), 0.5 );
 }
@@ -236,7 +239,7 @@ export const FRAG_MAIN = /* glsl */`
 export const FRAG_AO = /* glsl */`
 {
   // çok sekmeli AO: açık renkli yüzeyde boşluklar renkli kalır; saçan yüzey ortam ışığını içeri taşır
-  vec3 aoC = pow( vec3( fAO ), 1.0 - 0.55 * diffuseColor.rgb ); reflectedLight.indirectDiffuse *= aoC * ( 1.0 + 0.65 * fSSS * fSSScol ); reflectedLight.indirectDiffuse += fInner * ( irradiance + iblIrradiance ) * RECIPROCAL_PI;
+  vec3 aoC = pow( vec3( fAO ), 1.0 - 0.45 * diffuseColor.rgb ); reflectedLight.indirectDiffuse *= aoC * ( 1.0 + 0.65 * fSSS * fSSScol ) * mix( vec3( 1.0 ), mix( vec3( 0.93, 0.87, 0.79 ), vec3( 1.0 ), smoothstep( 0.0, 0.6, fUp ) ), fPale ); reflectedLight.indirectDiffuse += fInner * ( irradiance + iblIrradiance ) * RECIPROCAL_PI;
   reflectedLight.directDiffuse *= mix( vec3( 1.0 ), aoC, 0.45 ); reflectedLight.indirectSpecular *= fAO * fAO; reflectedLight.directSpecular *= fAO;
   #ifdef USE_CLEARCOAT
     clearcoatSpecularIndirect *= mix( fAO, 1.0, 0.4 );

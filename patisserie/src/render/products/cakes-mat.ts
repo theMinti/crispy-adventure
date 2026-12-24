@@ -11,12 +11,12 @@ const C = (c: THREE.ColorRepresentation) => new THREE.Color(c), lum = (c: THREE.
 export const mixc = (a: THREE.ColorRepresentation, b: THREE.ColorRepresentation, t: number) => C(a).lerp(C(b), t);
 /** Koyu (çikolatalı) hamur beyaza çekilmez */
 export const rawColor = (c: string) => mixc(c, '#fff0c4', lum(C(c)) < 0.12 ? 0.05 : 0.5);
-export const crumbColor = (c: string) => mixc(c, '#fff0c0', lum(C(c)) < 0.12 ? 0.03 : 0.5);
+export const crumbColor = (c: string) => mixc(c, '#fff0c0', lum(C(c)) < 0.12 ? 0.03 : 0.36);
 export function crust(l: ProductLook, kind: FoodKind, o: FoodParams = {}, raw: FoodParams | null = {}, rawKind: FoodKind = 'batter'): Skin {
   const baked = food(kind, { color: l.color, vertexColors: true, seed: l.seed, ...o }); return { baked, raw: raw && l.stage === 'raw' ? food(rawKind, { color: rawColor(l.color), gloss: 0.7, vertexColors: true, seed: l.seed, ...raw }) : undefined, bake(b) { baked.food.set({ bake: b }); } };
 }
 export const plain = (kind: FoodKind, o: FoodParams, follow = 0): Skin => { const baked = food(kind, { vertexColors: true, ...o }); return { baked, bake: follow ? b => baked.food.set({ bake: b * follow }) : undefined }; };
-export const crumb = (l: ProductLook, o: FoodParams = {}): Skin => { const dark = lum(C(l.color)) < 0.12; return plain(dark && l.base === 'brownie' ? 'brownie' : 'crumb', { color: crumbColor(l.color), seed: l.seed, bake: 0, ...o }); };
+export const crumb = (l: ProductLook, o: FoodParams = {}): Skin => { const dark = lum(C(l.color)) < 0.12; return plain(dark && l.base === 'brownie' ? 'brownie' : 'crumb', { color: crumbColor(l.color), seed: l.seed, ...o }); };
 const FILL: Record<string, FoodKind> = { cream: 'cream', custard: 'custard', curd: 'curd', jam: 'jam', chocolate: 'chocolate', ganache: 'ganache', cheese: 'cheese', cinnamon: 'jam' };
 export const filling = (l: ProductLook, def: FoodKind, col: string, o: FoodParams = {}): Skin => plain((l.filling && FILL[l.filling.kind]) ?? def, { color: l.filling?.color ?? col, seed: l.seed, ...o });
 // Bardak camı: transmission yerine düşük opaklık; parlama ve Fresnel alfayı yükselterek yansımayı korur.

@@ -36,8 +36,8 @@ export function grid(nu: number, nv: number, f: (u: number, v: number, out: THRE
 
 // ── Dizilim ── ürünün yerel tabanı y=0; rx ile yatırılan yassı ürünler birbirine yaslanır
 export interface Spot { x: number; y: number; z: number; ry: number; rx: number; rz: number }
-export interface Arr { w: number; d: number; h: number; spots: Spot[] }
-const GAP = 0.004; const flatItem = (s: Size) => s.h < 0.66 * Math.min(s.w, s.d) && s.h <= 0.032 && s.w < 0.115;
+export interface Arr { w: number; d: number; h: number; spots: Spot[]; /** komşuya değmeden dönebileceği açı */ j?: number }
+const GAP = 0.004; export const flatItem = (s: Size) => s.h < 0.72 * Math.min(s.w, s.d) && s.h <= 0.036 && s.w < 0.115 && !(s.w > 0.058 && s.w < 0.078);
 const jit = (i: number, k: number) => ((Math.sin(i * 12.9898 + k * 78.233) * 43758.5453) % 1) * 0.5;
 /** Yassı ürünleri sıra sıra yaslar. axis: sıraların yönü (z: öne bakar, x: uzun kutu) */
 export function shingle(n: number, s: Size, rows: number, tilt: number, axis: 'x' | 'z'): Arr {
@@ -51,10 +51,10 @@ export function rows(n: number, s: Size, aspect = 1.4, stack = false, gap = GAP)
   for (let c = 1; c <= n; c++) for (let r = 1; r <= Math.ceil(n / c); r++) for (const two of stack && n > 6 ? [true] : [false]) { const cap = c * r + (two ? (c - 1) * (r - 1) : 0); if (cap < n) continue; const w = c * cw, d = r * cd, q = w * d * (1 + 0.55 * Math.abs(Math.log(w / d / aspect))); if (!best || q < best.q) best = { c, r, two, q }; }
   const { c, r } = best!, low = Math.min(n, c * r), up = n - low, spots: Spot[] = []; for (let i = 0; i < low; i++) { const row = Math.floor(i / c), cnt = Math.min(c, low - row * c); spots.push({ x: ((i % c) - (cnt - 1) / 2) * cw, y: 0, z: (row - (r - 1) / 2) * cd, rx: 0, rz: 0, ry: 0 }); }
   for (let i = 0; i < up; i++) { const row = Math.floor(i / (c - 1)), rr = Math.ceil(up / (c - 1)), cnt = Math.min(c - 1, up - row * (c - 1)); spots.push({ x: ((i % (c - 1)) - (cnt - 1) / 2) * cw, y: s.h + 0.001, z: (row - (rr - 1) / 2) * cd, rx: 0, rz: 0, ry: 0 }); }
-  return { w: c * cw - gap, d: r * cd - gap, h: s.h * (up ? 2 : 1), spots };
+  return { w: c * cw - gap, d: r * cd - gap, h: s.h * (up ? 2 : 1), spots, j: Math.min(0.06, (gap * 0.9) / Math.max(s.w, s.d)) };
 }
 /** Kutu için en doğal dizilim */
-export function boxed(n: number, s: Size, aspect = 1.4): Arr { if (flatItem(s) && n > 2) { const r = n <= 4 ? 1 : Math.max(2, Math.round(Math.sqrt((n * s.h * 1.25 * aspect) / s.w))); return shingle(n, s, Math.min(r, n), 0.62, 'z'); } return rows(n, s, aspect, s.h < 0.062 && s.w <= 0.15); }
+export function boxed(n: number, s: Size, aspect = 1.4): Arr { if (flatItem(s) && n > 2) { const r = n <= 4 ? 1 : Math.max(2, Math.round(Math.sqrt((n * s.h * 2.2 * aspect) / s.w))); return shingle(n, s, Math.min(r, n), 0.62, 'z'); } return rows(n, s, aspect, s.h < 0.062 && s.w <= 0.15); }
 /** Yuvarlak kap: iç içe halkalar, gerekirse kat kat. Yarıçap döner (w=d=2R) */
 export function rounded(n: number, s: Size, maxR: number): Arr {
   const disc = Math.abs(s.w - s.d) < 0.004 && !(s.w > 0.058 && s.w < 0.078 && s.h < 0.041), u = (disc ? s.w : Math.hypot(s.w, s.d)) / 2 + GAP / 2, memo = new Map<number, { R: number; rings: [number, number][] }>();
@@ -62,4 +62,4 @@ export function rounded(n: number, s: Size, maxR: number): Arr {
   let k = n; while (k > 1 && pack(k).R * u > maxR) k--; const layers: number[] = []; for (let left = n; left > 0;) { const m = Math.min(left, k); layers.push(m); left -= m; } const spots: Spot[] = [], R = pack(layers[0]).R * u;
   layers.forEach((m, l) => pack(m).rings.forEach(([c, r], ri) => { for (let i = 0; i < c; i++) { const a = ((i + (l & 1) * 0.5 + ri * 0.35) / c) * 6.2832 + 0.5; spots.push({ x: Math.sin(a) * r * u, z: Math.cos(a) * r * u, y: l * (s.h + 0.0008), ry: r ? a : 0, rx: 0, rz: 0 }); } })); return { w: 2 * R, d: 2 * R, h: layers.length * s.h, spots };
 }
-export const toSlots = (a: Arr, base: number, vary = 1): THREE.Object3D[] => a.spots.map((p, i) => { const o = new THREE.Object3D(); o.position.set(p.x, p.y + base, p.z); o.rotation.set(p.rx, p.ry + (p.rx || p.rz ? 0 : jit(i, 1) * 0.12 * vary), p.rz); o.name = 'slot' + i; return o; });
+export const toSlots = (a: Arr, base: number, vary = 1): THREE.Object3D[] => a.spots.map((p, i) => { const o = new THREE.Object3D(); o.position.set(p.x, p.y + base, p.z); o.rotation.set(p.rx, p.ry + (p.rx || p.rz ? 0 : jit(i, 1) * 2 * (a.j ?? 0.03) * vary), p.rz); o.name = 'slot' + i; return o; });

@@ -21,7 +21,7 @@ float h21(vec2 p) { p = fract(p * vec2(123.34, 345.45)); p += dot(p, p + 34.345)
 float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
 float vn3(vec3 p) { return (vn(p.xy + p.z * .7) + vn(p.yz + 7.3 + p.x * .6) + vn(p.zx + 3.1 + p.y * .5)) / 3.; }
 // x periyodik; w oranında dolu şerit, kenarı türevle yumuşar, uzakta ortalamaya iner
-float band(float x, float w) { float f = fwidth(x) * 1.2 + 1e-4, t = abs(fract(x) - .5) * 2.; return mix(smoothstep(w + f, w - f, t), w, smoothstep(.35, .9, f)); }
+float band(float x, float w) { float f = fwidth(x) * 1.2 + 1e-4, t = abs(fract(x) - .5) * 2.; return mix(smoothstep(w + f, w - f, t), w, smoothstep(.22, .65, f)); }
 float cov(float d) { float f = fwidth(d) * .75 + 1e-6; return 1. - smoothstep(-f, f, d); }
 vec3 clothPattern(int pat, vec2 q, vec3 a, vec3 b) {
   if (pat == 1) return mix(a, b, band(q.y / .052, .42));
@@ -56,19 +56,19 @@ void dollFace(vec3 b3, inout vec3 col) {
     ec = mix(ec, vec3(1.), hi); dEmis += vec3(.32) * hi * em; col = mix(col, ec, em); dRough = mix(dRough, .12, em); dSss *= 1. - em; dSheen *= 1. - em; dTilt += em * vec2(q.x * sd, q.y) * .42;
   }
   // kirpik çizgisi
-  { float sl = (uF0.x * -qx / max(arc, .25) + (1. - uF0.x) * mix(-.36, .42, uF0.y) * -2. * qx) * rad.y / rad.x; float ds = abs(q.y - up) * rad.y / sqrt(1. + sl * sl); float tp = smoothstep(1.12, .7, abs(q.x)); float w = .0023 * uFeat.x * (.55 + .45 * tp + .35 * uFeat.y * smoothstep(-.4, 1., q.x)) * smoothstep(1.16, .92, abs(q.x)); float d = ds - w;
+  { float sl = (uF0.x * -qx / max(arc, .25) + (1. - uF0.x) * mix(-.36, .42, uF0.y) * -2. * qx) * rad.y / rad.x; float ds = abs(q.y - up) * rad.y / sqrt(1. + sl * sl); float tp = smoothstep(1.12, .7, abs(q.x)); float w = .0023 * uFeat.x * (.55 + .45 * tp + .35 * uFeat.y * smoothstep(-.4, 1., q.x)) * smoothstep(1.16, .92, abs(q.x)); float d = ds - w, c = cov(d) * step(abs(q.x), 1.12); d = 1.;
     if (uFeat.y > .01) { vec2 tip = vec2(rad.x * .86, rad.y * mix(-.12, .46, uF0.x)); float t = segD(e, tip, tip + vec2(.0095, .0065)); float u = clamp((e.x - tip.x) / .0095, 0., 1.); d = min(d, t - .0021 * uFeat.y * (1. - .7 * u)); float t2 = segD(e, tip + vec2(.002, -.008), tip + vec2(.0095, -.0045)); d = min(d, t2 - .0014 * uFeat.y); }
-    float c = cov(d) * step(abs(q.x), 1.9); col = mix(col, vec3(.035, .022, .02), c * .93); dRough = mix(dRough, .5, c);
+    c = max(c, cov(d) * step(.01, uFeat.y)); col = mix(col, vec3(.035, .022, .02), c * .93); dRough = mix(dRough, .5, c);
     float cr = smoothstep(.0016, .0003, abs((q.y - up) * rad.y - .0062 - .003 * uF0.x)) * smoothstep(.95, .5, abs(q.x)) * uF0.x; col *= 1. - vec3(.16, .24, .25) * cr; } // üst kapak kıvrımı
   // ── kaş ──
   { vec2 c = vec2(uEye.x + .002, uEye.y + uEye.w + .0205 + uF1.z * .012 + uF2.w * sd * .006); vec2 r = m - c; float an = -uF1.w * .42 + .05; r = mat2(cos(an), -sin(an), sin(an), cos(an)) * r; float L = .0245, t = r.x / L; r.y -= (.004 + .007 * uFeat2.y) * (1. - t * t) - .003; float w = .0050 * uFeat2.x * mix(1.05, .42, smoothstep(-.6, 1.1, t)) * smoothstep(-1.35, -.8, t); vec2 z = vec2(max(abs(r.x) - L, 0.), r.y); float d = length(z) - w; float k = cov(d); float st = vn(vec2(r.x * 900. + r.y * 700., r.y * 260.)); col = mix(col, uBrow * (.75 + .5 * st), k * .95); dBump += .0016 * smoothstep(.001, -.003, d); dRough = mix(dRough, .75, k); }
   // ── ağız ──
-  { vec2 o = p - vec2(0., -.0915); float sm = uF2.x, op = uF2.y, W = .031 * uF2.z, t = clamp(o.x / W, -1., 1.), k = 1. - t * t; float base = sm * .0125 * (t * t - .55), ub = base + op * .0065 * k, lb = base - op * .027 * k * (1. + .15 * k); float slope = sm * .025 * t / W; float nrm = 1. / sqrt(1. + slope * slope + op * op * .9 * t * t);
+  { vec2 o = p - vec2(0., -.0915); float sm = uF2.x, op = uF2.y, W = .034 * uF2.z, t = clamp(o.x / W, -1., 1.), k = 1. - t * t; float base = sm * .0125 * (t * t - .55), ub = base + op * .0065 * k, lb = base - op * .027 * k * (1. + .15 * k); float slope = sm * .025 * t / W; float nrm = 1. / sqrt(1. + slope * slope + op * op * .9 * t * t);
     float ex = max(abs(o.x) - W, 0.); float inside = max(o.y - ub, lb - o.y) * nrm; float open = cov(max(inside, abs(o.x) - W)) * smoothstep(.03, .10, op);
     if (open > 0.) { vec3 mc = mix(vec3(.16, .022, .025), vec3(.30, .05, .05), smoothstep(ub, lb, o.y)); float tg = length((o - vec2(0., lb + .001)) * vec2(.62, 1.)) - .0105 * smoothstep(.1, .8, op); mc = mix(mc, vec3(.70, .20, .20), cov(tg)); float th = max(o.y - ub, ub - .0062 * smoothstep(.15, .6, op) - o.y); mc = mix(mc, vec3(.93, .90, .85), cov(th) * smoothstep(-.35, .15, sm)); mc *= .72 + .28 * smoothstep(0., .008, ub - o.y); col = mix(col, mc, open); dRough = mix(dRough, .28, open); dSheen *= 1. - open; }
-    float du = length(vec2(ex, (o.y - ub) * nrm)), dl = length(vec2(ex, (o.y - lb) * nrm)); float tw = (.0019 + .0008 * uFeat2.z) * (1. - .45 * t * t); float ln = cov(min(du, dl) - tw); vec3 lc = mix(skin * vec3(.52, .28, .26), uLip, .35 + .5 * uFeat2.z); col = mix(col, lc, ln * .9); dRough = mix(dRough, .42, ln);
+    float du = length(vec2(ex, (o.y - ub) * nrm)), dl = length(vec2(ex, (o.y - lb) * nrm)); float tw = (.0023 + .0008 * uFeat2.z) * (1. - .45 * t * t); float ln = cov(min(du, dl) - tw); vec3 lc = mix(skin * vec3(.52, .28, .26), uLip, .35 + .5 * uFeat2.z); col = mix(col, lc, ln * .9); dRough = mix(dRough, .42, ln);
     // dudak dolgunluğu + köşe gamzesi
-    float lipz = smoothstep(.0085, .001, abs(o.y - lb + .0045)) * smoothstep(W * .85, W * .2, abs(o.x)); col = mix(col, mix(skin * vec3(1.02, .72, .70), uLip * 1.15, uFeat2.z), lipz * (.30 + .5 * uFeat2.z) * (1. - open)); dBump += .0012 * lipz;
+    float lipz = smoothstep(.0085, .001, abs(o.y - lb + .0045)) * smoothstep(W * .85, W * .2, abs(o.x)); col = mix(col, mix(skin * vec3(1.02, .72, .70), uLip * 1.15, uFeat2.z), lipz * (.48 + .4 * uFeat2.z) * (1. - open)); dBump += .0012 * lipz;
     vec2 cn = vec2(m.x - W - .004, p.y + .0915 - sm * .0125 * .45); col *= 1. - vec3(.22, .32, .33) * clamp(abs(sm), 0., 1.) * smoothstep(.0062, .001, length(cn * vec2(1., .75))); }
 }
 vec3 dollSurface(vec3 col) {
@@ -77,7 +77,7 @@ vec3 dollSurface(vec3 col) {
   if (k == 2 || k == 6) {
     float fold = vn3(vB * vec3(13., 7., 13.)) + .5 * vn3(vB * vec3(31., 17., 31.)); dBump = .0045 * fold; vec3 baseC = col; col = clothPattern(pat, uv, col, vC2); dRough = .86; dSheen = k == 6 ? .75 : .5; dSheenC = mix(vec3(1.), col, .45);
     bool inner = false; if (vXx > .002) { float d = abs(uv.x) - vXx; inner = d < 0.; if (inner) { col = uInner * (.68 + .32 * smoothstep(0., .03, -d)); dBump = .003 * fold; } else if (d < .024) { col = baseC * (.84 + .14 * band(uv.y / .009, .5)); dBump += .0016 * smoothstep(0., .008, d) * smoothstep(.024, .016, d); } }
-    if (k == 6 && !inner) { vec2 c = uv / vec2(.0135, .0115); float fu = fract(c.x), y = c.y + abs(fu - .5) * 1.5, fade = smoothstep(.75, .2, max(fwidth(c.x), fwidth(c.y))); float hh = sin(3.14159 * fract(y)) * (.35 + .65 * sin(3.14159 * fract(fu * 2.))); dBump += .0022 * hh * fade; col *= mix(.92, .74 + .36 * hh, fade); }
+    if (k == 6 && !inner) { vec2 c = uv / vec2(.0135, .0115); float fu = fract(c.x), y = c.y + abs(fu - .5) * 1.5, fade = smoothstep(.55, .14, max(fwidth(c.x), fwidth(c.y))); float hh = sin(3.14159 * fract(y)) * (.35 + .65 * sin(3.14159 * fract(fu * 2.))); dBump += .0013 * hh * fade; col *= mix(.92, .74 + .36 * hh, fade); }
     if (pat == 7) { dRough = .5; dSheen = .15; }
     return col;
   }
@@ -92,7 +92,7 @@ void RE_Direct_Doll( const in IncidentLight directLight, const in vec3 geometryP
   if ( dSss > 0. ) {
     float ndl = dot( geometryNormal, directLight.direction ); float wr = saturate( ( ndl + .5 ) / 1.5 ); vec3 add = max( vec3( wr * wr ) - saturate( ndl ), 0. ) * vec3( 1., .42, .28 );
     // Barré-Brisebois saydamlığı (kulak): three.js SubsurfaceScatteringShader uyarlaması
-    vec3 sh = normalize( directLight.direction + geometryNormal * .25 ); float sc = pow( saturate( dot( geometryViewDir, - sh ) ), 2.5 ) * dThin * 1.6; add += sc * vec3( 1., .30, .18 );
+    vec3 sh = normalize( directLight.direction + geometryNormal * .25 ); float sc = pow( saturate( dot( geometryViewDir, - sh ) ), 2.5 ) * dThin * .8; add += sc * vec3( 1., .30, .18 );
     reflectedLight.directDiffuse += dSss * add * directLight.color * BRDF_Lambert( material.diffuseContribution );
   }
   if ( dHair > 0. ) {
@@ -126,6 +126,6 @@ export function dollMaterial(u: DollUniforms): THREE.MeshPhysicalMaterial {
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.sheenColor = dSheenC * dSheen; material.sheenRoughness = .42;')
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n if (dSss > 0.) reflectedLight.indirectDiffuse *= mix(vec3(1.), vec3(1.10, .985, .93), dSss);');
   };
-  m.customProgramCacheKey = () => 'doll-v1';
+  m.customProgramCacheKey = () => 'doll-v4';
   return m;
 }

@@ -34,7 +34,7 @@ export const STATIONS: Record<StationId, { p: V3; look: V3; fov: number; focus?:
   shop: { p: [-0.75, 1.72, -0.35], look: [-0.62, 1.3, 2.6], fov: 50, focus: [-0.9, 1.45, 2.4] },
   display: { p: [1.4, 1.62, 3.55], look: [1.4, 0.82, 1.3], fov: 40, focus: [1.4, 0.9, 1.5] },
   bench: { p: [0, 1.82, -1.92], look: [0, 1.0, -3.22], fov: 42, focus: BOWL },
-  mixer: { p: [0.78, 1.52, -2.08], look: [1.36, 1.1, -3.12], fov: 38, focus: [1.42, 1.1, -3.0] },
+  mixer: { p: [1.0, 1.78, -2.4], look: [1.4, 1.1, -3.08], fov: 42, focus: [1.42, 1.1, -3.0] },
   stove: { p: [-2.2, 1.72, -4.85], look: [-2.35, 1.0, -6.05], fov: 42, focus: POT },
   oven: { p: [-0.1, 1.45, -4.2], look: [-0.45, 1.2, -6.0], fov: 42, focus: [-0.45, 1.2, -5.75] },
   fridge: { p: [-2.95, 1.55, -4.25], look: [-3.92, 1.1, -6.0], fov: 46, focus: [-3.92, 1.2, -5.8] },

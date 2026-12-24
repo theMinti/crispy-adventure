@@ -10,8 +10,8 @@ const L = (rho: number, s: number, body: number, x: Partial<Look> = {}): Look =>
 const T: Record<string, Look> = {
   flour: L(0.55, 0.8, 1), 'flour-bread': L(0.57, 0.8, 1), 'flour-cake': L(0.5, 0.8, 1), 'almond-flour': L(0.48, 0.8, 1), semolina: L(0.7, 0.7, 1), cornstarch: L(0.55, 0.35, 1), cocoa: L(0.45, 1, 1),
   sugar: L(0.85, 0.12, 0.92), 'sugar-powder': L(0.55, 0.3, 1), 'sugar-brown': L(0.8, 0.45, 1, { km: '#b98a52' }), honey: L(1.4, 0.6, 0.45),
-  egg: L(1.03, 0.6, 0, { km: '#f7c654', foam: 3.4, piece: { shape: 'yolk', g: 50, size: 0.0175, max: 10 } }), 'egg-white': L(1.03, 0.14, 0, { km: '#f3ecd2', foam: 5 }), 'egg-yolk': L(1.03, 0.9, 0.1, { km: '#f3b440', foam: 2.6, piece: { shape: 'yolk', g: 18, size: 0.0168, max: 12 } }),
-  butter: L(0.95, 1, 0.8, { km: '#f8df8c', foam: 1.45, fat: 0.85, piece: { shape: 'cube', g: 8, size: 0.0205, max: 40 } }), oil: L(0.92, 0.4, 0, { km: '#f3e08a' }), milk: L(1.03, 0.9, 0), cream: L(1, 1, 0.05, { foam: 2.1 }),
+  egg: L(1.03, 0.6, 0, { km: '#f7c65f', foam: 3.4, piece: { shape: 'yolk', g: 50, size: 0.0175, max: 10 } }), 'egg-white': L(1.03, 0.14, 0, { km: '#f3ecd2', foam: 5 }), 'egg-yolk': L(1.03, 0.9, 0.1, { km: '#f3b440', foam: 2.6, piece: { shape: 'yolk', g: 18, size: 0.0168, max: 12 } }),
+  butter: L(0.95, 1, 0.8, { km: '#f8e09a', foam: 1.45, fat: 0.85, piece: { shape: 'cube', g: 8, size: 0.0205, max: 40 } }), oil: L(0.92, 0.4, 0, { km: '#f3e08a' }), milk: L(1.03, 0.9, 0), cream: L(1, 1, 0.05, { foam: 2.1 }),
   'cream-cheese': L(1.02, 1, 0.92, { foam: 1.2, fat: 0.62 }), mascarpone: L(1, 1, 0.9, { foam: 1.3, fat: 0.6 }), yogurt: L(1.04, 1, 0.75, { fat: 0.4 }), feta: L(0.8, 0.7, 1, { piece: { shape: 'crumb', g: 5, size: 0.013, max: 40, keep: true } }),
   vanilla: L(1, 0.12, 0, { km: '#8a5a2c' }), cinnamon: L(0.5, 0.8, 1), coffee: L(1, 0.6, 0), 'lemon-juice': L(1, 0.2, 0), water: L(1, 0.02, 0), 'food-color': L(1, 9, 0), jam: L(1.3, 0.8, 0.6), 'baking-powder': L(0.8, 0.2, 1), 'baking-soda': L(0.9, 0.1, 1), salt: L(1.1, 0.05, 1), yeast: L(0.7, 0.5, 1), coconut: L(0.35, 0.6, 1), sesame: L(0.6, 0.2, 1),
   'lemon-zest': L(0.5, 0.15, 0.6, { piece: { shape: 'speck', g: 0.12, size: 0.0045, max: 48, keep: true } }),
@@ -29,7 +29,7 @@ const ks = (r: number) => { const x = clamp(r, 0.004, 0.97); return ((1 - x) * (
 export interface Entry { id: string; g: number; /** karışıma katılan pay 0..1 */ inc: number; /** katı parça kalan pay */ solid: number; look: Look; ing?: Ingredient }
 export interface Style { color: THREE.Color; dry: THREE.Color; grain: number; stiff: number; /** hamur kıvamı 0..1 */ dough: number; gloss: number; clear: number; foam: number; volume: number; /** çözünmüş hacim, katı parçalar hariç (m³) */ fluid: number; total: number; choc: number; fat: number }
 export const newStyle = (): Style => ({ color: new THREE.Color(1, 1, 1), dry: new THREE.Color(1, 1, 1), grain: 0, stiff: 0, dough: 0, gloss: 0.4, clear: 0, foam: 0, volume: 0, fluid: 0, total: 0, choc: 0, fat: 0 });
-const AMBER = new THREE.Color('#b4560f'), DARK = new THREE.Color('#4a1a06');
+const AMBER = new THREE.Color('#b8661a'), DARK = new THREE.Color('#4a1a06');
 export function compose(E: Entry[], c: VesselContents, o: Style): Style {
   let W = 0, F = 0, S = 0, D = 0, tot = 0, wet = 0, fatS = 0, foam = 0, vol = 0, fluid = 0, sw = 0, k0 = 0, k1 = 0, k2 = 0, dr = 0, dg = 0, db = 0, dw = 0, sug = 0, clear = 0, choc = 0, eggy = 0, starch = 0;
   const melt = smooth(0.08, 0.6, c.heat);
@@ -49,7 +49,7 @@ export function compose(E: Entry[], c: VesselContents, o: Style): Style {
   o.stiff = tot ? clamp(Math.max(smooth(0.3, 1.0, ratio) * (D > 1 ? 1 : 0), (wet ? fatS / wet : 0) * mel, airy * 1.02, thick * 0.72, c.goal === 'panade' ? c.heat * 0.95 : 0)) : 0;
   o.clear = tot ? clamp((clear / tot - 0.55) * 2.2) * (1 - airy) * (1 - thick) : 0;
   o.gloss = clamp(0.62 - o.stiff * 0.28 + o.choc * 0.5 + o.clear * 0.4 + (eggy && !D ? 0.12 : 0) - o.dough * 0.25);
-  if (sw > 0) { const white = 1 + 9 * airy + c.air * 1.2, deep = 1 + thick * 0.35 * (eggy > 0 ? 1 : 0); o.color.setRGB(inv(((k0 / sw) * deep) / white), inv(((k1 / sw) * deep) / white), inv(((k2 / sw) * deep) / white)); } else o.color.setRGB(0.9, 0.88, 0.8);
+  if (sw > 0) { const white = 1 + (9 * airy + c.air * 1.2) * (1 - 0.85 * smooth(0.6, 1.1, c.over)), deep = 1 + thick * 0.35 * (eggy > 0 ? 1 : 0); o.color.setRGB(inv(((k0 / sw) * deep) / white), inv(((k1 / sw) * deep * 1.4) / white), inv(((k2 / sw) * deep) / white)); } else o.color.setRGB(0.9, 0.88, 0.8);
   if (c.goal === 'caramel') { const s = E.reduce((a, e) => a + (e.id === 'sugar' ? e.g : 0), 0) / (tot || 1), t = smooth(0.35, 0.85, c.heat) * smooth(0.25, 0.6, s); o.color.lerp(AMBER, t).lerp(DARK, smooth(0.95, 1.3, c.heat) * t); o.clear *= 1 - t * 0.6; o.gloss = Math.max(o.gloss, t * 0.95); }
   if (dw > 0) { o.dry.setRGB(dr / dw, dg / dw, db / dw); o.grain = sug / dw; } else { o.dry.copy(o.color); o.grain = 0; }
   const puff = 1 + clamp(c.air, 0, 1.1) * Math.max(0, fz) * (1 - 0.25 * smooth(0.8, 1.3, c.over)); o.volume = vol * puff * 1e-6; o.fluid = fluid * puff * 1e-6; return o;

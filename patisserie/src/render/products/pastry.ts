@@ -16,18 +16,20 @@ const FILL: Record<string, FoodKind> = { cream: 'cream', custard: 'custard', cur
 const pale = (c: string, k: number, to = '#fff1cf') => new THREE.Color(c).lerp(new THREE.Color(to), k);
 const SPEC: Partial<Record<FormId, FormSpec>> = {
   cookie: { tpl: cookie, surface: { shape: 'dome', r: 0.04, bevel: 0.006, coatable: false }, mats: l => ({ body: ['cookie', { color: l.color }, true], chips: ['chocolate', { color: '#2e140b', gloss: 0.3 }], crumb: ['crumb', { color: pale(l.color, 0.35) }] }) },
-  macaron: { tpl: macaron, surface: { shape: 'dome', r: MAC.r * 0.9, bevel: 0.005, coatable: false }, bakedOnly: ['bottom', 'fill'], mats: (l, f) => ({ body: ['macaron', { color: l.color }, true], bottom: ['macaron', { color: l.color }, true], fill: [FILL[l.filling?.kind ?? 'ganache'], { color: f, gloss: 0.45 }], crumb: ['crumb', { color: pale(l.color, 0.25) }] }) },
+  macaron: { tpl: macaron, surface: { shape: 'dome', r: MAC.r * 0.9, bevel: 0.005, coatable: false }, bakedOnly: ['bottom', 'fill'], mats: (l, f) => ({ body: ['macaron', { color: l.color }, true], bottom: ['macaron', { color: l.color }, true], fill: [FILL[l.filling?.kind ?? 'ganache'], { color: f, gloss: 0.45 }], crumb: ['crumb', { color: pale(l.color, 0.12), color2: l.color }] }) },
   croissant: { tpl: croissant, surface: { shape: 'rect', r: 0.045, w: 0.1, d: 0.045, bevel: 0.015, coatable: false }, mats: l => ({ body: ['laminated', { color: l.color, gloss: 0.45 }, true], crumb: ['crumb', { color: pale(l.color, 0.72) }] }) },
   eclair: { tpl: eclair, surface: { shape: 'rect', r: ECL.L, w: ECL.L * 2, d: ECL.w * 1.85, bevel: ECL.w * 0.92, coatable: false }, bakedOnly: ['fill'], mats: (l, f) => ({ body: ['choux', { color: l.color }, true], fill: [FILL[l.filling?.kind ?? 'custard'], { color: f, gloss: 0.6 }], crumb: ['crumb', { color: pale(l.color, 0.5) }] }) },
-  'cinnamon-roll': { tpl: cinnamonRoll, surface: { shape: 'dome', r: 0.04, bevel: 0.006, coatable: false }, mats: (l, f) => ({ body: ['crust', { color: l.color, gloss: 0.3 }, true], cinnamon: ['caramel', { color: f, gloss: 0.7 }], crumb: ['crumb', { color: pale(l.color, 0.65) }] }) },
+  'cinnamon-roll': { tpl: cinnamonRoll, surface: { shape: 'dome', r: 0.04, bevel: 0.006, coatable: false }, mats: (l, f) => ({ body: ['crust', { color: l.color, gloss: 0.3 }, true], cinnamon: ['caramel', { color: pale(f, 0.35, '#2a0f04'), color2: pale(f, 0.2, '#2a0f04'), gloss: 0.6 }], crumb: ['crumb', { color: pale(l.color, 0.65) }] }) },
   pogaca: { tpl: pogaca, surface: { shape: 'dome', r: 0.034, bevel: 0.012, coatable: false }, mats: (l, f) => ({ body: ['crust', { color: l.color, gloss: 0.8 }, true], fill: [FILL[l.filling?.kind ?? 'cheese'], { color: f }], crumb: ['crumb', { color: pale(l.color, 0.68) }] }) },
-  meringue: { tpl: meringue, surface: { shape: 'round', r: MER.well, bevel: 0.002, coatable: false }, mats: l => ({ body: ['meringue', { color: l.color }, true], crumb: ['crumb', { color: pale(l.color, 0.5, '#ffffff') }] }) },
+  meringue: { tpl: meringue, surface: { shape: 'round', r: MER.well, bevel: 0.002, coatable: false }, mats: l => ({ body: ['meringue', { color: l.color }, true], crumb: ['crumb', { color: pale(l.color, 0.5, '#ffffff'), color2: '#e9ddc8' }] }) },
 };
 const cache = new Map<string, PartTpl[]>(), VARIANTS = 5;
 function template(form: FormId, seed: number, cut: boolean): PartTpl[] {
   const v = ((seed | 0) % VARIANTS + VARIANTS) % VARIANTS, key = `${form}|${v}|${+cut}`; let t = cache.get(key);
   if (!t) { const f = SPEC[form]!.tpl(v * 17 + 3, cut); cache.set(key, (t = buildTemplate(f.bodies, f.caps, cut))); } return t;
 }
+/** Yükleme ekranında çağır: biçim şablonlarını önceden kurar (oyunda takılma olmasın). Her çağrı bir form. */
+export const warmPastry = (form: FormId, cut = false) => { if (SPEC[form]) for (let s = 0; s < VARIANTS; s++) template(form, s, cut); };
 export function createPastry(l: ProductLook): BaseModel {
   const form: FormId = SPEC[l.form] ? l.form : 'cookie', spec = SPEC[form]!, group = new THREE.Group(), fill = l.filling?.color ?? '#f8e08a', defs = spec.mats(l, fill);
   const parts = template(form, l.seed, !!l.cut).map(t => { const [kind, p, bakes] = defs[t.name] ?? ['cookie', {}], params: FoodParams = { seed: l.seed, vertexColors: true, ...p }, m = food(kind, params), live = new Live(t), o = mesh(live.geo, m); if (form === 'pogaca' && t.name === 'body') { m.clearcoat = 0.5; m.clearcoatRoughness = 0.18; } /* yumurta cilası */ o.name = `${form}:${t.name}`; group.add(o); return { t, live, m: m as FoodMaterial, o, bakes: !!bakes, params }; });

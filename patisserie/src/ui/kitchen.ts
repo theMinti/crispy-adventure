@@ -14,7 +14,7 @@ export function mountKitchenUI(root: HTMLElement, api: GameApi, host: UiHost): v
   function sync() {
     const s = api.s, b = api.activeBatch(), k = [s.station, b?.id, b?.step, b && waiting(b) ? b.place : '', s.settings.lang, s.settings.currency, s.station === 'pack' ? `${s.activeOrder}/${s.orders.filter(live).map(o => `${o.id}${o.customerId != null ? 'h' : ''}`).join()}` : ''].join('|');
     if (k !== key || state !== s) { key = k; state = s; const old = views; views = []; for (const v of old) v.dispose?.(); if (lang !== s.settings.lang) { lang = s.settings.lang; ov.off(); T.replaceChildren(); ov = overlay(c, T, side); } views = pickViews(); const put = (z: HTMLElement, p: 'left' | 'right' | 'strip' | 'float') => z.replaceChildren(...views.map(v => v[p]).filter((x): x is HTMLElement => !!x)); put(L, 'left'); put(R, 'right'); put(S, 'strip'); put(F, 'float'); el.dataset.st = s.station; setCls(el, 'has-r', !!R.childElementCount); const st = b && api.step(b); ov.setMute(L.childElementCount && s.station !== 'pack' && st && 'cue' in st && st.cue ? tx(st.cue) : ''); }
-    for (const v of views) v.update(); const play = s.station !== 'title' && s.phase !== 'title'; show(el, play && !host.panel); show(F, play && !host.panel); ov.update(play);
+    for (const v of views) v.update(); const play = s.station !== 'title' && s.phase !== 'title'; show(el, play && !host.panel); show(F, play && !host.panel); ov.update(play && !(s.station === 'pack' && s.activeOrder != null));
   }
   api.subscribe(sync); host.onPanel(() => sync()); host.onThumbs(refreshThumbs);
   // Boşluk: durağın "basılı tut" işi. Metin alanındayken ve pencere açıkken karışmaz.

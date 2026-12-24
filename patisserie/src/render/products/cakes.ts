@@ -6,7 +6,7 @@ import { GB, MorphGeo, TAU, roundSkin, type P } from './cakes-geo'; import type 
 import { cheesecake, cupcake, lava, roundCake, tart, tiramisu, type Arc } from './cakes-round'; import { BROWNIE, LOAF, REVANI, brownie, loaf, revani } from './cakes-rect';
 /** Kesik boşluğunun yönü (atan2(z,x)) ve genişliği */
 const GAP: Record<string, [number, number]> = { 'round-cake': [1.02, 0.72], cheesecake: [1.02, 0.68], tart: [1.02, TAU / 8], lava: [1.02, 1.25] };
-const DEF: Record<string, P> = { loaf: { rise: 1, sink: 0, crack: 0.6 }, brownie: { rise: 1, sink: 0, crack: 0.5 }, cheesecake: { rise: 1, sink: 0.1, crack: 0 } };
+const DEF: Record<string, P> = { loaf: { rise: 1, sink: 0, crack: 0.6 }, brownie: { rise: 1, sink: 0, crack: 0.5 }, cheesecake: { rise: 1, sink: 0.22, crack: 0 } };
 
 function form(l: ProductLook): Form {
   const cut = !!l.cut, G = cut ? GAP[l.form] : undefined, a: Arc = G ? [G[0] + G[1] / 2, G[0] - G[1] / 2 + TAU] : null, W = (f: Form) => { if (a) f.gap = [a[1] - TAU, a[0]]; return f; };

@@ -15,7 +15,7 @@ export class Tray {
   /** count: tepside görünen parça sayısı */
   update(count: number) {
     const b = this.b, stage = b.bake ? 'baked' : 'raw'; if (!this.stage) this.build(stage === 'baked' && b.place !== 'oven' ? 'baked' : 'raw');
-    for (const s of this.srcs) s.model.setBake(b.bake ?? {}, b.bake && b.bake.set > 0.02 ? 'baked' : 'raw'); this.sync(Math.min(this.n, count)); }
+    for (const s of this.srcs) s.model.setBake(b.bake ?? {}, b.bake && b.place !== 'oven' ? 'baked' : 'raw'); this.sync(Math.min(this.n, count)); }
   private sync(n: number) { this.shown = n; for (const s of this.srcs) { s.model.group.updateMatrixWorld(true); const vis = s.idx.filter(i => i < n); for (const [m, im] of s.pairs) { const src = (m as any).isInstancedMesh ? (m as unknown as THREE.InstancedMesh) : null, cnt = src ? src.count : 1; let k = 0; if (m.visible) for (const i of vis) for (let j = 0; j < cnt; j++) { M.multiplyMatrices(this.at[i], m.matrixWorld); if (src) { const L = new THREE.Matrix4(); src.getMatrixAt(j, L); M.multiply(L); } im.setMatrixAt(k++, M); } im.count = k; im.visible = k > 0; im.instanceMatrix.needsUpdate = true; } } }
   private clear() { for (const s of this.srcs) { for (const [, im] of s.pairs) { this.group.remove(im); im.dispose(); } s.model.dispose(); } this.srcs = []; }
   dispose() { this.clear(); this.group.removeFromParent(); }

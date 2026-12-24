@@ -10,7 +10,7 @@ const CW = 0.72, CY0 = 0.9, CY1 = 1.6, CM = (CY0 + CY1) / 2, ZF = 0.345, RACK_Y 
 export function createOven(): OvenModel {
   const { w: W, d: D } = OVEN, group = new THREE.Group(), u: GlowU = { uHeat: { value: 0 }, uWarm: { value: 0 }, uLamp: { value: 0 } }, mat = uber();
   // ── gövde ──
-  const k = new Kit(); k.add(plate(W, 1.8, 0.05, D / 2 + ZF, { cy: 1.0, hole: { w: CW, h: CY1 - CY0, r: 0.04, cy: CM }, bevel: 0.008 }), S.green, { p: [0, 0, -D / 2] });
+  const k = new Kit(); k.add(plate(W, 1.8, 0.05, D / 2 + ZF, { cy: 1.0, hole: { w: CW + 0.006, h: CY1 - CY0 + 0.006, r: 0.048, cy: CM }, bevel: 0.008 }), S.green, { p: [0, 0, -D / 2] });
   k.add(rbox(W - 0.03, 0.025, D - 0.06, 0.01), S.steel, { p: [0, 1.905, -0.02] }).add(rbox(W - 0.14, 0.08, 0.6, 0.01), S.iron, { p: [0, 0.075, -0.05] });
   k.add(bent([[-W / 2 + 0.05, 1.94, -D / 2 + 0.05], [-W / 2 + 0.05, 1.94, ZF - 0.045], [W / 2 - 0.05, 1.94, ZF - 0.045], [W / 2 - 0.05, 1.94, -D / 2 + 0.05]], 0.007, 0.05, 8), S.brassPol); // üst korkuluk
   for (const x of [-0.5, -0.25, 0, 0.25, 0.5]) k.add(turn([[0.011, 0], [0.011, 0.004], [0.005, 0.008], [0.005, 0.03]], 12), S.brass, { p: [x, 1.914, ZF - 0.045] });

@@ -37,7 +37,7 @@ export function createCustomers(): CustomersModule {
       for (const c of M.values()) {
         if (c.hidden) continue; const F = c.F, s = F.style; let v = 0;
         if (c.path.length && F.sit < 0.08) {
-          const g = c.path[0], last = c.path.length === 1, dx = g.x - c.pos.x, dz = g.z - c.pos.z, d = Math.hypot(dx, dz), max = s.kind === 'elder' ? 0.72 : s.kind === 'child' ? 1.05 : s.kind === 'courier' ? 1.45 : 1.18;
+          const g = c.path[0], last = c.path.length === 1, dx = g.x - c.pos.x, dz = g.z - c.pos.z, d = Math.hypot(dx, dz), max = s.kind === 'elder' ? 0.92 : s.kind === 'child' ? 1.2 : s.kind === 'courier' ? 1.65 : 1.32;
           v = max * (last && c.after !== 'leave' ? clamp(d * 2.2 + 0.12, 0, 1) : 1); let ux = d > 1e-4 ? dx / d : 0, uz = d > 1e-4 ? dz / d : 0; const face = Math.cos(wrap(Math.atan2(ux, uz) - c.yaw)); v *= clamp(0.25 + 0.75 * face, 0.12, 1);
           // önündekinden yana kaç, sıkışınca yavaşla
           let push = 0; for (const o of M.values()) { if (o === c || o.hidden) continue; const ox = o.pos.x - c.pos.x, oz = o.pos.z - c.pos.z, D = Math.hypot(ox, oz); if (D > 0.95 || D < 1e-3) continue; const fwd = (ox * ux + oz * uz) / D; if (fwd < 0.1) continue; const side = ox * uz - oz * ux; push += (side > 0 ? -1 : 1) * smooth(0.95, 0.45, D) * fwd; if (o.path.length && o.id < c.id && D < 0.6) v *= 0.45; } c.push = damp(c.push, clamp(push, -1, 1) * (last ? smooth(0.1, 0.6, d) : 1), 6, dt); const sx = uz * c.push * 0.75, sz = -ux * c.push * 0.75;

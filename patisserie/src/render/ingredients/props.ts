@@ -4,7 +4,7 @@ import { banana, eggBowl, eggTray, fruit, zest } from './fresh';
 import { bottle, butter, carton, choco, jar, jug, ladyfingers, sachet, sack, screwJar, shaker, tin, tub } from './containers';
 import type { LiquidBody } from './liquid';
 import type { Parts } from './build';
-export interface Prop { id: string; /** tezgâhtaki yeri */ root: THREE.Group; /** havalanan parça */ body: THREE.Group; /** dökme ağzı (body yerel) */ mouth: THREE.Vector3; tilt: number; box: THREE.Box3; liquid: LiquidBody | null; eggs: THREE.InstancedMesh | null; dispose(): void }
+export interface Prop { id: string; /** tezgâhtaki yeri */ root: THREE.Group; /** havalanan parça */ body: THREE.Group; /** dökme ağzı (body yerel) */ mouth: THREE.Vector3; tilt: number; box: THREE.Box3; liquid: LiquidBody | null; eggs: THREE.InstancedMesh | null; scoop: THREE.Object3D | null; dispose(): void }
 function build(id: string): Parts {
   switch (ING[id]?.container) {
     case 'sack': return id === 'flour-bread' ? sack(id, 0.074, 0.048, 0.205, true, '#b98f60', true) : id === 'flour-cake' ? sack(id, 0.063, 0.043, 0.172, true, '#f2ece0', true) : sack(id, 0.074, 0.048, 0.198, true, '#d3b083', true);
@@ -19,5 +19,5 @@ const shared = new Map<string, Parts>();
 export function createProp(id: string): Prop {
   let p = shared.get(id); if (!p) { p = build(id); if (!p.liquid && !p.eggs) shared.set(id, p); } const own = shared.has(id) ? (o: THREE.Object3D) => o.clone() : (o: THREE.Object3D) => o, root = new THREE.Group(), body = new THREE.Group();
   for (const o of p.body) body.add(own(o)); for (const o of p.rest ?? []) root.add(own(o)); root.add(body); root.name = `ing:${id}`; root.updateMatrixWorld(true); const liquid = p.liquid ?? null;
-  return { id, root, body, mouth: new THREE.Vector3(...p.mouth), tilt: p.tilt, box: new THREE.Box3().setFromObject(root), liquid, eggs: p.eggs ?? null, dispose() { liquid?.geo.dispose(); } };
+  return { id, root, body, mouth: new THREE.Vector3(...p.mouth), tilt: p.tilt, box: new THREE.Box3().setFromObject(root), liquid, eggs: p.eggs ?? null, scoop: body.getObjectByName('scoop') ?? null, dispose() { liquid?.geo.dispose(); } };
 }

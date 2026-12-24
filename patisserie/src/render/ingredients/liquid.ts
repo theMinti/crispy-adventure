@@ -8,7 +8,7 @@ export class LiquidBody {
   constructor(private R: (y: number) => number, private y0: number, private fill: number, private top: number, mat: THREE.Material, /** tümsek */ private mound = 0, /** durma açısı (rad) */ private repose = 0) {
     const n = (NA + 1) * (NR + NC + 2), ix: number[] = []; this.pos = new Float32Array(n * 3); this.nrm = new Float32Array(n * 3);
     const grid = (o: number, r: number) => { for (let j = 0; j < r; j++) for (let i = 0; i < NA; i++) { const a = o + j * (NA + 1) + i, b = a + NA + 1; ix.push(a, b, a + 1, b, b + 1, a + 1); } }; grid(0, NR); grid((NA + 1) * (NR + 1), NC);
-    this.geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3)); this.geo.setAttribute('normal', new THREE.BufferAttribute(this.nrm, 3)); this.geo.setIndex(ix); this.mesh = new THREE.Mesh(this.geo, mat); this.mesh.castShadow = this.mesh.receiveShadow = true;
+    this.geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3)); this.geo.setAttribute('normal', new THREE.BufferAttribute(this.nrm, 3)); this.geo.setIndex(ix); this.mesh = new THREE.Mesh(this.geo, mat); if (mat.transparent) this.mesh.userData.dof = 'scene'; this.mesh.castShadow = this.mesh.receiveShadow = true;
     this.set(0, 0); this.geo.computeBoundingSphere(); this.geo.boundingSphere!.radius *= 1.7;
   }
   /** tilt: kabın eğimi (rad); pour 0..1: yüzey ağız hizasına yaklaşır; wob: çalkantı eğimi */

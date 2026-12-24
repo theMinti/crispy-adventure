@@ -15,7 +15,7 @@ export function ticketView(c: Ctx): View {
     r.steps.forEach((x, i) => {
       if (i < from) return; const inf = stepInfo(x), m = stepMin(x);
       if (i !== b.step) { list.append(h('li', { class: i < b.step ? 'done' : '' }, icon(i < b.step ? 'check' : inf.icon, 16), h('span', { class: 'grow' }, inf.name), m > 0 && i > b.step && h('small', {}, mins(m)))); return; }
-      const target = () => (waiting(b) ? placeAt(b) : inf.at), bar = h('i'), meter = h('div', { class: 'meter' }, bar), left = h('small'), go = btn(c, 'green sm tk-go', '', () => api.go(target())), f = FALLBACK[x.k], cue = 'cue' in x && x.cue ? tx(x.cue) : f ? tx(f[0], f[1]) : '';
+      const target = () => (waiting(b) ? placeAt(b) : inf.at), bar = h('i'), meter = h('div', { class: 'meter' }, bar), left = h('small'), go = btn(c, 'green sm tk-go', '', () => api.go(target())), f = FALLBACK[x.k], cue = x.k === 'bake' && b.place === 'oven' ? tx('Sürenin sonuna doğru kürdanla bak.', 'Test with a skewer near the end.') : 'cue' in x && x.cue ? tx(x.cue) : f ? tx(f[0], f[1]) : '';
       list.append(h('li', { class: 'now', 'aria-current': 'step' }, h('div', { class: 'row' }, icon(inf.icon, 24), h('strong', { class: 'display grow' }, inf.name)), cue && h('p', {}, cue), meter, left, go));
       tick = () => {
         const p = progress(c, b, x); setStyle(bar, 'width', (clamp(p.r) * 100).toFixed(1) + '%'); setText(left, p.t); show(meter, p.r >= 0); show(left, !!p.t);

@@ -20,7 +20,7 @@ export function lambri(b: B, wall: Wall, a0: number, a1: number, top = LAM) {
   const w = pw - 0.13, h = y1 - y0 - 0.05; if (w < 0.1 || h < 0.1) return;
   for (let i = 0; i < n; i++) { const m = () => on(wall, a0 + pw * (i + 0.5), (y0 + y1) / 2, 0.012); b.add('paint', mould(w, h, PANEL), C.wains, m()); b.add('paint', new THREE.PlaneGeometry(w - 0.06, h - 0.06).translate(0, 0, 0.004), C.wainsIn, m()); }
 }
-const face = (b: B, w: Wall, a0: number, a1: number, y0: number, y1: number) => b.add('wall', new THREE.PlaneGeometry(a1 - a0, y1 - y0), C.cream, on(w, (a0 + a1) / 2, (y0 + y1) / 2));
+const face = (b: B, w: Wall, a0: number, a1: number, y0: number, y1: number, out = 0) => b.add('wall', new THREE.PlaneGeometry(a1 - a0, y1 - y0), C.cream, on(w, (a0 + a1) / 2, (y0 + y1) / 2, out));
 
 export function poster(b: B, wall: Wall, a: number, y: number, h: number, c: Cell, key: MatKey = 'woodY', col = C.oak) { const w = (h * c[2]) / c[3]; b.add('prints', cellUV(new THREE.PlaneGeometry(w, h).translate(0, 0, 0.008), c, PR.w, PR.h), 0xffffff, on(wall, a, y)); frame(b, on(wall, a, y), w, h, key, col, 0.026); }
 export function slate(b: B, wall: Wall, a: number, y: number, w: number, h: number, c: Cell, key: MatKey = 'woodY', out = 0) { b.add('board', cellUV(new THREE.PlaneGeometry(w, h).translate(0, 0, 0.01), c, BOARD.w, BOARD.h), 0xffffff, on(wall, a, y, out)); frame(b, on(wall, a, y, out), w, h, key, C.oak, 0.045); }
@@ -36,7 +36,7 @@ export function shell(b: B) {
   // yan duvarlar
   for (const w of ['left', 'right'] as const) { face(b, w, 0, Z, 0, H); lambri(b, w, 0, Z); }
   // bölme duvarının dükkân yüzü + PASS çerçevesi
-  face(b, 'div', x0, PASS.x0, 0, H); face(b, 'div', PASS.x1, x1, 0, H); face(b, 'div', PASS.x0, PASS.x1, PASS.h, H);
+  face(b, 'div', x0, PASS.x0, 0, H, 0.004); face(b, 'div', PASS.x1, x1, 0, H, 0.004); face(b, 'div', PASS.x0, PASS.x1, PASS.h, H, 0.004); // kitchen'ın sıvasının 4 mm önünde
   lambri(b, 'div', x0, PASS.x0 - 0.12); lambri(b, 'div', PASS.x1 + 0.12, x1);
   // PASS söveleri ve ahşap lento kitchen modülünde (z 0.055'e dek taşar)
   // ön cephe içi: kapı, vasistas ve vitrin boşlukları
@@ -48,7 +48,7 @@ export function shell(b: B) {
   b.add('marble', rbox(P1 - P0 + 0.16, 0.03, 0.27, 0.008, 2).translate((P0 + P1) / 2, S0 - 0.005, Z - 0.085)); // iç denizlik
   // keten valans: pirinç korniş, pilili, fistolu
   b.add('brass', new THREE.CylinderGeometry(0.009, 0.009, P1 - P0 - 0.02, 10).rotateZ(Math.PI / 2).translate((P0 + P1) / 2, S1 - 0.05, Z - 0.045));
-  { const n = 348, p: number[] = [], c: number[] = [], ix: number[] = [], w = P1 - P0 - 0.04, sc = w / 29; for (let i = 0; i <= n; i++) { const x = P0 + 0.02 + (w * i) / n, u = ((x - P0) / sc) % 1, d = 0.2 + 0.045 * Math.sqrt(Math.max(0, 1 - (2 * u - 1) ** 2)), st = Math.floor((x - P0) / sc) % 2; for (let j = 0; j <= 3; j++) { const t = j / 3; p.push(x, S1 - 0.035 - t * d, Z - 0.045 - Math.sin((x / sc) * Math.PI * 2) * 0.011 * (0.3 + t)); const k = new THREE.Color(st ? 0xfdf8ec : 0xa9cda4); c.push(k.r, k.g, k.b); } if (i) for (let j = 0; j < 3; j++) { const a = (i - 1) * 4 + j, e = i * 4 + j; ix.push(a, e, a + 1, e, e + 1, a + 1); } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.setIndex(ix); g.computeVertexNormals(); b.add('cloth', g); }
+  { const n = 348, p: number[] = [], c: number[] = [], ix: number[] = [], w = P1 - P0 - 0.04, sc = w / 29; for (let i = 0; i <= n; i++) { const x = P0 + 0.02 + (w * i) / n, u = ((x - P0) / sc) % 1, d = 0.2 + 0.045 * Math.sqrt(Math.max(0, 1 - (2 * u - 1) ** 2)), st = Math.floor((x - P0) / sc) % 2; for (let j = 0; j <= 3; j++) { const t = j / 3; p.push(x, S1 - 0.035 - t * d, Z - 0.045 - Math.sin((x / sc) * Math.PI * 2) * 0.011 * (0.3 + t)); const k = new THREE.Color(st ? 0xfdf8ec : 0xa9cda4); c.push(k.r * 1.4, k.g * 1.4, k.b * 1.4); } if (i) for (let j = 0; j < 3; j++) { const a = (i - 1) * 4 + j, e = i * 4 + j; ix.push(a, e, a + 1, e, e + 1, a + 1); } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.setIndex(ix); g.computeVertexNormals(); b.add('cloth', g); }
   // kara tahtalar
   slate(b, 'div', 0, 2.785, 4.3, 0.478, BOARD.head, 'woodY', 0.066); b.add('woodY', box(4.38, 0.556, 0.062, 0, 2.785, 0.035), C.walnut); slate(b, 'div', -3.7, 1.92, 1.05, 1.343, BOARD.side); slate(b, 'front', -4.02, 1.83, 0.72, 1.118, BOARD.small);
   b.add('woodY', box(0.5, 0.012, 0.04, -3.7, 1.22, 0.03)); // tebeşirlik

@@ -1,0 +1,29 @@
+// Pasta üstü yazı: Hershey el yazısı (scriptfont.ts) + Türkçe harflerin birleştirilmesi; satırlara bölme, sığdırma ve krema tüpü.
+import { lerp, smooth } from '../../core/rng';
+import { Buf, V, creamTint, noise, roundTip, spline, sweep, type Ring } from './geomkit';
+import { SCRIPT } from './scriptfont';
+import type { Area } from './surface';
+interface Glyph { adv: number; st: number[][]; /** nokta merkezleri */ dots: [number, number][] }
+const memo = new Map<string, Glyph>();
+function raw(ch: string): Glyph { const s = SCRIPT[ch] ?? SCRIPT['?'], p = s.split('|'), g: Glyph = { adv: +p[0], st: [], dots: [] }; for (const q of p.slice(1)) { if (!q.trim()) continue; const v = q.split(' ').map(Number), xs = v.filter((_, i) => i % 2 === 0), ys = v.filter((_, i) => i % 2), w = Math.max(...xs) - Math.min(...xs), h = Math.max(...ys) - Math.min(...ys); if (w < 10 && h < 10) g.dots.push([(Math.max(...xs) + Math.min(...xs)) / 2, (Math.max(...ys) + Math.min(...ys)) / 2]); else g.st.push(v); } return g; }
+const COMP: Record<string, [string, string]> = { ğ: ['g', 'breve'], Ğ: ['G', 'breve'], ü: ['u', 'uml'], Ü: ['U', 'uml'], ö: ['o', 'uml'], Ö: ['O', 'uml'], ş: ['s', 'ced'], Ş: ['S', 'ced'], ç: ['c', 'ced'], Ç: ['C', 'ced'], ı: ['i', 'none'], İ: ['I', 'dot'], â: ['a', 'hat'], î: ['i', 'hat'], û: ['u', 'hat'], é: ['e', 'acute'], ä: ['a', 'uml'] };
+export function glyph(ch: string): Glyph {
+  let g = memo.get(ch); if (g) return g; const c = COMP[ch]; if (!c) { g = raw(ch === '’' || ch === '‘' ? "'" : ch); memo.set(ch, g); return g; }
+  const b = raw(c[0]), up = c[0] === c[0].toUpperCase(); g = { adv: b.adv, st: b.st.slice(), dots: c[0] === 'i' ? [] : b.dots.slice() }; const pts = b.st.flatMap(s => { const o: [number, number][] = []; for (let i = 0; i < s.length; i += 2) if (up || s[i + 1] >= 0) o.push([s[i], s[i + 1]]); return o; }), main = c[0] === 'i' ? pts.filter(p => p[1] > 30) : pts, x0 = Math.min(...main.map(p => p[0])), x1 = Math.max(...main.map(p => p[0])), cx = c[0] === 'i' ? 24 : c[0] === 'u' ? 34 : (x0 + x1) / 2 + (up ? 12 : 4), y = up ? 158 : 88;
+  if (c[1] === 'uml') g.dots.push([cx - 15, y], [cx + 15, y]); else if (c[1] === 'dot') g.dots.push([cx + 14, y]); else if (c[1] === 'breve') g.st.push([cx - 17, y + 8, cx - 8, y - 5, cx + 6, y - 5, cx + 18, y + 9]); else if (c[1] === 'hat') g.st.push([cx - 14, y - 5, cx, y + 9, cx + 14, y - 5]); else if (c[1] === 'acute') g.st.push([cx - 4, y - 6, cx + 10, y + 10]);
+  else if (c[1] === 'ced') { const low = b.st.flatMap(s => { const o: [number, number][] = []; for (let i = 0; i < s.length; i += 2) if (s[i + 1] < 8) o.push([s[i], s[i + 1]]); return o; }), lx = low.length ? low.reduce((s, p) => s + p[0], 0) / low.length : cx; g.st.push([lx + 1, 0, lx - 2, -12, lx + 9, -17, lx + 9, -29, lx - 2, -35, lx - 13, -31]); }
+  memo.set(ch, g); return g;
+}
+const width = (s: string) => [...s].reduce((w, c) => w + glyph(c).adv, 0);
+export function buildText(a: Area, value: string, color: string, pad: number, Y: (x: number, z: number) => number): Buf | null {
+  const v = value.trim().replace(/\s+/g, ' ').slice(0, 60); if (!v) return null; const R = { x: a.hx - pad, z: a.hz - pad }; if (R.x < 0.008 || R.z < 0.006) return null;
+  const words = v.split(' '); let best: { k: number; lines: string[] } = { k: 0, lines: [v] }; const LH = 205, AS = 135, DE = 70;
+  for (let n = 1; n <= Math.min(4, words.length); n++) { // n satıra dengeli böl, en büyük ölçeği seç
+    const total = width(v), lines: string[] = []; let cur = '', used = 0; for (let i = 0; i < words.length; i++) { const t = cur ? cur + ' ' + words[i] : words[i], left = n - lines.length, wleft = words.length - i; if (cur && lines.length < n - 1 && (width(t) + used > ((lines.length + 1) * total) / n + width(words[i]) * 0.45 || wleft <= left - 1)) { lines.push(cur); used += width(cur); cur = words[i]; } else cur = t; } lines.push(cur);
+    const h = AS + DE + LH * (lines.length - 1); let k = (R.z * 1.72) / h; for (let it = 0; it < 6; it++) { let m = 9; lines.forEach((l, i) => { const y0 = (h / 2 - LH * i) * k, yy = Math.max(Math.abs(y0 - 10 * k), Math.abs(y0 - AS * k)), hw = a.round ? Math.sqrt(Math.max(0, R.x * R.x - yy * yy)) : R.x; m = Math.min(m, (hw * 2) / Math.max(1, width(l))); }); k = Math.min(k, Math.max(m, k * 0.6)); } if (k > best.k) best = { k, lines };
+  }
+  const k = Math.min(best.k, 0.00021), n = best.lines.length, H = AS + DE + LH * (n - 1), r = Math.min(0.0021, Math.max(0.00055, 9.2 * k)), buf = new Buf(), tint = creamTint(color), prof = roundTip(9, 0.86); let sd = 1, lift = 0; const shade = (ao: number, _r: Ring, _i: number, j: number, o: number[]) => tint(j > 4 ? 0.55 : ao, o, 0.8);
+  best.lines.forEach((l, li) => { let x = (-width(l) * k) / 2; const base = (-H / 2 + AS + LH * li) * k; for (const ch of l) { const g = glyph(ch); for (const s of g.st) { const pts = []; for (let i = 0; i < s.length; i += 2) pts.push(V(x + s[i] * k, 0, base - s[i + 1] * k)); const sp = spline(pts, r * 1.05), N = sp.length; lift = (lift + 0.31) % 1; sd++; const rg: Ring[] = sp.map((p, i) => { const e = Math.min(i, N - 1 - i), w = r * (0.9 + 0.24 * noise(i * 0.33, sd)) * (e === 0 ? 0.55 : 1) * (1 + 0.28 * smooth(3, 0, i)); return { p: V(p.x, Y(p.x, p.z) + w * (0.62 + 0.12 * lift), p.z), r: w, up: V(0, 1, 0) }; }); const cap = (q: Ring, z: Ring) => ({ p: q.p.clone().add(q.p.clone().sub(z.p).multiplyScalar(0.28)), r: 1e-5, up: V(0, 1, 0) }); if (rg.length > 1) { rg.unshift(cap(rg[0], rg[1])); rg.push(cap(rg[rg.length - 1], rg[rg.length - 2])); sweep(buf, rg, prof, shade); } }
+      for (const [dx, dz] of g.dots) { const px = x + dx * k, pz = base - dz * k, y = Y(px, pz), R1 = r * 1.3; sweep(buf, [[0, 0.8], [0.3, 1], [0.62, 0.86], [0.9, 0.42], [1.05, 0]].map(([t, q]) => ({ p: V(px, y + t * R1 * 1.35, pz), r: Math.max(q * R1, 1e-5) })), prof, (_, __, ___, ____, o) => tint(0, o), { up0: V(1, 0, 0) }); } x += g.adv * k; } });
+  void lerp; return buf;
+}

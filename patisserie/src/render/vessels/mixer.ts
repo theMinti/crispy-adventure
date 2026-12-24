@@ -5,7 +5,7 @@ import { damp, smooth } from '../../core/rng';
 import type { ToolId } from '../../core/types';
 import type { MixerModel } from '../contracts';
 import type { VesselX } from './index';
-import { lumpMaterial, type Uniforms } from './surface';
+import { lumpDepth, lumpMaterial, type Uniforms } from './surface';
 import { solid, steelMat } from './shapes';
 const GREEN = '#9fc79a', DEEP = '#1f5b4c', IVORY = '#f7f0de', CHROME = '#dfe3e2', BRASS = '#c79a4b', BZ = 0.078, BY = 0.0345, HY = 0.238, HZ = -0.105;
 const strip = (g: THREE.BufferGeometry) => { const o = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(o.attributes)) if (!['position', 'normal', 'color'].includes(k)) o.deleteAttribute(k); return o; };
@@ -56,9 +56,9 @@ export function buildMixer(vessel: VesselX): MixerModel {
   const orbit = new THREE.Group(), spinG = new THREE.Group(), OR = 0.030; orbit.position.set(0, -0.0095, BZ - HZ); head.add(orbit); spinG.position.set(OR, 0, 0); orbit.add(spinG);
   orbit.add(mesh(merge([T(solid(roundProfile([[0, -0.012], [0.040, -0.012], [0.044, -0.008], [0.044, 0.002]], 0.003), 48), CHROME), T(solid(roundProfile([[0, -0.026], [0.0085, -0.026], [0.0095, -0.022], [0.0095, -0.008]], 0.0012), 24).translate(OR, 0, 0), CHROME), T(new THREE.SphereGeometry(0.004, 12, 8).translate(-0.028, -0.012, 0), BRASS)]), chrome));
   const tools: Partial<Record<ToolId, THREE.Mesh>> = {}; const TY = HY - 0.0095 - (BY + 0.0165); // takım ucu kâse tabanının ~6 mm üstünde
-  const ballU: Uniforms = { uBall: { value: new THREE.Vector4(0.02, 0.6, 0, 0) }, uBallW: { value: new THREE.Vector3(7.7, 2.1, 0.4) } }, cling = mesh(new THREE.SphereGeometry(1, 48, 32), lumpMaterial(vessel.uniforms, ballU), true, true); cling.name = 'mixer:cling'; cling.frustumCulled = false; cling.visible = false; spinG.add(cling);
+  const ballU: Uniforms = { uBall: { value: new THREE.Vector4(0.02, 0.6, 0, 0) }, uBallW: { value: new THREE.Vector3(7.7, 2.1, 0.4) } }, cling = mesh(new THREE.SphereGeometry(1, 48, 32), lumpMaterial(vessel.uniforms, ballU), true, true); cling.name = 'mixer:cling'; cling.customDepthMaterial = lumpDepth(ballU); cling.frustumCulled = false; cling.visible = false; spinG.add(cling);
   vessel.group.position.set(0, BY, BZ); group.add(vessel.group); for (const m of vessel.meshes) { m.name = 'mixer:bowl'; pick.push(m); }
-  let st = { on: false, speed: 0, tool: 'paddle' as ToolId, headUp: false }, up = 0, w = 0, kn = 0, th = 0.6, ps = 0, phase = 0, first = true; const local = new THREE.Vector3();
+  let st = { on: false, speed: 0, tool: 'paddle' as ToolId, headUp: false }, up = 0, w = 0, kn = 0, th = 0.6, ps = 0, phase = 0, fold = 0, first = true; const local = new THREE.Vector3();
   const show = (t: ToolId) => { if (t !== 'spatula' && !tools[t]) { const m = mesh(toolGeo(t), t === 'whisk' ? chrome : steelMat()); m.position.y = -TY; spinG.add(m); m.name = 'mixer:tool'; tools[t] = m; } for (const k of Object.keys(tools) as ToolId[]) tools[k]!.visible = k === t; };
   show('paddle'); vessel.setTool('paddle', true);
   return {
@@ -70,6 +70,7 @@ export function buildMixer(vessel: VesselX): MixerModel {
       const target = run ? (0.45 + 0.27 * Math.max(0.5, st.speed)) * Math.PI * 2 : 0; w = damp(w, target, run ? 3.5 : 5, dt); th += w * dt; ps -= w * dt * 2.4; orbit.rotation.y = th; spinG.rotation.y = ps - th; kn = damp(kn, st.on ? st.speed : 0, 9, dt); knob.rotation.x = -2.2 + (Math.min(8, kn) / 8) * 4.4;
       phase += dt * w * 2; const shake = Math.min(1, w / 14) * 0.0005; head.position.y = HY + Math.sin(phase * 3.1) * shake; vessel.group.position.x = Math.sin(phase * 2.3) * shake;
       if (w > 0.4 && st.tool !== 'spatula' && up < 0.15) { local.set(Math.cos(th) * OR, 0, -Math.sin(th) * OR); vessel.stir(Math.atan2(local.z, local.x), OR + 0.012 * Math.sin(ps * 0.5), Math.min(1, 0.25 + w / 18)); }
+      if (st.tool === 'spatula' && st.on) { fold += dt * (1.6 + 0.35 * st.speed); vessel.stir(fold, 0.045 + 0.022 * Math.sin(fold * 0.37), 0.55); } // elle katlama
       const u = vessel.uniforms, stick = vessel.style.stiff * smooth(0.15, 0.6, u.uHomog.value) * (vessel.style.total > 20 ? 1 : 0), hookBall = st.tool === 'hook'; cling.visible = stick > 0.22 && st.tool !== 'spatula' && !hookBall; if (cling.visible) { const wh = st.tool === 'whisk'; (ballU.uBall.value as THREE.Vector4).set(0.035, 0.35 + 0.45 * u.uAir.value, 0, 0); cling.position.set(0, -TY + (wh ? 0.026 : 0.030), 0); const k = 0.65 + 0.35 * stick; if (wh) cling.scale.set(k, 0.9 * k, k); else cling.scale.set(k, 0.8 * k, 0.26 * k); }
       vessel.update(ctx);
     },

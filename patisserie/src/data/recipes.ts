@@ -62,7 +62,7 @@ export const RECIPES: Recipe[] = [
       { k: 'weigh', part: 'wash', items: [['egg-yolk', 20], ['sesame', 10]] }, { k: 'bake', tempC: 180, min: 25 }, { k: 'cool', min: 15 } ] },
   { id: 'cinnamon-roll', name: { tr: 'Tarçınlı Rulo', en: 'Cinnamon Rolls' }, form: 'cinnamon-roll', pieces: 9, sell: 9, unit: { tr: 'adet', en: 'each' }, level: 3, price: 140, minutes: 210, difficulty: 3,
     blurb: { tr: 'Sokağı kokusuyla çağırır.', en: 'Calls the whole street in by smell.' },
-    look: { base: 'enriched', color: '#d99a4e', filling: { kind: 'cinnamon', color: '#7a3d18' } }, decor: { drip: { kind: 'icing', color: '#fffaf0', amount: 0.7 } },
+    look: { base: 'enriched', color: '#d99a4e', filling: { kind: 'cinnamon', color: '#7a3d18' } }, decor: { drip: { kind: 'icing', color: '#fffaf0', amount: 0.4 } },
     steps: [
       { k: 'weigh', part: 'dough', items: [['flour-bread', 500], ['milk', 230], ['butter', 75], ['sugar', 70], ['egg', 50], ['yeast', 7], ['salt', 8]] },
       { k: 'mix', part: 'dough', tool: 'hook', speed: 3, min: 10, goal: 'knead', cue: { tr: 'Zar testi: yırtılmadan incelmeli.', en: 'Windowpane test: it should stretch thin without tearing.' } },

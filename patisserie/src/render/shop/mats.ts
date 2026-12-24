@@ -4,7 +4,7 @@ import { brass, kitNoise, marble, paint, plaster, wood } from '../kitchen/materi
 
 /** Balıksırtı (herringbone) meşe parke: dünya xz'sinde, 45° döndürülmüş, tahta 9×54 cm; her tahtanın lifi, tonu ve yatıklığı ayrı */
 function herringbone() {
-  const m = new THREE.MeshStandardMaterial({ roughness: 0.4 }); m.envMapIntensity = 0.65;
+  const m = new THREE.MeshStandardMaterial({ roughness: 0.4 }); m.envMapIntensity = 0.45;
   m.onBeforeCompile = s => {
     s.uniforms.uKNoise = { value: kitNoise() };
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vHP;').replace('#include <project_vertex>', '#include <project_vertex>\nvHP = (modelMatrix * vec4(transformed, 1.)).xyz;');
@@ -33,11 +33,12 @@ function herringbone() {
   m.customProgramCacheKey = () => 'shop-herringbone'; return m;
 }
 /** Cam: gövde neredeyse görünmez, kenarda (Fresnel) ve parlamada opaklaşır. Yansıma alfaya bölünür: normal karışımda hem HDR hem doğrudan ekranda aynı durur */
-export function clearGlass(tint = 0xdff2ea, base = 0.02) {
-  const m = new THREE.MeshStandardMaterial({ color: tint, roughness: 0.03, metalness: 0, transparent: true, opacity: base, depthWrite: false, side: THREE.DoubleSide }); m.envMapIntensity = 0.75;
+export function clearGlass(tint = 0xdff2ea, base = 0.012) {
+  const m = new THREE.MeshStandardMaterial({ color: tint, roughness: 0.03, metalness: 0, transparent: true, opacity: base, depthWrite: false, side: THREE.DoubleSide }); m.envMapIntensity = 0.5;
   m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', /* glsl */`
       float gF = pow(1. - clamp(abs(dot(normalize(vViewPosition), normal)), 0., 1.), 4.); float gA = clamp(diffuseColor.a + gF * .14, 0., 1.);
-      vec3 gS = min(totalSpecular, vec3(2.)); float gO = clamp(gA + dot(gS, vec3(.12)), .001, .9); outgoingLight = (totalDiffuse * gA + gS) / gO; gl_FragColor = vec4(outgoingLight, gO);`); };
+      vec3 gS = totalSpecular * .5; gS /= 1. + .6 * max(gS.r, max(gS.g, gS.b)); // geniş yansıma ürünü örtmesin, parıltı kalsın
+      float gO = clamp(gA + dot(gS, vec3(.07)), .001, .9); outgoingLight = (totalDiffuse * gA + gS) / gO; gl_FragColor = vec4(outgoingLight, gO);`); };
   m.customProgramCacheKey = () => 'shop-glass'; return m;
 }
 function globe() {

@@ -18,7 +18,9 @@ export function weighView(c: Ctx, b: Batch, st: W): View {
   const exact = btn(c, 'sm', tx('Tam tart', 'Weigh exactly'), () => { api.addExact(sel); advance = 0.35; }, 'target'), all = btn(c, 'sm', tx('Hepsini tart', 'Weigh everything'), () => api.weighAll(), 'all'), fin = btn(c, 'green', tx('Tartıyı bitir', 'Finish weighing'), () => { stop(); api.finishStep(); }, 'check');
   const strip = h('section', { class: 'card kx-strip' }, h('div', { class: 'st-main' }, G.el, h('div', { class: 'grow st-mid' }, h('div', { class: 'st-top' }, name, goal, dev), ap.el, tot), pour), h('div', { class: 'st-acts' }, back, exact, all, h('span', { class: 'grow' }), fin));
   const tags = ids.map(id => { const g = h('small'), el = h('button', { class: 'w-tag off', type: 'button', tabIndex: -1, 'aria-hidden': 'true', on: { click: () => pick(id) } }, h('b', {}, short(id)), g); return { id, el, g }; }), float = h('div', { class: 'kx-float' }, ...tags.map(t => t.el));
+  let by3d = false;
   function upd() {
+    const P = api.s.pouring; if (P && !pouring && ids.includes(P)) { sel = lastSel = P; by3d = true; advance = 0; } else if (!P && by3d) { by3d = false; if (done(sel)) advance = 0.8; }
     if (advance < 0) { advance = 0; const n = ids.find(i => !done(i)); if (n && done(sel)) sel = lastSel = n; } let miss = false;
     for (const r of rows) {
       const x = cur(r.id), t = tgt(r.id), k = x / t, ok = k >= 0.97 && k <= 1.03, l = lack(r.id), pc = num((k - 1) * 100); miss ||= l > 0.5; setText(r.g, `${num(r1(x), t < 20 ? 1 : 0)} / ${grams(t)}`); setText(r.dv, k < 0.97 ? '' : ok ? tx('tam', 'spot on') : tx(`%${pc} fazla`, `${pc}% over`));
@@ -28,7 +30,7 @@ export function weighView(c: Ctx, b: Batch, st: W): View {
     show(market, miss); const x = cur(sel), t = tgt(sel), k = x / t, ok = k >= 0.97 && k <= 1.03; G.set(segNum(x, t < 100 ? 1 : 0)); setText(name, short(sel)); setText(goal, tx(`hedef ${grams(t)}`, `target ${grams(t)}`)); ap.set(k);
     show(dev, x > 0); setText(dev, ok ? tx('Tamam', 'Spot on') : k < 1 ? tx(`${grams(r1(t - x))} kaldı`, `${grams(r1(t - x))} to go`) : tx(`${grams(r1(x - t))} fazla`, `${grams(r1(x - t))} over`)); setCls(dev, 'good', ok); setCls(dev, 'bad', k > 1.1); setCls(dev, 'warn', k > 1.03 && k <= 1.1);
     const T = grams(Math.round(api.s.scaleG)); setText(tot, ING[sel]?.pour === 'egg' ? tx(`Tanesi ${grams(ING[sel].piece ?? 50)}. Kapta toplam ${T}`, `${grams(ING[sel].piece ?? 50)} each. ${T} in the bowl`) : tx(`Kapta toplam ${T}`, `${T} in the bowl`));
-    const no = (api.s.stock[sel] ?? 0) <= 0, rdy = ids.every(done); setDis(pour, !pouring && (rdy || (no && !done(sel)))); setDis(exact, no || ok); setDis(back, x <= 0); show(all, (api.s.mastery[b.recipeId] ?? 0) >= 1); setDis(fin, !api.canFinish()); setCls(fin, 'primary', rdy); setCls(fin, 'green', !rdy); setCls(pour, 'primary', !rdy);
+    const no = (api.s.stock[sel] ?? 0) <= 0, rdy = ids.every(done); setDis(pour, !pouring && (rdy || (no && !done(sel)))); setDis(exact, no || ok); setDis(back, x <= 0); show(all, (api.s.mastery[b.recipeId] ?? 0) >= 1 || api.s.upgrades.apprentice || api.s.mode === 'free'); setDis(fin, !api.canFinish()); setCls(fin, 'primary', rdy); setCls(fin, 'green', !rdy); setCls(pour, 'primary', !rdy);
     for (const g of tags) { const v = cur(g.id), T = tgt(g.id), d = v / T; setText(g.g, d > 1.03 ? tx('fazla', 'over') : d >= 0.97 ? tx('tam', 'done') : grams(r1(T - v))); setCls(g.el, 'on', g.id === sel); setCls(g.el, 'ok', d >= 0.97 && d <= 1.03); setCls(g.el, 'bad', d > 1.03); }
   }
   const frame = (dt: number) => {

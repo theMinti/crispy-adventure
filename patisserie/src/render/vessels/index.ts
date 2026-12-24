@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { at, lathe, merge, mesh, rbox, tint } from '../shared/geo';
+import { lathe, merge, mesh, rbox, tint } from '../shared/geo';
 import { clamp, damp, hash, smooth } from '../../core/rng';
 import type { ToolId, VesselKind } from '../../core/types';
 import type { MixerModel, Vessel, VesselContents } from '../contracts';
@@ -8,7 +8,7 @@ import { buildVessel } from './shapes';
 import { colorOf, compose, lookOf, newStyle, type Entry, type Style } from './compose';
 import { ING } from '../../data/ingredients';
 import { MixSim } from './sim';
-import { bandGeometry, discGeometry, filmMaterial, lumpMaterial, makeUniforms, PROF, surfaceMaterial, type Uniforms } from './surface';
+import { bandGeometry, discGeometry, filmMaterial, lumpDepth, lumpMaterial, makeUniforms, PROF, surfaceMaterial, type Uniforms } from './surface';
 import { PieceSet, type Field, type Piece } from './pieces';
 import { buildMixer } from './mixer';
 /** Sözleşmenin üstüne: takım türü (iz biçimi), takım kalkınca kalan tepe, karışım rengi/kıvamı (fx, dökme animasyonu için) */
@@ -22,9 +22,9 @@ export function createVessel(kind: VesselKind): VesselX {
   const body = buildVessel(kind, PROF), { group, inner } = body, sim = new MixSim(inner.max * 1.05, 224), U = makeUniforms(sim, inner.prof, inner.y0, inner.y1), ballU: Uniforms = { uBall: { value: new THREE.Vector4(0.05, 0, 0, 0) }, uBallW: { value: new THREE.Vector3(3.1, 1.7, 5.2) } };
   const surfM = surfaceMaterial(U), surf = mesh((DISC ??= discGeometry()), surfM, false, true), film = mesh((BAND ??= bandGeometry()), filmMaterial(U), false, true), ball = mesh((BALL ??= new THREE.SphereGeometry(1, 72, 48)), lumpMaterial(U, ballU), true, true);
   surf.name = film.name = ball.name = 'vessel:mix'; for (const m of [surf, film, ball]) { m.frustumCulled = false; m.visible = false; group.add(m); } surf.renderOrder = 1;
-  const spat = mesh(spatula(), (HAND ??= new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.3 }))); spat.visible = false; group.add(spat);
+  ball.customDepthMaterial = lumpDepth(ballU); const spat = mesh(spatula(), (HAND ??= new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.3 }))); spat.visible = false; group.add(spat);
   const entries = new Map<string, Entry>(), sets = new Map<string, PieceSet>(), setList: PieceSet[] = [], style = newStyle(); let list: Entry[] = [], C: VesselContents = { items: [], homog: 0, air: 0, gluten: 0, over: 0, heat: 0, boil: 0 };
-  let homog = 0, pendK = 0, pre = false, active = 0, level = inner.y0, target = inner.y0, heaps: Heap[] = [], filmTop = 0, spin = 0, lastA = 0, lastR = 0, stirred = 9, tool: ToolId | null = null, mech = false, sp = { x: 0, z: 0, t: 9 }, ballK = 0, ballX = 0, ballZ = 0, ballRot = 0, time = 0, spatA = 0, vol = 0;
+  let homog = 0, pendK = 0, pre = false, active = 0, level = inner.y0, target = inner.y0, heaps: Heap[] = [], filmTop = 0, spin = 0, lastA = 0, lastR = 0, stirred = 9, tool: ToolId | null = null, mech = false, sp = { x: 0, z: 0, t: 9 }, ballK = 0, ballX = 0, ballZ = 0, ballRot = 0, time = 0, spatA = 0, vol = 0, sig = -1;
   const floorAt = (r: number) => { const p = inner.prof; let i = 0; while (i < PROF - 2 && p[i + 1] < r) i++; const t = clamp((r - p[i]) / Math.max(1e-6, p[i + 1] - p[i])); return inner.y0 + ((i + t) / (PROF - 1)) * (inner.y1 - inner.y0); };
   const heapAt = (x: number, z: number) => { let h = 0; for (const o of heaps) h += o.h * Math.exp(-((x - o.x) ** 2 + (z - o.z) ** 2) / (o.a * o.a)); return h; };
   const field: Field = { level, rad: y => inner.r(Math.min(inner.y1, Math.max(inner.y0, y))), floor: floorAt, surf: (x, z) => level + heapAt(x, z) };
@@ -42,6 +42,7 @@ export function createVessel(kind: VesselKind): VesselX {
     group, kind, style, uniforms: U, radius: inner.max, hook: 0, meshes: body.meshes, surfaceY: () => level + heapAt(0, 0),
     setTool(t, m = false) { tool = t; mech = m; },
     setContents(c) {
+      let sg = c.homog + c.air * 7.1 + c.heat * 31.7 + c.gluten * 101.3 + c.over * 311.9 + c.boil * 0.013 + (c.scorched ?? 0) * 0.17 + c.items.length * 1009; for (let i = 0; i < c.items.length; i++) sg += c.items[i].g * (1 + i * 0.37); if (sg === sig && c.goal === C.goal && c.items[0]?.ing === C.items[0]?.ing) { C = c; return; } sig = sg; // değişmeyen karışım benzetimi uyandırmaz
       C = c; const g = new Map<string, number>(); let tot = 0; for (const i of c.items) { if (i.g > 0 && ING[i.ing]) { g.set(i.ing, (g.get(i.ing) ?? 0) + i.g); tot += i.g; } }
       let old = 0, gone = false; for (const e of entries.values()) { old += e.g; if (!g.has(e.id)) gone = true; } if (gone || tot < old * 0.6 || (!entries.size && tot > 0 && c.homog + c.heat > 0.02)) reset();
       const h = clamp(effHomog(c)), fresh = pre, added: [Entry, number][] = []; if (h > homog && !fresh) { const k = h >= 0.995 ? 1 : (h - homog) / (1 - homog); pendK = 1 - (1 - pendK) * (1 - k); for (const e of entries.values()) e.inc = 1 - (1 - e.inc) * (1 - k); }
@@ -59,15 +60,15 @@ export function createVessel(kind: VesselKind): VesselX {
     update(ctx: Ctx) {
       const dt = Math.min(ctx.dt, 0.1); time += dt; sp.t += dt; stirred += dt; if (stirred > 0.25) spin = damp(spin, 0, 1.6, dt);
       if (active > 0 || pre) { compose(list, C, style); for (const e of list) e.solid = solidOf(e); }
-      const doughy = smooth(0.35, 0.8, style.dough), bk = smooth(0.28, 0.6, C.gluten) * doughy; ballK = pre ? bk : damp(ballK, bk, 4, dt); vol = Math.min(style.fluid, inner.volume(inner.y1 - 0.004)); let held = 0; for (const h of heaps) held += Math.PI * h.a * h.a * h.h; const over = style.foam * C.air * 0; void over;
+      const doughy = smooth(0.35, 0.8, style.dough), bk = smooth(0.28, 0.6, C.gluten) * doughy; ballK = pre ? bk : damp(ballK, bk, 4, dt); vol = Math.min(style.fluid, inner.volume(inner.y1 - 0.004)); let held = 0; for (const h of heaps) held += Math.PI * h.a * h.a * h.h;
       target = inner.level(Math.max(0, (vol - Math.min(held, vol * 0.5)) * (1 - ballK * 0.99))); level = pre ? target : damp(level, target, 6, dt); field.level = level; const rad = inner.r(level);
       U.uLevel.value = level; U.uRad.value = rad; (U.uMix.value as THREE.Color).copy(style.color); (U.uDry.value as THREE.Color).copy(style.dry); U.uGrain.value = style.grain; U.uHomog.value = homog; U.uAir.value = C.air; U.uOver.value = smooth(0.6, 1.05, C.over) * smooth(0.3, 0.8, homog) * (1 - 0.6 * doughy); U.uBoil.value = clamp(C.boil); U.uStiff.value = style.stiff; U.uGloss.value = style.gloss; U.uClear.value = style.clear; U.uScorch.value = clamp(C.scorched ?? 0); U.uSpin.value = spin * smooth(0.02, 0.2, homog + 0.05); U.uChoc.value = clamp(style.choc * 1.6); U.uSss.value = 1 - style.choc; U.uShade.value = 1 - 0.12 * clamp((inner.y1 - level) / (inner.y1 - inner.y0));
       U.uClump.value = doughy * smooth(0.25, 0.75, homog) * (1 - 0.75 * smooth(0.1, 0.5, C.gluten)) * 0.9;
       const clear = style.clear > 0.03; if (surfM.transparent !== clear) { surfM.transparent = clear; surfM.needsUpdate = true; } const wet = vol > 1.5e-6 && list.length > 0; surf.visible = wet && ballK < 0.97;
       // ── benzetim adımı
-      const o = { rad, k: 0, stiff: style.stiff * (1 - 0), follow: homog > 0.97 ? 1 : 0, mix: style.color };
+      const o = { rad, k: 0, stiff: style.stiff, follow: homog > 0.97 ? 1 : 0, mix: style.color };
       if (pre) { pre = false; if (homog > 0.03) movePieces(0); if (wet) { sim.run(ctx.renderer, 2 + Math.ceil(sim.deps.length / 6), o); sim.run(ctx.renderer, 12, o); if (homog > 0.02) preroll(ctx, o); } pendK = 0; if (homog > 0.05) for (const p of setList) for (let i = 0; i < 20 * homog; i++) { const a = i * 0.8; p.push(Math.cos(a) * rad * 0.5, Math.sin(a) * rad * 0.5, Math.cos(a + 0.4) * rad * 0.5, Math.sin(a + 0.4) * rad * 0.5, 0.014); } for (const s of setList) { const e = entries.get(s.id); if (e) for (const p of s.list) p.st *= 1 - smooth(0, 0.3, homog); } movePieces(0); if (homog > 0.08) filmTop = level + 0.006 + 0.016 * smooth(0.05, 0.6, homog); }
-      else if (active > 0) { active -= dt; if (wet) { o.k = pendK; pendK = 0; const n = Math.max(1, Math.min(4, Math.ceil(sim.segs.length / 3), 4), Math.min(3, Math.ceil(sim.deps.length / 6))); o.k = 1 - Math.pow(1 - o.k, 1 / n); sim.run(ctx.renderer, n, o); } const f = 1 - 0.0; for (const h of heaps) h.h *= f * (stirred < 0.1 ? 1 - 0.6 * dt : 1); movePieces(dt); }
+      else if (active > 0) { active -= dt; if (wet) { o.k = pendK; pendK = 0; const n = Math.max(1, Math.min(4, Math.ceil(sim.segs.length / 3), 4), Math.min(3, Math.ceil(sim.deps.length / 6))); o.k = 1 - Math.pow(1 - o.k, 1 / n); sim.run(ctx.renderer, n, o); } for (const h of heaps) h.h *= (stirred < 0.1 ? 1 - 0.6 * dt : 1); movePieces(dt); }
       const hk = 1 - 0.9 * homog; if (homog > 0.02) for (const h of heaps) h.h = Math.min(h.h, 0.05 * hk); if (homog > 0.97) heaps.length = 0; else if (stirred < 0.1) heaps = heaps.filter(h => h.h > 0.0008);
       if (stirred < 0.1 && homog > 0.04) filmTop = Math.max(filmTop, damp(filmTop || level, level + 0.006 + 0.018 * smooth(0.05, 0.6, homog) * (0.6 + 0.4 * Math.abs(spin)), 0.9, dt)); film.visible = wet && filmTop > level + 0.002 && style.clear < 0.5; (U.uFilm.value as THREE.Vector2).set(level - 0.0025, Math.min(inner.y1 - 0.003, filmTop));
       ball.visible = ballK > 0.02 && wet; if (ball.visible) { const r = Math.cbrt((Math.max(0.16, ballK) * vol * 0.75) / Math.PI / 0.92), lim = Math.max(0, inner.r(inner.y0 + r * 0.8) - r * 1.06); const tx = stirred < 0.2 ? Math.cos(lastA) * Math.min(lim, lastR * 0.7) : ballX, tz = stirred < 0.2 ? Math.sin(lastA) * Math.min(lim, lastR * 0.7) : ballZ; ballX = damp(ballX, tx, 14, dt); ballZ = damp(ballZ, tz, 14, dt); V.hook = damp(V.hook, tool === 'hook' && mech ? 1 : 0.0, 3, dt); if (stirred < 0.2) ballRot += spin * dt * 4; (ballU.uBall.value as THREE.Vector4).set(r, smooth(0.35, 0.95, C.gluten), V.hook, ballRot); ball.position.set(ballX, inner.y0 + r * 0.80 - 0.001, ballZ); ball.rotation.y = -ballRot * 1.6; }
@@ -83,4 +84,3 @@ export function createVessel(kind: VesselKind): VesselX {
   return V;
 }
 export function createMixer(): MixerModel { return buildMixer(createVessel('mixer-bowl')); }
-void at;

@@ -5,16 +5,16 @@ import { env, type Ctx, type RenderModule } from '../shared/env';
 import { Batch, type Col } from './batch'; import { checker, marble, plaster, wood, zellige } from './materials'; import { lathe, M, Props, rod, roundProfile, tube } from './props'; import { printMaterial, printPlane } from './prints'; import { windowPane } from './window';
 export * from './materials';
 
-const SAGE = 0xa9cda4, DEEP = 0x1f5b4c, CREAM = 0xfbf6ea, RED = 0xd6233f, BUTTER = 0xffd35c, SKY = 0xbfe0ea, PINK = 0xf4b9bf;
+const SAGE = 0xb7dcb2, DEEP = 0x1f5b4c, CREAM = 0xfbf6ea, RED = 0xd6233f, BUTTER = 0xffd35c, SKY = 0xbfe0ea, PINK = 0xf4b9bf;
 const WIN = { x0: 1.3, x1: 3.1, y0: 1.15, y1: 2.45 }, TILE_H = 1.56, SLAB = 0.04;
 type Unit = { w: number; t: 'drawers' | 'doors' | 'door' | 'mixed' | 'sink' | 'blank' };
 
 export function createKitchen(): RenderModule {
   const group = new THREE.Group(); group.name = 'kitchen'; const b = new Batch(), m = M(), P = new Props(b, m);
-  const tile = zellige(0xf6f5ee, { size: [0.15, 0.075], bond: 0.5, wave: 1.35 }), tileG = zellige(0x3f8a72, { size: [0.1, 0.1], grout: 0xb9c4b4 }), wall = plaster(0xfaf1e1), ceil = plaster(0xfdf8ee), stone = marble(), floor = checker(), oakTop = wood(0xc39058, { grain: 'z', plank: 0.09, rough: 0.38 }), beam = wood(0xa8743f, { grain: 'z', rough: 0.7, contrast: 1 });
+  const tile = zellige(0xfbfcf9, { size: [0.15, 0.075], bond: 0.5, wave: 1.35 }), tileG = zellige(0x3f8a72, { size: [0.1, 0.1], grout: 0xb9c4b4 }), wall = plaster(0xfffaf0), ceil = plaster(0xfffcf6), stone = marble(), floor = checker(), oakTop = wood(0xc39058, { grain: 'z', plank: 0.09, rough: 0.38 }), beam = wood(0xa8743f, { grain: 'z', rough: 0.7, contrast: 1 });
   const print = printMaterial(), lamp = new THREE.MeshStandardMaterial({ color: 0xfff4dc, emissive: 0xffcf8a, emissiveIntensity: 1.6, roughness: 0.4 }); lamp.name = 'kitchen:lamp';
   shell(); backRun(); island(); decorTable(); packTable(); leftWall(); rightWall(); pendants();
-  b.build(group, [wall, ceil, tile, tileG, floor]); if (P.leaves.length) group.add(P.buildLeaves());
+  b.build(group, [wall, ceil, tile, tileG, floor]); { const gl = group.children.find(o => (o as THREE.Mesh).material === m.glass); if (gl) gl.userData.dof = 'scene'; } /* birleşik arka plan camı: sahne derinliğiyle çizilsin */ if (P.leaves.length) group.add(P.buildLeaves());
   group.add(windowPane((WIN.x0 + WIN.x1) / 2, (WIN.y0 + WIN.y1) / 2, WIN.x1 - WIN.x0, WIN.y1 - WIN.y0, ROOM.kz0 - 0.13));
   // saat ibreleri (oyun saatini gösterir)
   const hg = (w: number, l: number) => new THREE.BoxGeometry(w, l, 0.004).translate(0, l / 2 - 0.02, 0), hm = new THREE.MeshStandardMaterial({ color: DEEP, roughness: 0.4 }), hh = new THREE.Mesh(hg(0.011, 0.1), hm), mh = new THREE.Mesh(hg(0.007, 0.15), hm); hh.position.set(CLOCK[0], CLOCK[1], CLOCK[2] + 0.03); mh.position.set(CLOCK[0], CLOCK[1], CLOCK[2] + 0.036); group.add(hh, mh);
@@ -96,7 +96,7 @@ export function createKitchen(): RenderModule {
     P.basket(0.42, 2.24, 0.12, 0.34, 0.15, 0.21); P.pot(0.78, 2.24, 0.12, 0.066, 0.12, CREAM); P.herb(0.78, 2.35, 0.12, 0.08, 0.1, 40, 0.06, [0x4f8f3a, 0x82b35a, 0x6aa04c], 0.8); P.vine(0.8, 2.36, 0.14, 0.12, 0.13, 0.42, [0x5c9a45, 0x86b95e]); P.vine(0.76, 2.36, 0.15, -0.1, 0.12, 0.26, [0x5c9a45, 0x86b95e]); P.bottle(1.0, 2.24, 0.12, 0.042, 0.21, 0x3f8a72); P.bottle(1.1, 2.24, 0.11, 0.032, 0.17, BUTTER);
     // tezgâhta: ekmek kutusu yerine un-şeker tenekeleri
     [[0.36, 0.085, 0.21, CREAM], [0.56, 0.072, 0.17, CREAM], [0.72, 0.06, 0.135, CREAM]].forEach(([x, r, h, c]) => { b.add(m.cer, lathe(roundProfile([[0, 0], [r, 0], [r, h], [0, h]], 0.01, 3), 28).translate(x, TOP, 0.17), c); b.add(m.cer, lathe(roundProfile([[0, h], [r * 1.04, h], [r * 1.04, h + 0.022], [r * 0.6, h + 0.036], [0, h + 0.038]], 0.006, 3), 28).translate(x, TOP, 0.17), DEEP); b.add(m.brass, new THREE.SphereGeometry(0.013, 12, 8).translate(x, TOP + h + 0.047, 0.17)); b.add(m.cer, new THREE.CylinderGeometry(r + 0.0006, r + 0.0006, 0.012, 28, 1, true).translate(x, TOP + h * 0.72, 0.17), DEEP); });
-    P.hang(0.34, 0.5, 1.02, 0.835, d - 0.008, 0, (_u, v) => (v > 0.76 && v < 0.94 && Math.floor(v * 50) % 3 !== 2 ? RED : CREAM), { pinch: 0.86, folds: 1.5, amp: 0.012 });  b.add(m.brass, rod([0.83, 0.836, d + 0.012], [1.21, 0.836, d + 0.012], 0.006)); for (const x of [0.83, 1.21]) b.add(m.brass, rod([x, 0.836, d + 0.012], [x, 0.836, d - 0.034], 0.006, 8));
+    P.hang(0.34, 0.5, 1.02, 0.835, d - 0.008, 0, (_u, v) => (v > 0.74 && v < 0.94 ? RED : CREAM), { pinch: 0.86, folds: 1.5, amp: 0.012 });  b.add(m.brass, rod([0.83, 0.836, d + 0.012], [1.21, 0.836, d + 0.012], 0.006)); for (const x of [0.83, 1.21]) b.add(m.brass, rod([x, 0.836, d + 0.012], [x, 0.836, d - 0.034], 0.006, 8));
     // pencerenin sağı: kitaplar, sürahi, sarmaşık
     for (const y of [1.44, 1.84, 2.24]) shelf(3.32, 4.38, y); P.books(3.38, 1.44, 0.11, 9, [RED, 0xf0e2c4, DEEP, BUTTER, 0x3c6f8c, 0xe48a6a, SAGE]); P.jar(3.86, 1.44, 0.12, 0.055, 0.16, 0xf0c27a); P.jar(4.0, 1.44, 0.12, 0.05, 0.13, 0x8a2433, 'cork'); P.crock(4.22, 1.44, 0.12, SKY, 5);
     P.bowls(3.5, 1.84, 0.12, [DEEP, SAGE, CREAM], 0.115); P.bottle(3.74, 1.84, 0.12, 0.05, 0.24, CREAM, RED); [0xf6c9ce, 0xbfe0ea, 0xffe08a].forEach((c, i) => P.jar(3.9 + i * 0.125, 1.84, 0.12, 0.05, 0.12 + (i % 2) * 0.04, c, 'brass')); P.pot(3.62, 2.24, 0.13, 0.075, 0.13, 0xc56a45); P.herb(3.62, 2.36, 0.13, 0.1, 0.12, 50, 0.07, [0x4f8f3a, 0x82b35a], 0.8); P.vine(3.62, 2.37, 0.16, 0.2, 0.12, 0.6, [0x5c9a45, 0x86b95e, 0x74aa4c]); P.vine(3.6, 2.37, 0.16, -0.16, 0.13, 0.45, [0x5c9a45, 0x86b95e]); P.basket(4.08, 2.24, 0.12, 0.38, 0.17, 0.21, 0xb98a55);

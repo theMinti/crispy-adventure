@@ -24,7 +24,7 @@ export function buildCoat(a: Area, c: Coat, seed: number): Buf {
       const k = j < side + arc ? 0 : (j - side - arc + 1) / topN, ang = ((j - side) / arc) * (Math.PI / 2), inArc = j < side + arc, off = inArc ? t - b + Math.cos(ang) * b : t - b, p = a.out(u, off), s = inArc ? 1 : (1 - k) ** (rust ? 1 : 0.9); x = p.x * s; z = p.z * s; const g = a.y(x, z), flat = Math.max(a.top, g) + t; y = inArc ? H - b + Math.sin(ang) * b : flat;
       const rho = Math.hypot(x, z);
       if (rust) { const q = rho / 0.0135 + u + 0.35 * wob(x * 45, z * 45, seed), e = inArc ? Math.sin(ang) : 1; d = ((swoosh(q) - 0.35) * 0.0026 * smooth(0, 0.012, rho) + wob(x * 160, z * 160, seed) * 0.0003) * e; y += d; if (inArc) y += Math.sin(ang) * 0.0022 * (noise(cu * 6, su * 6, seed + 8) - 0.3); }
-      else if (rid) { const q = rho / 0.0062 + u, f = Math.abs(Math.sin(Math.PI * q)) ** 0.75; d = inArc ? 0 : (f - 0.7) * 0.0012 * smooth(0, 0.01, rho); y += d; } else if (!soft && !inArc) { d = wob(x * 40, z * 40 + u * 2, seed) * 0.00028; y += d; }
+      else if (rid) { const q = rho / 0.0062 + u, f = Math.abs(Math.sin(Math.PI * q)) ** 0.75; d = inArc ? 0 : (f - 0.7) * 0.0012 * smooth(0, 0.01, rho); y += d; } else if (!soft && !inArc) { d = wob(x * 40, z * 40, seed) * 0.00028; y += d; }
     }
     const m = (i * nv + j) * 3; P[m] = x; P[m + 1] = y; P[m + 2] = z; D[i * nv + j] = d;
   }

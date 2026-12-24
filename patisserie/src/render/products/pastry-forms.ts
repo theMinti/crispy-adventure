@@ -65,7 +65,7 @@ export function macaron(s: number): FormTpl {
 // ───────── KRUVASAN ─────────
 // Üçgenin sarılması birebir: katman n, θ açısında yarı genişlik w = W(1 − (θ+2πn)/2πN); ızgara çizgileri basamak kenarına oturur.
 export function croissant(s: number, cut: boolean): FormTpl {
-  const N = 4, M = 9, NS = 72, side = 4 + N * M, cols = cut ? side + 1 : side * 2 + 1, B = 0.95, QS = [0, 0.012, 0.045, 0.11, 0.22, 0.38, 0.58, 0.8, 0.97];
+  const N = 4, M = 11, NS = 72, side = 4 + N * M, cols = cut ? side + 1 : side * 2 + 1, B = 0.95, QS = [0, 0.012, 0.04, 0.085, 0.15, 0.24, 0.36, 0.5, 0.66, 0.83, 0.97];
   const dims = (p: Pose) => (p.spread === 0 ? { W: 0.071, t: 0.0027, r: 0.0056 } : { W: 0.082, t: lerp(0.0033, 0.0055, p.rise), r: lerp(0.0062, 0.0092, p.rise) });
   const at = (v: number, r: number, th: number, W: number, env: number, p: Pose, o: V6) => { // omurga yayı + basık altlı kesit
     const Rc = W / B, ps = v / Rc, lat = sin(th) * r * 1.06, fl = 0.8 * env, y0 = -cos(th) * r, yy = (y0 < -fl ? -fl + (y0 + fl) * 0.08 : y0) + fl, y = yy * (1 - 0.34 * p.sink) * 0.97; const x = Rc * sin(ps) + sin(ps) * lat, z = Rc * (1 - cos(ps)) - cos(ps) * lat - 0.012;
@@ -123,12 +123,12 @@ export function cinnamonRoll(s: number): FormTpl {
 // ───────── POĞAÇA ─────────
 export function pogaca(s: number): FormTpl {
   const NR = 40, NS = 84, FB = 0.1; const surf = (t: number, a: number, p: Pose, br: number, o: V6) => {
-    const raw = p.spread === 0, R = (raw ? 0.0285 : 0.0402) * (1 + 0.022 * noise(cos(a) * 1.3, sin(a) * 1.3, 1, s)), H = raw ? 0.031 : lerp(0.026, 0.0445, p.rise), yc = H * 0.33; let r: number, y: number, q = 0;
+    const raw = p.spread === 0, R = (raw ? 0.0285 : 0.0402) * (1 + 0.012 * noise(cos(a) * 1.3, sin(a) * 1.3, 1, s)), H = raw ? 0.031 : lerp(0.026, 0.0445, p.rise), yc = H * 0.33; let r: number, y: number, q = 0;
     if (t < FB) { r = R * 0.8 * t / FB; y = 0; } else { q = (t - FB) / (1 - FB); const e = lerp(-1, PI / 2, pow(q, 0.92)); r = R * pow(max(0, cos(e)), e > 0 ? 0.86 : 0.45); if (e < 0) { const k = -e; r = R * lerp(1, 0.8, k * k); y = yc * (1 - pow(k, 1.6)); } else y = yc + (H - yc) * pow(sin(e), 0.95); if (t >= 1) r = 0; }
-    const ca = cos(a), sa = sin(a); let l = (raw ? 0.0007 : 0.0013) * fbm(ca * r * 60, y * 60, sa * r * 60, s, 2) * smooth(0, 0.15, q); if (p.crack) { const c = smooth(0.05, 0, abs(q - 0.2 - 0.05 * noise(ca * 3, sa * 3, 2, s))) * smooth(-0.15, 0.25, noise(ca * 1.5, sa * 1.5, 6, s)); l -= 0.004 * c; } y -= p.sink * 0.015 * smooth(0.45, 1, q); l += p.sink * 0.0016 * noise(ca * r * 200, 1, sa * r * 200, s) * smooth(0.4, 0.8, q);
+    const ca = cos(a), sa = sin(a); let l = (raw ? 0.0005 : 0.0008) * fbm(ca * r * 60, y * 60, sa * r * 60, s, 2) * smooth(0, 0.15, q); if (p.crack) { const c = smooth(0.05, 0, abs(q - 0.2 - 0.05 * noise(ca * 3, sa * 3, 2, s))) * smooth(-0.15, 0.25, noise(ca * 1.5, sa * 1.5, 6, s)); l -= 0.004 * c; } y -= p.sink * 0.015 * smooth(0.45, 1, q); l += p.sink * 0.0016 * noise(ca * r * 200, 1, sa * r * 200, s) * smooth(0.4, 0.8, q);
     o[0] = ca * (r + l * cos(q * 1.4)); o[2] = sa * (r + l * cos(q * 1.4)); o[1] = max(0, y + l * smooth(0, 0.6, q)); if (t >= 1) o[0] = o[2] = 0;
     // yumurta sarısı cila: fırça izli üst, sürülmemiş soluk etek
-    const line = 0.24 + 0.05 * noise(ca * 4, sa * 4, 3, s) + 0.02 * noise(ca * 14, sa * 14, 3, s), wash = smooth(line - 0.05, line + 0.07, q), brush = noise((ca + sa) * r * 700, 1, (ca - sa) * r * 60, s); if (br) toast(o, clamp(lerp(-0.62, 0.52 * smooth(0.2, 0.95, q) + 0.08, wash) + 0.12 * brush * wash + 0.16 * noise(ca * r * 70, 4, sa * r * 70, s) * wash + (t < FB ? 0.7 : 0.4 * smooth(0.05, 0, q)), -0.62, 0.8)); else { const k = 0.14 * wash * (1 + 0.5 * brush); rgb(o, 1.02, 1 - k * 0.55, 1 - k * 2.2); } };
+    const line = 0.24 + 0.05 * noise(ca * 4, sa * 4, 3, s) + 0.02 * noise(ca * 14, sa * 14, 3, s), wash = smooth(line - 0.05, line + 0.07, q), brush = noise((ca + sa) * r * 700, 1, (ca - sa) * r * 60, s); if (br) toast(o, clamp(lerp(-0.62, 0.78 * smooth(0.22, 0.85, q) + 0.08, wash) + 0.12 * brush * wash + 0.16 * noise(ca * r * 70, 4, sa * r * 70, s) * wash + (t < FB ? 0.7 : 0.4 * smooth(0.05, 0, q)), -0.62, 1)); else { const k = 0.14 * wash * (1 + 0.5 * brush); rgb(o, 1.02, 1 - k * 0.55, 1 - k * 2.2); } };
   return { bodies: [{ name: 'body', ...rings(NR, NS), fn: ringFn(NR, NS, surf), top: true }], caps: [crumbCap('body', 'crumb', s, { nu: 72, nv: 26, size: 0.0042, pore: 0.0016, crust: 0.7 }), lensCap('body', 'fill', s, o => { const h = o.hi(0); return [0.001, h * 0.43, (o.x1 - o.x0) * 0.27, h * 0.19]; }, 0.55, 0.0016)] };
 }
 

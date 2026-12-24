@@ -43,14 +43,15 @@ export const locked = (b: Biz, r: Recipe) => b.api.s.mode === 'career' && !r.cus
 export const template = (form: string) => RECIPES.find(r => r.form === form) ?? RECIPES[0];
 export const menuOf = (b: Biz, id: string) => b.api.s.menu.find(m => m.recipeId === id);
 export const priceOf = (b: Biz, r: Recipe) => menuOf(b, r.id)?.price ?? r.price;
+/** "12 adet" / "12 pieces" */ export const qty = (n: number, r: Recipe) => `${num(n)} ${getLang() === 'tr' ? r.unit.tr : r.unit.en === 'each' ? (n === 1 ? 'piece' : 'pieces') : r.unit.en + (n === 1 ? '' : 's')}`;
 export const pct = (x: number, d = 0) => (getLang() === 'tr' ? `%${num(x, d)}` : `${num(x, d)}%`);
 
 export type CostKey = 'food' | 'packaging' | 'labor' | 'energy' | 'overhead' | 'waste';
 // Sıra sabit; dataviz denetleyicisinden geçti (komşu renk körlüğü farkı 16,5, normal görüş 22,7)
 export const COST: { k: CostKey; name: L; color: string; what: L }[] = [
-  { k: 'food', name: { tr: 'Malzeme', en: 'Ingredients' }, color: '#1a8763', what: { tr: 'reçetedeki gramlar', en: 'the grams in the recipe' } }, { k: 'packaging', name: { tr: 'Ambalaj', en: 'Packaging' }, color: '#e0a100', what: { tr: 'kutu, kese, kurdele', en: 'box, bag, ribbon' } },
+  { k: 'food', name: { tr: 'Malzeme', en: 'Ingredients' }, color: '#1a8763', what: { tr: 'reçetedeki gramlar', en: 'grams in the recipe' } }, { k: 'packaging', name: { tr: 'Ambalaj', en: 'Packaging' }, color: '#e0a100', what: { tr: 'kutu, kese, kurdele', en: 'box, bag, ribbon' } },
   { k: 'labor', name: { tr: 'İşçilik', en: 'Labour' }, color: '#d6233f', what: { tr: 'senin emeğin de bir gider', en: 'your own hours count too' } }, { k: 'energy', name: { tr: 'Enerji', en: 'Energy' }, color: '#4c5fb0', what: { tr: 'fırın, mikser, dolap', en: 'oven, mixer, fridge' } },
-  { k: 'overhead', name: { tr: 'Kira payı', en: 'Share of rent' }, color: '#c96f22', what: { tr: 'günlük kiradan düşen', en: 'its slice of the daily rent' } }, { k: 'waste', name: { tr: 'Fire', en: 'Waste' }, color: '#8a5aa8', what: { tr: 'satılmadan atılanlar', en: 'the ones that never sell' } } ];
+  { k: 'overhead', name: { tr: 'Kira payı', en: 'Share of rent' }, color: '#c96f22', what: { tr: 'günlük kiradan düşen', en: 'a slice of the day’s' } }, { k: 'waste', name: { tr: 'Fire', en: 'Waste' }, color: '#8a5aa8', what: { tr: 'satılmadan atılanlar', en: 'the ones that never sell' } } ];
 /** Kırılım parti ya da porsiyon toplamı gelebilir: porsiyona indir */
 export function perUnit(c: CostBreakdown): Record<CostKey, number> & { total: number } { const sum = c.food + c.packaging + c.labor + c.energy + c.overhead + c.waste, div = c.foodPerUnit > 0 && c.food > 0 ? c.food / c.foodPerUnit : c.units || 1; const o = {} as Record<CostKey, number>; for (const { k } of COST) o[k] = c[k] / div; return { ...o, total: sum / div }; }
 

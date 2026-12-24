@@ -30,7 +30,9 @@ export class Area {
 /** Gövde + kaplama + sos + krema üst yüzeyi (ızgara, üçgen taraması) */
 export class Field {
   n = 120; sx: number; sz: number; h: Float32Array;
-  constructor(public a: Area, base: (x: number, z: number) => number) { this.sx = a.hx * 1.25 + 0.004; this.sz = a.hz * 1.25 + 0.004; const n = this.n; this.h = new Float32Array(n * n); for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) this.h[i * n + j] = base(((i / (n - 1)) * 2 - 1) * this.sx, ((j / (n - 1)) * 2 - 1) * this.sz); }
+  constructor(public a: Area, base: (x: number, z: number) => number) { this.sx = a.hx * 1.25 + 0.004; this.sz = a.hz * 1.25 + 0.004; const n = this.n; this.h = new Float32Array(n * n); const m = 48, g = new Float32Array(m * m); for (let i = 0; i < m; i++) for (let j = 0; j < m; j++) g[i * m + j] = base(((i / (m - 1)) * 2 - 1) * this.sx, ((j / (m - 1)) * 2 - 1) * this.sz); for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const u = (i / (n - 1)) * (m - 1), v = (j / (n - 1)) * (m - 1), p = Math.min(m - 2, Math.floor(u)), q = Math.min(m - 2, Math.floor(v)), a1 = u - p, b1 = v - q; this.h[i * n + j] = (g[p * m + q] * (1 - a1) + g[(p + 1) * m + q] * a1) * (1 - b1) + (g[p * m + q + 1] * (1 - a1) + g[(p + 1) * m + q + 1] * a1) * b1; } }
+  /** kopya üstüne yeni parça */
+  over(b: Buf) { const f = Object.create(Field.prototype) as Field; Object.assign(f, this); f.h = this.h.slice(); return f.add(b); }
   add(b: Buf) {
     const n = this.n, p = b.pos, gx = (v: number) => ((v / this.sx + 1) / 2) * (n - 1), gz = (v: number) => ((v / this.sz + 1) / 2) * (n - 1);
     for (let t = 0; t < b.idx.length; t += 3) {
@@ -41,5 +43,5 @@ export class Field {
   }
   at(x: number, z: number) { const n = this.n, u = Math.min(n - 1.001, Math.max(0, ((x / this.sx + 1) / 2) * (n - 1))), v = Math.min(n - 1.001, Math.max(0, ((z / this.sz + 1) / 2) * (n - 1))), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, h = this.h; return (h[i * n + j] * (1 - a) + h[(i + 1) * n + j] * a) * (1 - b) + (h[i * n + j + 1] * (1 - a) + h[(i + 1) * n + j + 1] * a) * b; }
   /** ayak izi rad olan bir nesne için oturma: yükseklik ve yumuşatılmış normal */
-  sit(x: number, z: number, rad: number, out: THREE.Vector3) { const e = Math.max(rad * 0.7, 0.0012), c = this.at(x, z), l = this.at(x - e, z), r = this.at(x + e, z), b = this.at(x, z - e), f = this.at(x, z + e); out.set((l - r) / (2 * e), 1, (b - f) / (2 * e)); const m = Math.hypot(out.x, out.z); if (m > 2.2) { out.x *= 2.2 / m; out.z *= 2.2 / m; } out.normalize(); return Math.max(c, (l + r + b + f) / 4); }
+  sit(x: number, z: number, rad: number, out: THREE.Vector3) { const e = Math.max(rad * 0.7, 0.0012), c = this.at(x, z), l = this.at(x - e, z), r = this.at(x + e, z), b = this.at(x, z - e), f = this.at(x, z + e); out.set((l - r) / (2 * e), 1, (b - f) / (2 * e)); const m = Math.hypot(out.x, out.z); if (m > 2.2) { out.x *= 2.2 / m; out.z *= 2.2 / m; } out.normalize(); return m > 0.9 ? c : Math.max(c, (l + r + b + f) / 4); }
 }
