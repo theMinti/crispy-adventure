@@ -9,14 +9,14 @@ import { FLAME_FRAG, FLAME_VERT, GLOW_FRAG, GLOW_VERT, PUFF_FRAG, PUFF_VERT } fr
 
 export type C3 = readonly [number, number, number];
 export const lin = (h: number): C3 => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
-export const SOOT: C3 = [.026, .023, .021], SMOKE: C3 = [.13, .12, .11], WHITE: C3 = [.62, .64, .66], VAPOR: C3 = [.8, .84, .88], SNOW: C3 = [.78, .82, .88], BLOOD: C3 = [.13, .009, .007], PLASTER = lin(0xb3a68e), WOODC = lin(0x9a7a50), DUSTC = lin(0x9a8a6c), CONC = lin(0x9a968c), WATERC: C3 = [.42, .48, .5];
+export const SOOT: C3 = [.026, .023, .021], SMOKE: C3 = [.13, .12, .11], WHITE: C3 = [.62, .64, .66], VAPOR: C3 = [.8, .84, .88], SNOW: C3 = [.78, .82, .88], BLOOD: C3 = [.13, .009, .007], PLASTER = lin(0xb3a68e), WOODC = lin(0x9a7a50), DUSTC = lin(0x87755a), CONC = lin(0x9a968c), WATERC: C3 = [.42, .48, .5];
 export const FIRE: C3 = [1, .42, .11], HOT: C3 = [1, .66, .31], WELD: C3 = [.55, .75, 1];
 
 /** Puf biçemleri (karede tahsis olmasın diye sabit nesneler) */
 export interface Style { drag: number; rise: number; op: number; cool?: number; wind: number; turb: number; grow: number; fade?: number; leak?: boolean; loop?: boolean; bias?: number; spin?: number; low?: boolean; soft?: number }
 export const ST = {
   gun: { drag: 5, rise: .22, op: .42, wind: .8, turb: .35, grow: .28, spin: .8, soft: 1.2 },
-  dust: { drag: 4, rise: .12, op: .5, wind: .7, turb: .3, grow: .35, fade: .02, spin: .6, soft: 1.2 },
+  dust: { drag: 4, rise: .12, op: .4, wind: .7, turb: .3, grow: .35, fade: .02, spin: .6, soft: 1.5 },
   jet: { drag: 4.5, rise: -.6, op: .8, wind: .4, turb: .15, grow: .16, spin: .5, soft: .8 },
   mist: { drag: 6, rise: -.35, op: .72, wind: .5, turb: .12, grow: .12, spin: .8, soft: .9 },
   drop: { drag: .6, rise: -9.8, op: .95, wind: .05, turb: 0, grow: .2, spin: 0, soft: .5 },
@@ -24,7 +24,7 @@ export const ST = {
   smoke: { drag: .9, rise: 1.25, op: .5, cool: .3, wind: .9, turb: .8, grow: 1.5, fade: .22, spin: .4, low: true, leak: true, soft: 1.1 },
   indoor: { drag: 1.6, rise: .42, op: .42, cool: .3, wind: 0, turb: .8, grow: 1.2, fade: .2, spin: .4, low: true, leak: true, soft: 1.2 },
   chimney: { drag: .7, rise: .75, op: .3, wind: 1.1, turb: .7, grow: 2.6, fade: .5, spin: .3, low: true, leak: true, soft: 1.2 },
-  breath: { drag: 2.6, rise: .12, op: .2, wind: .5, turb: .2, grow: .6, fade: .1, spin: .4, soft: 1.3 },
+  breath: { drag: 2.6, rise: .12, op: .3, wind: .5, turb: .2, grow: .6, fade: .1, spin: .4, soft: 1.3 },
   screen: { drag: 1.2, rise: .06, op: .85, wind: .25, turb: .6, grow: 2.2, fade: .5, loop: true, spin: .25, leak: true, soft: 1 },
   step: { drag: 5, rise: .1, op: .26, wind: .7, turb: .2, grow: .3, spin: .5, low: true, soft: 1.3 },
 } satisfies Record<string, Style>;

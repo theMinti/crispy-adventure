@@ -36,7 +36,7 @@ part('ar_bolt556', bolt(false)); part('ar_bolt_lite', bolt(true));
 
 const fcg = (blade: MatName, flat: boolean, auto: boolean) => (b: WB) => { b.mat('park').ext(P(b, [-30, 2], [26, 2], [26, 14], [8, 20], [-24, 18]), 9); b.ext(P(b, [6, 12], [14, 12], [16, 26, 3], [30, 32, 2], [27, 37, 2], [10, 34, 4]), 8); trigger(b, blade, 25, flat); if (b.hi) b.mat('bright').helix(-4, 4, 7, 4, .8, { y: 15, z: 0 });
   // seçici mandal, sağ/sol
-  b.mat('park').pin(-32, 15, -13.4, 13.4, 5.5); b.at(-32, 15, 12.6, { rz: auto ? .9 : 0 }, () => b.ext(P(b, [-4, -4, 3], [18, -2.4, 2], [18, 2.4, 2], [-4, 4, 3]), 3, { z: 1.5, bev: .8 })); if (auto) b.mat('red').pin(-44, 22, 11.7, 12.1, 1.8); };
+  b.mat('park').pin(-32, 15, -13.4, 13.4, 5.5); b.at(-32, 15, 12.6, { rz: auto ? .9 : 0 }, () => b.ext(P(b, [-4, -4, 3], [18, -2.4, 2], [18, 2.4, 2], [-4, 4, 3]), 3, { z: 1.5, bev: .8 })); if (auto) b.mat('red').pin(-32, 15, 15.4, 16, 2); };
 part('ar_trig_mil', fcg('park', false, false)); part('ar_trig_auto', fcg('park', false, true)); part('ar_trig_match', fcg('bright', true, false));
 
 part('ar_st_m4', b => {

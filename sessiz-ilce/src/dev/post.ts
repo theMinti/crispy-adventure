@@ -46,9 +46,9 @@ await harness({
   modules: [...(have.has('light') ? [] : [lights]), mockScene, ...mods, weather], sim, lights: false, ground: false, dist: 34, quality: q, tone: raw,
   onFrame(ctx) { if (post) post.condition.update(ctx); },
   render(r, s, c, ctx) {
-    if (raw) { r.render(s, c); return; } if (!post) { post = new Post(r, s, c); post.setQuality(q); post.setTone(Q.get('tone') === 'aces' ? 'aces' : 'agx'); post.setSettings({ grain: +(Q.get('grain') ?? .5) }); (window as any).__post = post; addEventListener('resize', () => { c.aspect = innerWidth / innerHeight; c.updateProjectionMatrix(); post!.setSize(innerWidth, innerHeight); }); }
+    if (raw) { r.render(s, c); return; } if (!post) { post = new Post(r, s, c); post.setQuality(q); post.setTone(Q.get('tone') === 'aces' ? 'aces' : 'agx'); post.setSettings({ grain: +(Q.get('grain') ?? .5) }); (window as any).__post = post; (window as any).__ctx = ctx; addEventListener('resize', () => { c.aspect = innerWidth / innerHeight; c.updateProjectionMatrix(); post!.setSize(innerWidth, innerHeight); }); }
     post.render(ctx); if (!sent && (state === 'pain' || state === 'crit')) { sent = true; const e: SimEvent = state === 'pain' ? { t: 'hurt', part: 'torso', kind: 'bite', dmg: 22 } : { t: 'zhit', id: 1, x: 0, z: 0, y: 1.6, yaw: 0, part: 1, dmg: 99, kill: true, gore: 0 }; post.onEvent(e); ctx.dt = .02; post.render(ctx); }
-    if (state === 'dead' || state === 'tired') { ctx.dt = 0; post.condition.dead = Math.min(post.condition.dead, .62); if (state === 'tired') post.condition.lid = .5; post.render(ctx); }
+    if (state === 'dead') { ctx.dt = 0; post.condition.dead = Math.min(post.condition.dead, .62); post.render(ctx); }
     if (Q.has('lose')) { const x = r.getContext().getExtension('WEBGL_lose_context')!; x.loseContext(); post.render(ctx); setTimeout(() => { x.restoreContext(); setTimeout(() => { post!.render(ctx); (window as any).__ready = true; }, 300); }, 200); }
   },
 });

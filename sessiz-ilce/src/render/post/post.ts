@@ -93,7 +93,7 @@ export class Post {
   /** Göz uyumu: sahnedeki ışık bütçesinden pozlama telafisi. Kapalı/alçak güneşli gündüzü okunur tutar, gece karışmaz (lamba adaları karanlıkta kalsın). */
   private adapt(dt: number, snap: boolean): number {
     const lu = (c: THREE.Color) => c.r * .2126 + c.g * .7152 + c.b * .0722, s = this.sun; let E = s && s.visible ? s.intensity * lu(s.color) * Math.max(.12, env.uSunDir.value.y) : 0; for (const h of this.hemis) if (h.visible) E += h.intensity * lu(h.color); if (E < .001) E = 1;
-    const n = clamp(env.uNight.value, 0, 1), goal = clamp(Math.pow(2.6 / E, .48), .85, 2) * (1 - n) + 1.35 * n; return this.eye = snap ? goal : this.eye + (goal - this.eye) * (1 - Math.exp(-dt / 1.2));
+    const n = clamp(env.uNight.value, 0, 1), goal = clamp(Math.pow(2.6 / E, .48), .85, 2) * (1 - n) + 1.65 * n; return this.eye = snap ? goal : this.eye + (goal - this.eye) * (1 - Math.exp(-dt / 1.2));
   }
 
   private airPass(ctx: FrameCtx): boolean {

@@ -123,3 +123,4 @@ export class Hud {
   message(text: T2, tone: 'info' | 'good' | 'bad' | 'warn' = 'info'): void { const s = L(this.api, text), old = this.slips.find(x => x.key === s); if (old) { old.n++; old.t = 4.5; old.el.classList.remove('out'); old.el.querySelector('small')!.textContent = `×${old.n}`; return; } const el = h('div', { class: 'hud-msg ' + tone }, h('span', null, s), h('small')); this.msgEl.append(el); this.slips.push({ el, t: 3.6 + s.length * .045, key: s, n: 1 }); if (this.slips.length > 4) this.slips.shift()!.el.remove(); }
   say(text: T2): void { const s = L(this.api, text); txt(this.sayEl, s); show(this.sayEl, true); this.sayT = 2.2 + s.length * .055; if (this.cursor.anchor) this.setAnchor(...this.cursor.anchor); }
 }
+

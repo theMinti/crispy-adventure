@@ -25,7 +25,7 @@ export class Cursor {
     if (e.t === 'zhit') { this.hitT = e.kill ? .32 : .16; cls(this.el, 'kill', e.kill); }
     if (e.t === 'hurt') { // olayda yön yok: en yakın saldıran zombiye bak
       const p = this.api.sim.player; let bd = 4, a = NaN; for (const z of this.api.sim.zombies) { if (z.state === 'dead') continue; const d = Math.hypot(z.x - p.x, z.z - p.z) - (z.state === 'attack' ? 1.5 : 0); if (d < bd) { bd = d; a = Math.atan2(z.z - p.z, z.x - p.x); } }
-      const el = h('div', { class: 'hud-hurt' + (Number.isNaN(a) ? ' all' : '') }, svg('<path d="M-42 -100A108 108 0 0 1 42 -100L35 -84A91 91 0 0 0 -35 -84z" fill="currentColor" stroke="none"/>', '-120 -120 240 240', 'hud-hurt-s')); if (!Number.isNaN(a)) el.style.setProperty('--a', `${((a + Math.PI / 2 - this.yaw + Math.PI / 2) * 180 / Math.PI).toFixed(0)}deg`);
+      const el = h('div', { class: 'hud-hurt' + (Number.isNaN(a) ? ' all' : '') }, svg(Number.isNaN(a) ? '<circle r="100" stroke-width="7"/>' : '<path d="M-42 -100A108 108 0 0 1 42 -100L35 -84A91 91 0 0 0 -35 -84z" fill="currentColor" stroke="none"/>', '-120 -120 240 240', 'hud-hurt-s')); if (!Number.isNaN(a)) el.style.setProperty('--a', `${((a + Math.PI / 2 - this.yaw + Math.PI / 2) * 180 / Math.PI).toFixed(0)}deg`);
       if (this.anchor) { el.style.left = this.anchor[0] + 'px'; el.style.top = this.anchor[1] + 'px'; } if (this.hurts.length > 3) this.hurts.shift()!.el.remove(); this.hurtEl.append(el); this.hurts.push({ el, t: 1.1 });
     }
   }

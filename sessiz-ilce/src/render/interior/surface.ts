@@ -3,10 +3,10 @@ import * as THREE from 'three';
 import { uberMaterial } from '../shared/worldfx';
 
 const VERT_PARS = /* glsl */`
-attribute vec4 aLoc, aTex; varying vec4 vLoc; flat varying vec4 vTex; varying vec2 vInst; varying float vPaint;`;
+attribute vec4 aLoc, aTex; varying vec4 vLoc; flat varying vec4 vTex; varying vec2 vInst; varying float vPaint; varying vec3 vLn;`;
 // Örnek rengi: rgb = boya, a = tohum + (açıksa 1). Köşe rengi karekök kodlu.
 const VERT = /* glsl */`
-vLoc = vec4(aLoc.xyz * 4., aLoc.w); vTex = vec4(aTex.x, aTex.yzw * aTex.yzw * (2.55 / 65025.)); vPaint = aMat.w; vInst = vec2(0., .5);
+vLoc = vec4(aLoc.xyz * 4., aLoc.w); vTex = vec4(aTex.x, aTex.yzw * aTex.yzw * (2.55 / 65025.)); vPaint = aMat.w; vLn = normal; /* model ekseninde: dünya normali dönük eşyada yanlış yüzü seçer */ vInst = vec2(0., .5);
 #ifdef USE_BATCHING_COLOR
 { vec4 bc = getBatchingColor(getIndirectIndex(gl_DrawID)); vInst = vec2(step(1., bc.a), fract(bc.a)); vColor = vec4(color.rgb * color.rgb * mix(vec3(1.), bc.rgb, step(.5, aMat.w)), 1.); }
 #endif`;
@@ -34,7 +34,7 @@ vec3 siWood(vec3 L, float sd, vec3 col, float px, out float grain){
 }`;
 
 const FRAG_PARS = /* glsl */`
-varying vec4 vLoc; flat varying vec4 vTex; varying vec2 vInst; varying float vPaint; uniform sampler2D uAtlas;
+varying vec4 vLoc; flat varying vec4 vTex; varying vec2 vInst; varying float vPaint; varying vec3 vLn; uniform sampler2D uAtlas;
 float siMed(vec3 e){ return max(min(e.x, e.y), min(max(e.x, e.y), e.z)); }
 vec4 siAtlas(vec3 L, vec3 H, float cell){ // en ince eksen atılır; uzun eksen = desen boyu
   vec2 a = H.y <= min(H.x, H.z) ? vec2(L.z / H.z, L.x / H.x) : H.x <= H.z ? -vec2(L.z / H.z, L.y / H.y) : vec2(L.x / H.x, L.y / H.y);
@@ -58,21 +58,21 @@ const FRAG = /* glsl */`
     col = mix(col, col * vec3(.74, .55, .38), halo * .55); col = mix(col, rust, chip); siRough = mix(siRough, .95, chip); siMetal *= 1. - chip; col = mix(col, col * 1.12 + .01, wear * (1. - chip) * .5); }
   else if (ty == 3) { float rs = smoothstep(.5, .68, nA.r * .5 + nB.r * .5 + (is - .5) * .1); float br = texture2D(uNoise, vec2(L.x * .4 + L.z * .4 + sd, L.y * 9.)).g; col *= .82 + .36 * br; col = mix(col, rust, rs * .8); siRough = mix(siRough, .95, rs); siMetal *= 1. - rs * .85; col = mix(col, col * 1.5 + .02, wear * (1. - rs) * .6); }
   else if (ty == 4) { // dokuma: çözgü/atkı üst-alt geçişi, tüylenme, solma (bu proje için)
-    vec2 t = (abs(vWn.y) > .6 ? L.xz : abs(vWn.x) > abs(vWn.z) ? L.zy : L.xy) * 125.; vec2 c = floor(t), f = fract(t) - .5; float ov = mod(c.x + c.y, 2.); float th = ov > .5 ? cos(f.y * 3.1) * (.75 + .25 * cos(f.x * 3.1)) : cos(f.x * 3.1) * (.75 + .25 * cos(f.y * 3.1));
+    vec2 t = (abs(vWn.y) > .6 ? L.xz : abs(vLn.x) > abs(vLn.z) ? L.zy : L.xy) * 125.; vec2 c = floor(t), f = fract(t) - .5; float ov = mod(c.x + c.y, 2.); float th = ov > .5 ? cos(f.y * 3.1) * (.75 + .25 * cos(f.x * 3.1)) : cos(f.x * 3.1) * (.75 + .25 * cos(f.y * 3.1));
     col *= mix(.62 + .55 * th + .1 * ov, .97, clamp(px * 90., 0., 1.)); col *= .8 + .42 * nA.r; col = mix(col, vec3(dot(col, vec3(.35))) * vec3(1.1, 1.02, .9), up * .25 * nA.g); float stn = smoothstep(.62, .66, nA.r * .75 + nB.r * .25 + is * .03); col *= 1. - vec3(.35, .42, .5) * stn; dust = .25; siRough = .97; }
   else if (ty == 5) { vec4 a = siAtlas(L, H, sd); if (sd > .74 && sd < .87 && a.a < .45) discard; col *= a.rgb; col *= .74 + .5 * nA.r; col = mix(col, vec3(dot(col, vec3(.33))) * vec3(1.12, 1., .84), .25 * nB.r); float stn = smoothstep(.63, .67, nA.r * .8 + nB.g * .2); if (sd < .85) col *= 1. - vec3(.3, .38, .45) * stn; dust = .2; }
   else if (ty == 6) { float tape = max(step(abs(L.z), .03) * step(.02, H.z - .06), 0.); float seam = up * (1. - smoothstep(.002, .004 + px, abs(L.x))); float damp = smoothstep(.12, .0, vWfx.y + (nB.r - .5) * .16);
     col *= .9 + .12 * sin(L.y * 420.) * clamp(1. - px * 260., 0., 1.); col *= .82 + .35 * nA.r; col = mix(col, col * 1.35 + .03, tape * .6 * step(.12, H.y)); siRough = mix(siRough, .35, tape * .6 * step(.12, H.y)); col *= 1. - .5 * seam; col *= 1. - vec3(.35, .4, .45) * damp; col = mix(col, col * 1.3, wear * .35); }
   else if (ty == 7) { float dr = texture2D(uNoise, vec2((L.x + L.z) * 1.6 + is, vWfx.y * .09)).g; float gr2 = smoothstep(.5, .8, nA.r * .6 + dr * .5) ; col *= 1. - vec3(.22, .36, .55) * gr2; col *= 1. - vec3(.3, .4, .5) * smoothstep(.3, 0., vWfx.y + (nB.r - .5) * .2) * .6; float cr = abs(nA.r - .52); col *= 1. - .5 * (1. - smoothstep(.0, .004 + px * .3, cr)) * step(.6, nB.b); siRough = mix(siRough, .8, gr2); }
-  else if (ty == 8) { vec2 b = up > .5 ? L.xz : vec2(abs(vWn.x) > abs(vWn.z) ? L.z : L.x, L.y); b /= vec2(.24, .085); b.x += .5 * mod(floor(b.y), 2.); vec2 c = floor(b), f = abs(fract(b) - .5); float n = texture2D(uNoise, c * .137 + .05).a; float mo = smoothstep(.44, .47, f.x + (nB.g - .5) * .05) + smoothstep(.40, .46, f.y + (nB.g - .5) * .05); col *= .72 + .55 * n; col = mix(col, vec3(.21, .19, .165) * (.7 + .6 * nB.r), clamp(mo, 0., 1.) * clamp(1.3 - px * 14., .2, 1.)); col *= .8 + .4 * nA.r; }
+  else if (ty == 8) { vec2 b = up > .5 ? L.xz : vec2(abs(vLn.x) > abs(vLn.z) ? L.z : L.x, L.y); b /= vec2(.24, .085); b.x += .5 * mod(floor(b.y), 2.); vec2 c = floor(b), f = abs(fract(b) - .5); float n = texture2D(uNoise, c * .137 + .05).a; float mo = smoothstep(.44, .47, f.x + (nB.g - .5) * .05) + smoothstep(.40, .46, f.y + (nB.g - .5) * .05); col *= .72 + .55 * n; col = mix(col, vec3(.21, .19, .165) * (.7 + .6 * nB.r), clamp(mo, 0., 1.) * clamp(1.3 - px * 14., .2, 1.)); col *= .8 + .4 * nA.r; }
   else if (ty == 9) { float s = texture2D(uNoise, vec2(L.x * .7 + sd, (L.y + L.z) * 7.)).g, s2 = texture2D(uNoise, vec2(L.y * 5. + L.z * 6., L.x * .9 + sd)).r; col *= .45 + .95 * s * s2 * 1.6; }
   else if (ty == 10) { // markasız ambalaj: renk bandı, açık etiket, sahte yazı satırları
-    float bV = L.y / max(H.y, .01), bH = (abs(vWn.x) > abs(vWn.z) ? L.z / max(H.z, .01) : L.x / max(H.x, .01)); if (H.x < .001) bH = 0.; float k = fract(sd * 7.3), side = 1. - up; vec3 alt = mix(vec3(.62, .58, .48), col.gbr * .8, step(.55, k)); float aa = px / max(H.y, .02);
+    float bV = L.y / max(H.y, .01), bH = (abs(vLn.x) > abs(vLn.z) ? L.z / max(H.z, .01) : L.x / max(H.x, .01)); if (H.x < .001) bH = 0.; float k = fract(sd * 7.3), side = 1. - up; vec3 alt = mix(vec3(.62, .58, .48), col.gbr * .8, step(.55, k)); float aa = px / max(H.y, .02);
     float band = smoothstep(-aa, aa, bV - mix(-.1, .35, k)) * smoothstep(-aa, aa, mix(.55, .82, k) - bV); col = mix(col, alt, band * side * .85); float tx = step(.45, fract(bH * 4.3 + sd * 9.)) * step(abs(bH), .7) * step(.5, fract(bV * 4.)) * step(bV, -.15) * step(-.8, bV); col = mix(col, alt, tx * side * .55 * clamp(1. - aa * 5., 0., 1.)); col *= .84 + .3 * nB.r; }
-  else if (ty == 11) { vec2 b = up > .5 ? L.xz : vec2(abs(vWn.x) > abs(vWn.z) ? L.z : L.x, L.y); b /= .11; vec2 f = abs(fract(b) - .5); float n = texture2D(uNoise, floor(b) * .173 + .03).a; float g = smoothstep(.45, .47 + px * 3., max(f.x, f.y)); col *= .86 + .2 * n; col *= n > .94 ? .6 : 1.; col = mix(col, vec3(.16, .14, .115), g * .75); col *= 1. - vec3(.2, .3, .42) * smoothstep(.48, .75, nA.r); siRough = mix(siRough, .9, g); }
+  else if (ty == 11) { vec2 b = up > .5 ? L.xz : vec2(abs(vLn.x) > abs(vLn.z) ? L.z : L.x, L.y); b /= .11; vec2 f = abs(fract(b) - .5); float n = texture2D(uNoise, floor(b) * .173 + .03).a; float g = smoothstep(.45, .47 + px * 3., max(f.x, f.y)); col *= .86 + .2 * n; col *= n > .94 ? .6 : 1.; col = mix(col, vec3(.16, .14, .115), g * .75); col *= 1. - vec3(.2, .3, .42) * smoothstep(.48, .75, nA.r); siRough = mix(siRough, .9, g); }
   else if (ty == 12) { col *= .75 + .5 * nB.r; col = mix(col, vec3(.16, .13, .1), .35 * nA.r); }
   else col = mix(col, col * 1.15, wear * .5);
-  col = mix(col, vec3(.235, .215, .18), up * dust * smoothstep(.36, .7, nA.r * .55 + nB.r * .45) * .75); siRough = mix(siRough, .95, up * dust * .6); // toz
+  col = mix(col, vec3(.235, .215, .18), up * dust * smoothstep(.36, .7, nA.r * .55 + nB.r * .45) * .58); siRough = mix(siRough, .95, up * dust * .6); // toz
   diffuseColor = vec4(col, 1.); siEmis *= vInst.x;
 }`;
 

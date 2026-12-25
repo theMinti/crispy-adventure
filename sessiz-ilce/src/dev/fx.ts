@@ -1,4 +1,4 @@
-// Efekt tezgâhı. ?s=shot|sup|shotgun|blood|kill|fire|boom|molotov|glass|break|weld|build|chop|burn|camp|smoke|breath|throw|water|idle  &age= olaydan sonra sn  &t= toplam sn  &snow &wet
+// Efekt tezgâhı. ?s=shot|sup|shotgun|blood|kill|fire|boom|molotov|glass|break|weld|build|chop|burn|camp|smoke|breath|throw|step|trail|corpse|impact|atlas|idle  &age= olaydan sonra sn  &t= toplam sn  &snow &wet
 import * as THREE from 'three';
 import { harness } from './harness'; import { mockSim, mockZombie } from './mock'; import { env, type RenderModule } from '../render/shared/env'; import { GeoBuilder } from '../render/shared/geo'; import { uberMaterial } from '../render/shared/worldfx'; import type { SimEvent } from '../core/types'; import { Fx } from '../render/fx';
 const q = new URLSearchParams(location.search), s = q.get('s') ?? 'idle', T = +(q.get('t') ?? .5), at = Math.max(0, T - +(q.get('age') ?? .05)), P = { x: +(q.get('x') ?? 31), z: +(q.get('z') ?? 38) };
@@ -23,6 +23,7 @@ switch (s) {
   case 'camp': sim.world.props.find(p => p.kind === 'b_campfire')!.on = true; g.set({ c: 0x4a3626 }); for (let i = 0; i < 5; i++) g.cyl(.05, .06, .7, 6, 30.5, .12, 45.5, { rz: 1.35, ry: i * 1.26 }); man(31.6, 45.2, 0x3a4450); break;
   case 'smoke': once({ t: 'throw', x0: 31, z0: 38, x1: 35, z1: 37, dur: .6, k: 'smoke_can' }); break; case 'throw': once({ t: 'throw', x0: 31, z0: 38, x1: 38, z1: 37, dur: .9, k: 'molotov' }); break;
   case 'corpse': { for (let i = 0; i < 3; i++) { const z = mockZombie(40 + i, 32 + i * 2.2, 37.4 + i * .7, 'dead'); z.yaw = i; z.deadT = -60; sim.zombies.push(z); g.push(z.x, 0, z.z, -i).box(1.7, .22, .5, 0, .12, 0, { c: 0x4c5236 }).pop(); } break; }
+  case 'step': every = .15; break;
   case 'breath': break;
 }
 if (s === 'molotov' || s === 'fire') { const step = sim.step.bind(sim); sim.step = dt => { step(dt); if (sim.time.t >= at && !sim.fires.length) for (let j = 0; j < 14; j++) { const a = j * 2.4, d = Math.sqrt((j + .5) / 14) * 3; sim.fires.push({ x: 34 + Math.cos(a) * d, z: 38 + Math.sin(a) * d, r: .5 + (j * 7 % 5) * .1, t: 10 }); } }; }
@@ -31,5 +32,5 @@ const fx = new Fx(); let done = false, acc = 0; const stage: RenderModule = { in
 const mats = ['wall', 'wall', 'wood', 'metal', 'glass', 'wall'] as const; let k = 0;
 function atlas(): void { const i0 = fx.init.bind(fx); fx.init = (a, b) => { i0(a, b); const kd = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 2, 3, 4, 5]; for (let i = 0; i < 32; i++) (fx as any).e.marks.add(kd[i], i, 29 + (i % 8) * 1.15, .02, 36 + (i >> 3) * 1.15, 0, 0, 0, .55, -(+(q.get('old') ?? 6))); }; }
 void harness({ modules: [stage, fx], sim, dist: 16, look: [P.x + (s === 'camp' ? 0 : 2), .6, P.z], events: (t, dt) => {
-  if (every) { acc += dt; const o: SimEvent[] = []; while (acc > every) { acc -= every; if (s === 'weld') o.push({ t: 'build', x: 33, z: 38, k: 'weld' }); else { o.push({ t: 'shot', x: 24 + (k % 6) * .8 - 2, z: 33, y: 1.4, yaw: -Math.PI / 2, cal: '762x51', sup: false, barrel: 450, plat: 'g3', hits: [{ x: 24 + (k % 6) * .8 - 2, z: 29, y: 1.1 + (k % 4) * .25, mat: mats[k % 6] }] }); k++; } } return o; }
+  if (every) { acc += dt; const o: SimEvent[] = []; while (acc > every) { acc -= every; if (s === 'weld') o.push({ t: 'build', x: 33, z: 38, k: 'weld' }); else if (s === 'step') { o.push({ t: 'step', x: 31 + (k % 12) * .5, z: 38, surf: (['dirt', 'water', 'snow', 'gravel'] as const)[k >> 2 & 3], run: true, crouch: false, who: 0 }); k++; } else { o.push({ t: 'shot', x: 24 + (k % 6) * .8 - 2, z: 33, y: 1.4, yaw: -Math.PI / 2, cal: '762x51', sup: false, barrel: 450, plat: 'g3', hits: [{ x: 24 + (k % 6) * .8 - 2, z: 29, y: 1.1 + (k % 4) * .25, mat: mats[k % 6] }] }); k++; } } return o; }
   if (!done && t >= at) { done = true; return evs; } if (!q.has('still') && done && t % 4 < dt) return evs; return []; } }).then(h => { (window as any).__fx = fx; (window as any).__h = h; });

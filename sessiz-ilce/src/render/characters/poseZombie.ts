@@ -2,7 +2,7 @@
 import type { ZKind, ZState } from '../../core/types';
 import { hash } from '../../core/rng';
 import { ANK, B, P, V, at } from './rig';
-import { K, PI, TAU, arm, cl, cos, fr, foot, gait, liftGround, mix, n1, reach, reset, s, sin, solveBody, ss, wrist } from './pose';
+import { K, PI, TAU, arm, cl, cos, fr, foot, gait, liftGround, mix, n1, reach, reset, restHands, s, sin, solveBody, ss, wrist } from './pose';
 
 /** Kişilik */
 export interface ZStyle { drag: number /*-1 sol, +1 sağ ayak sürür, 0..*/; dragK: number; lean: number; roll: number; hroll: number; hpt: number; hyw: number; af: [number, number]; ao: [number, number]; ae: [number, number]; reachK: [number, number]; twist: number; tw: number; jaw: number; wide: number; death: number; mir: number; k: number }
@@ -72,7 +72,7 @@ function lieDown(v: number, u: number, limp: boolean): void {
   else { const kn = v === 3 ? K(u, [0, 0, 0.4, 1, 0.55, 1, 1, 0]) : 0; s.py = mix(mix(S.py, 0.5, a), 0.12, b); s.px = mix(-0.05 * kn, 0.35, b); s.ppt = mix(-0.15 * a, -PI / 2 + 0.05, b); s.spt = mix(-0.2 * kn, 0.02, b); s.cpt = mix(-0.35 * a, 0.03, b); s.hpt = mix(-0.5 * a, 0.25, b); s.hyw = (h(1) < 0.5 ? 1 : -1) * 1.0 * b; s.rx = mix(mix(S.rx, -0.42, a), -0.42, b); s.lx = mix(mix(S.lx, -0.38, a), -0.36 + 0.2 * h(6), b); s.rz = mix(S.rz, 0.14 + 0.13 * h(7), b); s.lz = mix(S.lz, -0.15 - 0.16 * h(8), b); s.ry = s.ly = mix(ANK, 0.08, b); s.rpt = s.lpt = mix(-1.2 * a, -2.7, b); s.rkx = s.lkx = mix(1, 0, b); s.rky = s.lky = -b; s.rkz = 0.8; s.lkz = -0.8; }
   void stand; solveBody(); const back = v === 0, side = v === 2;
   for (const sd of [1, -1]) { const i = sd > 0 ? 10 : 11, r = h(i), fl = Math.sin(PI * cl(u * 1.2)) * 0.8; if (back) arm(sd, mix(0.4, -0.02, b) + fl * 0.8, mix(0.3, 0.35 + 1.0 * r, b), mix(0, 0.5 * (r - 0.5), b), mix(0.5, 0.25 + 0.9 * h(i + 3), b) + tw); else if (side) arm(sd, mix(0.3, 0.9 + 0.5 * r, b), 0.1 * (1 - b), 0, mix(0.5, 0.7 + 0.7 * r, b)); else arm(sd, mix(0.6, r > 0.5 ? 0.1 : 2.4, b), mix(0.2, 0.35 + 0.3 * r, b), 0, mix(0.5, 0.35 + 0.5 * h(i + 3), b)); wrist(sd, 0.25, 0, 0, 0.35 + 0.4 * r); }
-  if (u > 0.3) { for (const sd of [1, -1]) { const H = sd > 0 ? B.rHand : B.lHand, e = H * 3; if (P[e + 1] < 0.035) reach(sd, P[e], 0.04, P[e + 2], back ? -0.2 : -0.3, back ? -0.3 : 0.5, 0.7 * sd, 0.1, 0.4); } liftGround(); }
+  if (u > 0.3) { for (const sd of [1, -1]) { const H = sd > 0 ? B.rHand : B.lHand, e = H * 3; if (P[e + 1] < 0.035) reach(sd, P[e], 0.04, P[e + 2], back ? -0.2 : -0.3, back ? -0.3 : 0.5, 0.7 * sd, 0.1, 0.4); } liftGround(); restHands(ss(0.6, 1, u)); }
 }
 function getUp(u: number): void { // yüzüstü → eller ve dizler → ayağa
   const a = ss(0, 0.4, u), b = ss(0.4, 1, u), z = Z.st; walkLegs(0); torsoLean(z.lean); const Sx = s.rx, Lx = s.lx, Sy = s.py; s.habs = false; s.py = mix(mix(0.16, 0.46, a), Sy, b); s.px = mix(0.1, 0, b); s.ppt = mix(mix(-1.5, -1.05, a), s.ppt, b); s.spt = mix(-0.25 * a, s.spt, b); s.cpt = mix(0.1, s.cpt, b); s.hpt = mix(0.4, z.hpt, b); s.hrl = z.hroll; s.rx = mix(mix(-0.8, -0.35, a), Sx, b); s.lx = mix(mix(-0.8, 0.12, ss(0.3, 0.6, u)), Lx, b); s.ry = mix(0.13, ANK, b); s.ly = mix(0.13, ANK, ss(0.3, 0.6, u)); s.rpt = mix(-1.6, 0, b); s.lpt = mix(-1.6, 0, ss(0.3, 0.6, u)); s.rky = mix(-1, 0, b); s.lky = mix(-0.6, 0, b); solveBody(); const y = P[B.chest * 3 + 1]; for (const sd of [1, -1]) { const g = 1 - ss(0.35, 0.75, u); reach(sd, mix(0.35, P[B.chest * 3] + 0.5, 1), Math.max(0.05, mix(y - 0.5, 0.05, g)), 0.24 * sd, -0.4, 0.2, 0.8 * sd, -0.9 * g, 0.3); }

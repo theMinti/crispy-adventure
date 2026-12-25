@@ -103,3 +103,5 @@ export function regrip(): void { if (hold.left) grip(-1, hold.lx, hold.ly, hold.
 const LOW: [number, number][] = [[B.head, 0.09], [B.chest, 0.12], [B.pelvis, 0.11], [B.rFore, 0.045], [B.lFore, 0.045], [B.rHand, 0.03], [B.lHand, 0.03], [B.rShin, 0.06], [B.lShin, 0.06], [B.rFoot, 0.05], [B.lFoot, 0.05]];
 export function liftGround(y0 = 0): void { let m = 0; for (const [b, r] of LOW) m = Math.max(m, y0 + r - P[b * 3 + 1]); if (m > 0) for (let b = 0; b < NB + 1; b++) P[b * 3 + 1] += m; }
 export const JZ = HIP_Z; void BIND;
+/** Yerde yatarken havada kalan elleri zemine indir. k: ağırlık */
+export function restHands(k: number, y = 0.045): void { for (const sd of [1, -1]) { const H = sd > 0 ? B.rHand : B.lHand, S = sd > 0 ? B.rArm : B.lArm, e = H * 3, h = P[e + 1]; if (h > y + 0.02) { const dx = P[e] - P[S * 3], dz = P[e + 2] - P[S * 3 + 2], l = Math.hypot(dx, dz) || 1, m = Math.max(1, 0.34 / l); reach(sd, P[S * 3] + dx * mix(1, m, k), mix(h, y, k), P[S * 3 + 2] + dz * mix(1, m, k), 0, 0.15, 0.9 * sd, 0.1, 0.5); } } }

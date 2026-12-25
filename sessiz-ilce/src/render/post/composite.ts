@@ -87,7 +87,7 @@ void main(){
   if (uWoozy > .001) { uv = .5 + c * (1. - .034 * uWoozy); uv += uWoozy * .0085 * vec2(sin(c.y * 3.4 + uT * .71) + .5 * sin(c.y * 7.9 - uT * 1.13), cos(c.x * 2.9 + uT * .53) + .5 * cos(c.x * 6.7 + uT * .91)); }
   uv -= c * uPain * .022 * r * r; vec3 dr = vec3(0.); if (uLens > .01) { dr = lensDrops(vUv); uv -= dr.xy * dr.z * .021; }
   // --- örnekleme: netken keskin, bulanıkken disk; kenarda renk sapması
-  float bl = sat(uTired * (.30 + .70 * smoothstep(.15, .9, r)) + uPanic * .9 * smoothstep(.42, 1., r) + uPain * .5 * r + uDead * .8 + uWoozy * .25 * smoothstep(.3, 1., r)); vec3 col = S(uv);
+  float bl = sat(uTired * (.08 + .40 * smoothstep(.15, .9, r)) + uPanic * .9 * smoothstep(.42, 1., r) + uPain * .5 * r + uDead * .8 + uWoozy * .25 * smoothstep(.3, 1., r)); vec3 col = S(uv);
   if (bl > .02) { float k = 1.; vec2 a = vec2(.0085 * bl, 0.); for (int i = 1; i <= 10; i++) { a = mat2(-.7373688, .6754902, -.6754902, -.7373688) * a; vec2 o = a * sqrt((float(i) - .35) / 10.); col += min(S(uv + vec2(o.x / uAspect, o.y)), vec3(12.)); k += 1.; } col /= k; }
 #ifdef SHARPEN
   else col = sharp(uv, col);
@@ -103,7 +103,7 @@ void main(){
   // --- derece (sahne-doğrusal)
   col *= uWb; float l = lumi(col); col = mix(col, l * vec3(.66, .86, 1.20), uNight * (1. - smoothstep(.01, .20, l)) * (1. - .75 * sat((col.r - col.b) / max(l, 1e-4) - .1)));   // Purkinje: karanlıkta göz mavileşir
   col += uNight * vec3(.0030, .0042, .0062) * (1. - smoothstep(0., .06, l));                                             // siyahı çamurlaştırmadan silueti okutan taban
-  float ds = sat(.62 * uHurt * (.55 + .45 * r) + .45 * uPale + .35 * uCrit + .92 * uDead + .30 * uPanic * smoothstep(.3, 1., r) + .30 * uInfect); col = mix(col, vec3(lumi(col)) * vec3(1.02, 1., .98), ds);
+  float ds = sat(.48 * uHurt * (.55 + .45 * r) + .45 * uPale + .35 * uCrit + .92 * uDead + .30 * uPanic * smoothstep(.3, 1., r) + .30 * uInfect); col = mix(col, vec3(lumi(col)) * vec3(1.02, 1., .98), ds);
   col = tone(col, uSlope, uOffset, uPower, uSat);
   // --- ton ayrımı: gölge soğuk, ışık sıcak; parlaklık korunur
   l = lumi(col); float sh = (1. - l) * (1. - l) * smoothstep(0., .14, l), hi = l * l * (1. - .4 * l); col += (uShadowTint - lumi(uShadowTint)) * sh * uSplit + (uHighTint - lumi(uHighTint)) * hi * uSplit; col = (col - uBlack) / (1. - uBlack);
@@ -112,11 +112,11 @@ void main(){
   // --- durum örtüleri (damar dokusu tek örnek)
   float st = uHurt + uInfect + uBleed + uPain; if (st > .004) {
     vec4 V = texture2D(tVein, vUv); float e = V.b, h = uHurt * (.92 + .08 * uBeat), m = smoothstep(1.04 - h * .62, 1.28 - h * .42, e + .10 * uBeat * uHurt);
-    col *= mix(vec3(1.), vec3(.60, .30, .27), m * (.75 + .25 * uBeat)); float v = max(V.r, V.g * .6) * smoothstep(1.02 - h * .66, 1.16 - h * .46, e + .04 * uBeat); col = mix(col, vec3(.085, .008, .009) + col * .10, sat(v * .88));
+    col *= mix(vec3(1.), vec3(.68, .37, .33), m * (.75 + .25 * uBeat) * (1. - .45 * uNight)); float v = max(V.r, V.g * .6) * smoothstep(1.02 - h * .66, 1.16 - h * .46, e + .04 * uBeat); col = mix(col, vec3(.085, .008, .009) + col * .22, sat(v * .84));
     float g = uInfect, iv = max(V.a, V.g * .35) * smoothstep(1.02 - g * .64, 1.16 - g * .44, e + .03 * sin(uT * .8)); l = lumi(col); col = mix(col, vec3(l) * vec3(.90, 1.02, .80), g * .45 * smoothstep(.1, 1., e)); col = mix(col, vec3(.125, .135, .095) + col * .30, sat(iv * .66));   // yeşil-gri enfeksiyon ağı
     float red = sat(uBleed * .55 * (.75 + .25 * uBeat) + uPain * .75) * smoothstep(.55, 1.1, e + .15 * V.g); col = mix(col, col * vec3(.62, .19, .17) + vec3(.035, .0, .0), red); }
   col *= 1. - uPanic * (.70 + .14 * uBeat) * smoothstep(.34, 1.0, r); col *= 1. - uCrit * .35 * smoothstep(.2, 1., r);
-  if (uLid > .002) { float open = (.62 - uLid * .62) * (1. - .42 * c.x * c.x * 4. * min(1., uLid * 1.8)), d = abs(c.y + .02) - open; col *= 1. - smoothstep(-.05 - .12 * uLid, .035, d) * .96 * min(1., uLid * 5.); }      // göz kapağı
+  if (uLid > .002) { float open = (.62 - uLid * .62) * (1. - .42 * c.x * c.x * 4. * min(1., uLid * 1.8)), d = abs(c.y + .02) - open; col *= 1. - smoothstep(-.05 - .12 * uLid, .035, d) * .86 * min(1., uLid * 5.); }      // göz kapağı
   if (uDead > .001) col *= 1. - sat(uDead * 1.05) * smoothstep(1.05 - uDead * .95, 1.25 - uDead * .55, r + .18) * .94;
   // --- film greni. Parlaklık tepkisi: glsl-film-grain https://github.com/mattdesl/glsl-film-grain (Matt DesLauriers, MIT) örneğindeki "parlakta azalan gren"; gürültü olarak simplex yerine iki ölçekli hash.
   l = lumi(sat(col)); float fr = floor(uT * 24.), n = hash12(gl_FragCoord.xy + fr * 13.7) * .62 + hash12(floor(gl_FragCoord.xy * .5) + fr * 7.3) * .38 - .5, resp = smoothstep(.05, .7, l); col += n * (uGrain * (1. - .72 * resp * resp) * (.35 + .65 * smoothstep(0., .12, l)) + .004);

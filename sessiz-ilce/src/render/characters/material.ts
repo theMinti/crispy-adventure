@@ -48,7 +48,7 @@ float chN(vec2 u){ return texture2D(uNoise, u).r; }
 float chE(vec2 p, vec2 c, vec2 r){ p = (p - c) / r; return dot(p, p); }
 /* yüzey yüksekliği: kumaş kıvrımı (eklemlerde yoğun), deri gözeneği */
 float chH(vec3 p, float cloth, float soft){ float a = atan(p.z, p.x + .02); float jn = exp(-pow((p.y - 1.14) / .09, 2.)) * step(.14, abs(p.z)) + exp(-pow((p.y - .5) / .1, 2.)) + .8 * smoothstep(.26, .1, p.y) + .5 * exp(-pow((p.y - 1.0) / .07, 2.));
-  float n = texture2D(uNoise, vec2(p.x + p.z * .8, p.y * 1.9) * 1.15).r, m = texture2D(uNoise, vec2(p.z - p.x * .7, p.y * 2.6 + p.x) * 2.1 + .4).r; return cloth * ((n - .5) * .012 + (m - .5) * .009 * (.35 + jn) + .0022 * jn * sin(p.y * 190. + m * 9. + a)) * soft; }`;
+  float n = texture2D(uNoise, vec2(p.x + p.z * .8, p.y * 1.9) * 1.15).r, m = texture2D(uNoise, vec2(p.z - p.x * .7, p.y * 2.6 + p.x) * 2.1 + .4).r; return cloth * ((n - .5) * .012 + (m - .5) * .009 * (.35 + jn) + .001 * jn * sin(p.y * 150. + m * 14. + a * 2.)) * soft; }`;
 const COLOR = /* glsl */`
 { gMisc = chT(${BASE + 1}); gSurf = chT(${BASE + 3}); gFace = chT(${BASE + 5}); gCls = int(vMat.w * 255. / 20. + .5); float zom = 1. - gFace.w; vec3 p = vObj; float sd = gSurf.y;
   if (gMisc.y < .985 && gMisc.y < siDither(gl_FragCoord.xy) * .97 + .015) discard;
@@ -56,17 +56,17 @@ const COLOR = /* glsl */`
   vec4 tn = gCls > 0 ? chT(${TINT} + gCls) : vec4(1., 1., 1., gSurf.z * .5); gSkin = gCls == 1 ? 1. : 0.; gCloth = gCls >= 3 && siRough > .5 ? 1. : 0.;
   vec3 skin = chT(${TINT + 1}).rgb, hc = chT(${TINT + 2}).rgb; float rot = gSurf.x;
   /* yırtık giysi: altından ten görünür */
-  if (zom > .5 && gCls >= 3 && gCls != 8 && gCls != 7) { float tr = n1_ * .62 + n2_ * .38, th = mix(.79, .655, rot) + (gCls == 5 ? .04 : 0.); if (tr > th) { gSkin = 1.; gCloth = 0.; tn = vec4(skin, tn.a); diffuseColor.rgb = vec3(.8); siRough = .6; } else diffuseColor.rgb *= 1. - .45 * smoothstep(th - .05, th, tr); }
+  if (zom > .5 && gCls >= 3 && gCls != 8 && gCls != 7) { float tr = n1_ * .62 + texture2D(uNoise, vec2(p.z - p.x, p.y) * .95 + sd * 1.7).g * .38, th = mix(.79, .655, rot) + (gCls == 5 ? .04 : 0.); if (tr > th) { gSkin = 1.; gCloth = 0.; tn = vec4(skin, tn.a); diffuseColor.rgb = vec3(.8); siRough = .6; } else diffuseColor.rgb *= 1. - .45 * smoothstep(th - .05, th, tr); }
   diffuseColor.rgb *= tn.rgb;
   if (gSkin > .5) {
     float hd = smoothstep(1.49, 1.51, p.y) * step(abs(p.z), .1); vec3 c = diffuseColor.rgb;
     c *= mix(vec3(1.), vec3(1.12, .9, .86), smoothstep(.45, .75, n2_) * .35 * (1. - rot)); c = mix(c, c * vec3(1.14, .82, .78), hd * .4 * (1. - rot) * (exp(-chE(vec2(abs(p.z), p.y), vec2(.045, 1.6), vec2(.022, .017))) + exp(-chE(p.zy, vec2(0., 1.596), vec2(.014, .012)))));
     /* çürük: gri yeşil leke, mor damar */
-    vec3 dead = mix(vec3(.30, .325, .235), vec3(.36, .30, .27), n1_) * (.55 + .9 * dot(skin, vec3(.3, .5, .2))); c = mix(c, dead, rot * .72); c *= mix(1., .62 + .6 * n2_, rot); float vein = smoothstep(.1, .0, abs(vo - .46)); c = mix(c, vec3(.13, .075, .12), rot * .38 * vein * smoothstep(.35, .7, n1_));
+    vec3 dead = mix(vec3(.30, .325, .235), vec3(.36, .30, .27), n1_) * (.55 + .9 * dot(skin, vec3(.3, .5, .2))); c = mix(c, dead, rot * .88); c *= mix(1., .62 + .6 * n2_, rot); float vein = smoothstep(.1, .0, abs(vo - .46)); c = mix(c, vec3(.13, .075, .12), rot * .38 * vein * smoothstep(.35, .7, n1_));
     if (hd > .5) { float fr = smoothstep(.02, .05, p.x), az = abs(p.z); vec2 q = vec2(az, p.y);
       /* saç altı ve kirli sakal */
       float cap = smoothstep(-.008, .01, p.y - mix(mix(1.708, 1.64, smoothstep(.05, .075, az)), 1.575, smoothstep(.02, -.045, p.x))); c = mix(c, hc * .8, cap * .72);
-      float brd = smoothstep(1.6, 1.578, p.y + az * -.25) * smoothstep(-.03, .015, p.x) * smoothstep(1.505, 1.515, p.y); c = mix(c, mix(c * .55, hc, .45), clamp(gFace.z, 0., 1.) * brd * (.45 + .5 * n2_) * smoothstep(.8, 1.4, chE(p.zy, vec2(0., 1.5665), vec2(.026, .009)) + .2));
+      float brd = smoothstep(1.618, 1.56, p.y + az * -.25) * smoothstep(-.03, .015, p.x) * smoothstep(1.505, 1.515, p.y); c = mix(c, mix(c * .5, hc, .5), clamp(gFace.z, 0., 1.) * brd * (.3 + .5 * n2_) * smoothstep(.8, 1.4, chE(p.zy, vec2(0., 1.5665), vec2(.026, .009)) + .2));
       /* göz: akı, iris, kapak çizgisi, çukur gölgesi */
       float sock = exp(-chE(q, vec2(.031, 1.636), vec2(.021, .0135)) * .8) * fr; c *= 1. - sock * mix(.22, .68, rot);
       float op = gFace.y; vec2 ec = vec2(.0315, 1.6365); float ey = chE(q, ec, vec2(.0142, .0066 * max(op, .06))), aa = max(fwidth(ey), .02); float lid = smoothstep(2.3, 1.1, ey) * fr; c *= 1. - .45 * lid;
@@ -78,7 +78,7 @@ const COLOR = /* glsl */`
     if (p.y < .82 && p.y > .69 && abs(p.z) > .14) c *= .86 + .2 * n2_; /* el */
     diffuseColor.rgb = c;
   } else if (gCls == 2) { float st = texture2D(uNoise, vec2(atan(p.z, p.x + .02) * 1.9 + p.y * .8, p.y * .55)).g; diffuseColor.rgb *= .62 + .85 * st; siRough = mix(siRough, .85, rot); }
-  if (gCloth > .5) { /* dokuma: yalnız yakında */ vec2 w = vec2(atan(p.z, p.x + .02) * 62., p.y * 420.); if (abs(p.z) > .13) w.x = (p.x + p.z) * 420.; float fw = max(fwidth(w.x), fwidth(w.y)), vis = 1. - smoothstep(1.2, 3., fw), tw = sin(w.x + w.y) * .5 + .5; diffuseColor.rgb *= 1. + (tw - .5) * .22 * vis; diffuseColor.rgb *= .84 + .34 * n1_; }
+  if (gCloth > .5) { /* dokuma: yalnız yakında */ vec2 w = vec2(atan(p.z, p.x + .02) * 62., p.y * 420.); if (abs(p.z) > .13) w.x = (p.x + p.z) * 420.; float fw = max(fwidth(w.x), fwidth(w.y)), vis = 1. - smoothstep(1.2, 3., fw), tw = sin(w.x + w.y) * .5 + .5; diffuseColor.rgb *= 1. + (tw - .5) * .22 * vis; diffuseColor.rgb *= mix(.84 + .34 * n1_, (.5 + .75 * n1_) * (.8 + .4 * n2_), zom); }
   /* desen: kamuflaj sınıf renginin alfasında değil, negatif kanla işaretlenir */
   float bl = tn.a; if (bl < 0.) { bl = -bl - 1.; float a = chN(p.xy * .8 + p.z * .5), b = chN(p.zy * 1.05 + p.x * .6 + .37); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.5, .5, .42), smoothstep(.5, .525, a)); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.45, 1.3, 1.05), smoothstep(.56, .585, b)); }
   /* kir ve çamur: dizden aşağı, dirsek, etek */
@@ -96,7 +96,7 @@ const LIT = /* glsl */`
   if (gSkin > .5) { vec3 ss_ = chPenner(nl, .55) - vec3(clamp(nl, 0., 1.)); outgoingLight += diffuseColor.rgb * ss_ * uSunColor * 2.2 * sky * day * (1. - gSurf.x * .6); }
   if (gCloth > .5) outgoingLight += diffuseColor.rgb * uSunColor * chCharlie(clamp(dot(N, normalize(V + uSunDir)), 0., 1.), .5) * clamp(nl, 0., 1.) * .5 * sky * day * (1. - uWet * .8) * (1. - gBlood);
   /* okunurluk: gök renkli kenar ışığı + koyu zeminde küçük taban aydınlığı */
-  vec3 rl = uSkyColor * .3 + uSunColor * .26 * clamp(nl * .6 + .4, 0., 1.) * day * sky; outgoingLight += rl * rm * (.45 + .55 * clamp(N.y * .5 + .6, 0., 1.)) * uRim * mix(vec3(1.), diffuseColor.rgb * 3., .5) * mix(.5, 1., sky); outgoingLight += (diffuseColor.rgb * .055 + .0016) * mix(.7, 1.3, gFace.w) * uRim * vec3(.85, .95, 1.1); }`;
+  vec3 rl = uSkyColor * .2 + uSunColor * .13 * clamp(nl * .6 + .4, 0., 1.) * day * sky; outgoingLight += rl * rm * (.45 + .55 * clamp(N.y * .5 + .6, 0., 1.)) * uRim * mix(vec3(1.), diffuseColor.rgb * 3., .5) * mix(.5, 1., sky); outgoingLight += (diffuseColor.rgb * .055 + .0016) * mix(.7, 1.3, gFace.w) * uRim * vec3(.85, .95, 1.1); }`;
 
 export function bodyMaterial(bones: THREE.Texture, rim: THREE.IUniform = { value: 1 }): THREE.MeshStandardMaterial {
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 });

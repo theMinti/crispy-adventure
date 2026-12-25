@@ -212,3 +212,4 @@
 body:has(.hud-menus:not([hidden])) .hud-veil .tape{display:none}
 .hud-moods{flex-wrap:wrap-reverse;width:calc(330*var(--u))}
 .hud-root .hud-moods{pointer-events:none}
+.hud-slot{background:rgba(66,75,67,.9)}.hud-slot:hover{background:rgba(88,98,88,.95)}.hud-slot.on{background:#6f7a6e}.hud-slot i{color:#c3c8b8}

@@ -44,7 +44,7 @@ void main(){
   render(r: THREE.WebGLRenderer, x: number, z: number, half: number, dt: number, t: number): void {
     const S = this.S, k = S / this.occ.N, u = this.q.mat; u.uniforms.uT.value = t % 3600; (u as any).blendAlpha = this.first ? 1 : 1 - Math.exp(-dt * 16);
     const a = this.first ? 0 : Math.max(0, Math.floor((x - half) * k)), b = this.first ? 0 : Math.max(0, Math.floor((z - half) * k)), c = this.first ? S : Math.min(S, Math.ceil((x + half) * k)), d = this.first ? S : Math.min(S, Math.ceil((z + half) * k)); if (c <= a || d <= b) return;
-    this.rt.scissor.set(a, b, c - a, d - b); this.rt.scissorTest = !this.first; r.setRenderTarget(this.rt); r.render(this.q.scene, CAM); this.first = false;
+    this.rt.scissor.set(a, b, c - a, d - b); this.rt.scissorTest = !this.first; r.setRenderTarget(this.rt); r.render(this.q.scene, CAM); this.first = false; this.grid.wholeV = false;
   }
   dispose(): void { this.rt.dispose(); this.edge.dispose(); this.q.mat.dispose(); }
 }

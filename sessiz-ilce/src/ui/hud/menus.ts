@@ -15,7 +15,7 @@ export class Menus {
   constructor(root: HTMLElement, private api: GameApi) {
     this.el = h('div', { class: 'si hud-menus', hidden: true }); root.append(this.el);
     addEventListener('keydown', e => this.key(e), true); addEventListener('resize', () => { if (this.current) { applyScale(this.el, api.settings.uiScale); if (this.current === 'main') this.sign(); this.form?.resize(); } });
-    for (const t of ['keydown', 'keyup', 'pointerdown', 'wheel'] as const) this.el.addEventListener(t, e => e.stopPropagation());
+    for (const t of ['keydown', 'keyup'] as const) this.el.addEventListener(t, e => e.stopPropagation());
     this.el.addEventListener('contextmenu', e => e.preventDefault());
   }
   show(k: MenuKind | null): void {
@@ -60,7 +60,7 @@ export class Menus {
   private busy(f: () => void): void { this.show('load'); requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(f, 30))); }
 
   // ---- yeni oyun ----
-  private newGame(): Node[] { this.form ??= new NewGameForm(this.api, { cancel: () => this.go('main'), start: g => this.busy(() => { this.api.newGame(g); if (this.current === 'load') this.show(null); }), ui: k => this.onUi?.(k) }); return [this.form.build()]; }
+  private newGame(): Node[] { this.form ??= new NewGameForm(this.api, { cancel: () => this.go('main'), start: g => this.busy(() => { try { this.api.newGame(g); if (this.current === 'load') this.show(null); } catch (e) { console.error('yeni oyun', e); this.show('new'); this.onUi?.('error'); } }), ui: k => this.onUi?.(k) }); return [this.form.build()]; }
 
   // ---- duraklat ----
   private pause(): Node[] {
@@ -116,3 +116,4 @@ function rich(s: string): Node[] { // [metin](url), çıplak url, `kod` ve ** **
 }
 const clean = (s: string) => s.replace(/[`*]|<\/?[a-z]+>/g, '').replace(/[<>]/g, '');
 function table(rows: string[][], T: (a: string, b: string) => string): HTMLElement { return h('table', { class: 'hud-table' }, h('thead', null, h('tr', null, ...[T('Ne', 'What'), T('Kaynak', 'Source'), T('Yazar', 'Author'), T('Lisans', 'Licence')].map(x => h('th', null, x)))), h('tbody', null, ...rows.map(r => { const tr = h('tr'); for (let i = 0; i < 4; i++) { const td = h('td'); put(td, ...rich(r[i] ?? '')); tr.append(td); } return tr; }))); }
+

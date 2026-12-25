@@ -121,3 +121,4 @@ export class NewGameForm {
   }
 }
 const silhouette = (): SVGSVGElement => svg('<path fill="currentColor" stroke="none" d="M30 8c5 0 8 4 8 9 0 4-2 8-4 9v4c6 2 13 3 14 10l3 26-5 1-4-18-1 14 3 34h-10l-4-28-4 28H16l3-34-1-14-4 18-5-1 3-26c1-7 8-8 14-10v-4c-2-1-4-5-4-9 0-5 3-9 8-9z"/>', '0 0 60 100', 'hud-sil');
+

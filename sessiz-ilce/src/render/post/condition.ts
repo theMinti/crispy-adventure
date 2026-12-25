@@ -20,7 +20,7 @@ export class Condition {
     // kalp: çift vuruş; can azaldıkça ve panikte hızlanır
     const need = Math.max(this.hurt, this.panic, this.bleed * .6); if (live) this.ph = (this.ph + dt * (58 + 52 * this.hurt + 46 * this.panic) / 60) % 1; const g = (x: number, w: number) => Math.exp(-(x * x) / (w * w)), q = this.ph; this.beat = need < .01 || !alive ? 0 : (g(q - .12, .055) + .62 * g(q - .38, .07)) * (calm ? .3 : 1);
     // göz kapağı: sabit düşüklük + arada dalma
-    const drowsy = smooth(74, 100, p.fatigue); let lid = drowsy * .34; if (!calm && live && drowsy > .05 && alive) { this.blinkT += dt; if (this.t > this.blinkAt) { this.blinkT = 0; this.blinkDur = .28 + .9 * drowsy; this.blinkAt = this.t + this.blinkDur + 2.4 + 5.5 * (1 - drowsy) + 2 * Math.abs(Math.sin(this.t * 7.3)); } if (this.blinkT < this.blinkDur) lid += (.95 - lid) * Math.pow(Math.sin(Math.PI * this.blinkT / this.blinkDur), 1.5) * (.55 + .45 * drowsy); }
+    const drowsy = smooth(74, 100, p.fatigue); let lid = drowsy * .25; if (!calm && live && drowsy > .05 && alive) { this.blinkT += dt; if (this.t > this.blinkAt) { this.blinkT = 0; this.blinkDur = .28 + .9 * drowsy; this.blinkAt = this.t + this.blinkDur + 2.4 + 5.5 * (1 - drowsy) + 2 * Math.abs(Math.sin(this.t * 7.3)); } if (this.blinkT < this.blinkDur) lid += (.95 - lid) * Math.pow(Math.sin(Math.PI * this.blinkT / this.blinkDur), 1.5) * (.55 + .45 * drowsy); }
     this.lid = snap ? lid : lid + (this.lid - lid) * Math.exp(-dt * 22);
   }
   onEvent(e: SimEvent): void {

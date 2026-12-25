@@ -29,10 +29,13 @@ export function buildRoof(s: Shell, w: World, b: Building, L: Look, edges: Edge[
   const metal = L.roof === S.rsheet, ov = metal ? .3 : .48, k = b.roof === 'shed' ? .2 : metal ? .26 : .5 + h(1) * .12, th = metal ? .06 : .13, rects = maxRects(w, b), roofM = () => s.mat(L.roof, L.roofCol, { hex2: 0x4c5236, wear: L.wear, seed: L.seed, u: h(2) });
   // tavan: çatı altı düz levha (pencereden bakınca ve gölge için)
   s.mat(S.trim, 0x8c867a, { wear: .5, seed: L.seed }); for (const r of tiles(w, b)) s.box(r.x0, H - .06, r.z0, r.x1, H - .02, r.z1, FYN | FY);
+  let main: { along: boolean; lo: number; hi: number } | null = null;
   rects.forEach((r, ri) => {
     const x0 = r.x0 - ov, x1 = r.x1 + ov, z0 = r.z0 - ov, z1 = r.z1 + ov, W = r.x1 - r.x0, D = r.z1 - r.z0, along = b.roof === 'shed' || rects.length < 2 && Math.abs(W - D) < 4 ? b.ridge === 'x' : W >= D;
     const ye = H - k * ov + th; // saçak üst kotu
-    const P = (a: number, y: number, o: number): V3 => along ? [a, y, o] : [o, y, a], A0 = along ? x0 : z0, A1 = along ? x1 : z1, O0 = along ? z0 : x0, O1 = along ? z1 : x1, span = O1 - O0, om = (O0 + O1) / 2, up = (o: number): V3 => along ? [0, 1, o] : [o, 1, 0], wood = 0x5a4836;
+    const P = (a: number, y: number, o: number): V3 => along ? [a, y, o] : [o, y, a], O0 = along ? z0 : x0, O1 = along ? z1 : x1, span = O1 - O0, om = (O0 + O1) / 2, up = (o: number): V3 => along ? [0, 1, o] : [o, 1, 0], wood = 0x5a4836;
+    // beşik çatıda yan kol ana mahyada biter; yoksa karşı yamaçtan kalkan duvarı çıkar
+    let A0 = along ? x0 : z0, A1 = along ? x1 : z1, cut0 = false, cut1 = false; if (!main) main = { along, lo: O0 + ov, hi: O1 - ov }; else if (b.roof !== 'hip' && b.roof !== 'shed' && main.along !== along) { const a0 = A0 + ov, a1 = A1 - ov, m = (main.lo + main.hi) / 2; if (a0 >= main.lo && a0 < m && a1 > main.hi) { A0 = m; cut0 = true; } else if (a1 <= main.hi && a1 > m && a0 < main.lo) { A1 = m; cut1 = true; } }
     const edge = (a: V3, c: V3, n: V3, d = th + .05): void => { s.poly([a, c, [c[0], c[1] - d, c[2]], [a[0], a[1] - d, a[2]]], n); };
     if (b.roof === 'shed') { const y1 = ye + k * span; roofM(); s.poly([P(A0, ye, O0), P(A1, ye, O0), P(A1, y1, O1), P(A0, y1, O1)], up(-.2)); s.mat(S.trim, wood, { wear: .8 }); edge(P(A0, ye, O0), P(A1, ye, O0), up(-9)); edge(P(A0, y1, O1), P(A1, y1, O1), up(9)); edge(P(A0, ye, O0), P(A0, y1, O1), along ? [-1, 0, 0] : [0, 0, -1]); edge(P(A1, ye, O0), P(A1, y1, O1), along ? [1, 0, 0] : [0, 0, 1]);
       s.mat(L.surf, L.col, { hex2: L.col, wear: L.wear, seed: L.seed }); const r0 = O0 + ov, r1 = O1 - ov, t = T; for (const [a, d] of [[A0 + ov - t, -1], [A1 - ov + t, 1]] as const) s.poly([P(a, H, r0 - t), P(a, H, r1 + t), P(a, H + k * (r1 - r0), r1 + t)], along ? [d, 0, 0] : [0, 0, d]); s.poly([P(A0 + ov - t, H, r1 + t), P(A1 - ov + t, H, r1 + t), P(A1 - ov + t, H + k * (r1 - r0), r1 + t), P(A0 + ov - t, H + k * (r1 - r0), r1 + t)], up(9)); return; }
@@ -41,7 +44,7 @@ export function buildRoof(s: Shell, w: World, b: Building, L: Look, edges: Edge[
     if (hip) { s.poly([P(A0, ye, O0), P(A0, ye, O1), P(R0, yr, om)], along ? [-1, 1, 0] : [0, 1, -1]); s.poly([P(A1, ye, O0), P(A1, ye, O1), P(R1, yr, om)], along ? [1, 1, 0] : [0, 1, 1]); }
     // alın tahtaları
     s.mat(S.trim, metal ? 0x5d615e : wood, { wear: .85, seed: L.seed }); edge(P(A0, ye, O0), P(A1, ye, O0), up(-9)); edge(P(A0, ye, O1), P(A1, ye, O1), up(9));
-    for (const [a, d] of [[A0, -1], [A1, 1]] as const) { const n: V3 = along ? [d, 0, 0] : [0, 0, d]; if (hip) edge(P(a, ye, O0), P(a, ye, O1), n); else { edge(P(a, ye, O0), P(a, yr, om), n); edge(P(a, ye, O1), P(a, yr, om), n); // üçgen kalkan duvarı
+    for (const [a, d] of [[A0, -1], [A1, 1]] as const) { if (d < 0 ? cut0 : cut1) continue; const n: V3 = along ? [d, 0, 0] : [0, 0, d]; if (hip) edge(P(a, ye, O0), P(a, ye, O1), n); else { edge(P(a, ye, O0), P(a, yr, om), n); edge(P(a, ye, O1), P(a, yr, om), n); // üçgen kalkan duvarı
         const g = d < 0 ? A0 + ov - T : A1 - ov + T, o0 = O0 + ov - T, o1 = O1 - ov + T; s.mat(L.surf === S.stone && h(5) < .5 ? S.wood : L.surf, L.surf === S.stone && h(5) < .5 ? 0x665140 : L.col, { hex2: L.col, wear: L.wear, seed: L.seed }); s.poly([P(g, H, o0), P(g, H, o1), P(g, H + k * (o1 - o0) / 2, om)], n);
         if (span > 6 && !metal) { s.mat(S.pane, 0x2c2a26, { hex2: L.win, wear: .9, seed: L.seed, u: 0, v: 1 }); const q: Run = { axis: along ? 1 : 0, c: along ? g : g, a0: 0, a1: 0, sgn: d as 1 | -1 }; runQuad(s, q, om - .35, om + .35, H + .45, H + 1.05, .02); s.mat(S.trim, L.trim, { wear: .8 }); runBox(s, q, om - .42, om + .42, H + .38, H + .45, 0, .06); } s.mat(S.trim, metal ? 0x5d615e : wood, { wear: .85 }); } }
     // mahya: örtüşen yarım kiremitler / sac kapak

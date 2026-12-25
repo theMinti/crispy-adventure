@@ -21,15 +21,19 @@ export class LightGrid {
   readonly M: number; private A: Int32Array /*sabit rgb + gök*/; private F: Int32Array /*titrek rgb*/; private Fs: Uint8Array /*faz*/;
   readonly tex: THREE.DataTexture; readonly flickTex: THREE.DataTexture; private d: Uint16Array; private fd: Uint16Array; private indoor: Uint8Array;
   private queue: Source[] = []; bakes = 0;
-  private dx0 = 1e9; private dz0 = 1e9; private dx1 = -1; private dz1 = -1; private fdirty = false;
+  private rects: number[] = []; /* x0,z0,x1,z1,titrek? */
   constructor(private occ: Occluders, private world: World) {
     const M = this.M = world.N * RES; this.A = new Int32Array(M * M * 4); this.F = new Int32Array(M * M * 3); this.Fs = new Uint8Array(M * M); this.indoor = new Uint8Array(world.N * world.N);
     for (let i = 0; i < this.indoor.length; i++) this.indoor[i] = world.bld[i] ? 1 : 0;
     this.d = new Uint16Array(M * M * 4); this.fd = new Uint16Array(M * M * 4);
     const mk = (d: Uint16Array) => { const t = new THREE.DataTexture(d as unknown as Uint16Array<ArrayBuffer>, M, M, THREE.RGBAFormat, THREE.HalfFloatType); t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; return t; };
-    this.tex = mk(this.d); this.flickTex = mk(this.fd); this.mark(0, 0, M - 1, M - 1);
+    this.tex = mk(this.d); this.flickTex = mk(this.fd); this.mark(0, 0, M - 1, M - 1, 1);
   }
-  private mark(x0: number, z0: number, x1: number, z1: number): void { if (x0 < this.dx0) this.dx0 = x0; if (z0 < this.dz0) this.dz0 = z0; if (x1 > this.dx1) this.dx1 = x1; if (z1 > this.dz1) this.dz1 = z1; }
+  /** Kirli bölge listesi: uzak kaynakların birleşimi tüm haritayı kapsamasın; yalnız kazançlıysa sonuncuyla birleştir. */
+  private mark(x0: number, z0: number, x1: number, z1: number, f = 0): void {
+    if (x1 < x0 || z1 < z0) return; const R = this.rects, l = R.length - 5; if (l >= 0) { const a = Math.min(x0, R[l]), b = Math.min(z0, R[l + 1]), c = Math.max(x1, R[l + 2]), d = Math.max(z1, R[l + 3]); if ((c - a + 1) * (d - b + 1) <= 1.15 * ((x1 - x0 + 1) * (z1 - z0 + 1) + (R[l + 2] - R[l] + 1) * (R[l + 3] - R[l + 1] + 1))) { R[l] = a; R[l + 1] = b; R[l + 2] = c; R[l + 3] = d; R[l + 4] |= f; return; } }
+    R.push(x0, z0, x1, z1, f); if (R.length > 5 * 260) { const M = this.M - 1; R.length = 0; R.push(0, 0, M, M, 1); }
+  }
   /** Kaynağın durumunu ister; hesap kuyruğa girer. */
   touch(s: Source, first = false): void { if (s.queued) return; s.queued = true; if (first) this.queue.unshift(s); else this.queue.push(s); }
   get pending(): number { return this.queue.length; }
@@ -48,7 +52,7 @@ export class LightGrid {
     const { A, F, Fs, M } = this, P = s.patch!, b = s.baked!; const fl = b.flick > 0 && !s.sky, r = Math.round(b.cr * 256), g = Math.round(b.cg * 256), l = Math.round(b.cb * 256), sd = 1 + ((s.seed * 254) | 0);
     for (let j = 0, p = 0; j < s.h; j++) { let k = (s.z0 + j) * M + s.x0; for (let i = 0; i < s.w; i++, p++, k++) { const v = P[p]; if (!v) continue;
       if (s.sky === 1) A[k * 4 + 3] += sign * v; else if (fl) { F[k * 3] += sign * ((v * r) >> 8); F[k * 3 + 1] += sign * ((v * g) >> 8); F[k * 3 + 2] += sign * ((v * l) >> 8); if (sign > 0) Fs[k] = sd; } else { A[k * 4] += sign * ((v * r) >> 8); A[k * 4 + 1] += sign * ((v * g) >> 8); A[k * 4 + 2] += sign * ((v * l) >> 8); } } }
-    if (fl) this.fdirty = true; this.mark(s.x0, s.z0, s.x0 + s.w - 1, s.z0 + s.h - 1);
+    this.mark(s.x0, s.z0, s.x0 + s.w - 1, s.z0 + s.h - 1, fl ? 1 : 0);
   }
 
   private bfsD = new Float32Array((2 * MAXR + 3) ** 2); private bfsQ = new Int32Array((2 * MAXR + 3) ** 2); private tmp = new Uint16Array((2 * MAXR * RES + 4) ** 2);
@@ -81,13 +85,15 @@ export class LightGrid {
 
   /** Değişen bölgeyi dokulara yaz. Dönen: bir şey değişti mi. */
   flush(): boolean {
-    if (this.dx1 < 0) return false; const { M, A, F, Fs, d, fd, indoor } = this, N = M / RES, x0 = this.dx0, x1 = this.dx1, z0 = this.dz0, z1 = this.dz1, rows = z1 - z0 + 1, whole = rows > 220 || this.tex.version === 0;
-    for (let z = z0; z <= z1; z++) { for (let x = x0; x <= x1; x++) { const k = z * M + x, q = k * 4; d[q] = h16(A[q]); d[q + 1] = h16(A[q + 1]); d[q + 2] = h16(A[q + 2]); d[q + 3] = indoor[(z >> 1) * N + (x >> 1)] ? h16(Math.min(FX * 0.42, FX * 0.05 + A[q + 3])) : ONE; }
-      if (this.fdirty) for (let x = x0; x <= x1; x++) { const k = z * M + x, q = k * 4, f = k * 3; fd[q] = h16(F[f]); fd[q + 1] = h16(F[f + 1]); fd[q + 2] = h16(F[f + 2]); fd[q + 3] = half[Math.round(Fs[k] / 255 * FX)]; }
-      if (!whole) { this.tex.addUpdateRange((z * M + x0) * 4, (x1 - x0 + 1) * 4); if (this.fdirty) this.flickTex.addUpdateRange((z * M + x0) * 4, (x1 - x0 + 1) * 4); } }
-    if (whole) { this.tex.clearUpdateRanges(); this.flickTex.clearUpdateRanges(); } this.tex.needsUpdate = true; if (this.fdirty || this.flickTex.version === 0) this.flickTex.needsUpdate = true;
-    this.dx0 = this.dz0 = 1e9; this.dx1 = this.dz1 = -1; this.fdirty = false; return true;
+    const { M, A, F, Fs, d, fd, indoor, rects: R, tex, flickTex } = this, N = M / RES; if (!R.length) return false; let rows = 0, any = false; for (let r = 0; r < R.length; r += 5) rows += R[r + 3] - R[r + 1] + 1; const whole = rows > 500 || tex.version === 0;
+    for (let r = 0; r < R.length; r += 5) { const x0 = R[r], x1 = R[r + 2], f = R[r + 4] > 0; any ||= f;
+      for (let z = R[r + 1]; z <= R[r + 3]; z++) { for (let x = x0, k = z * M + x0; x <= x1; x++, k++) { const q = k * 4; d[q] = h16(A[q]); d[q + 1] = h16(A[q + 1]); d[q + 2] = h16(A[q + 2]); d[q + 3] = indoor[(z >> 1) * N + (x >> 1)] ? h16(Math.min(FX * 0.42, FX * 0.05 + A[q + 3])) : ONE; }
+        if (f) for (let x = x0, k = z * M + x0; x <= x1; x++, k++) { const q = k * 4, e = k * 3; fd[q] = h16(F[e]); fd[q + 1] = h16(F[e + 1]); fd[q + 2] = h16(F[e + 2]); fd[q + 3] = half[Math.round(Fs[k] / 255 * FX)]; }
+        if (!whole) { tex.addUpdateRange((z * M + x0) * 4, (x1 - x0 + 1) * 4); if (f) flickTex.addUpdateRange((z * M + x0) * 4, (x1 - x0 + 1) * 4); } } }
+    /* çizilmeden biriken bir "tümü" yüklemesi parçaya düşmesin */ if (whole) this.wholeV = true; if (this.wholeV) { tex.clearUpdateRanges(); flickTex.clearUpdateRanges(); }
+    tex.needsUpdate = true; if (any || this.wholeV) flickTex.needsUpdate = true; R.length = 0; return true;
   }
+  /** true: bekleyen tam yükleme var (LightCompose çizince sıfırlar) */ wholeV = false;
   /** CPU okuması: yapay ışık parlaklığı (0..~1.5) */
   lumAt(x: number, z: number): number { const M = this.M, i = Math.floor(z * RES) * M + Math.floor(x * RES); if (x < 0 || z < 0 || x * RES >= M || z * RES >= M) return 0; const { A, F } = this, q = i * 4, f = i * 3; return ((A[q] + F[f]) * 0.3 + (A[q + 1] + F[f + 1]) * 0.55 + (A[q + 2] + F[f + 2]) * 0.15) / FX; }
   skyAt(x: number, z: number): number { const N = this.occ.N; if (x < 0 || z < 0 || x >= N || z >= N) return 1; return this.indoor[(z | 0) * N + (x | 0)] ? Math.min(0.42, 0.05 + this.A[(Math.floor(z * RES) * this.M + Math.floor(x * RES)) * 4 + 3] / FX) : 1; }

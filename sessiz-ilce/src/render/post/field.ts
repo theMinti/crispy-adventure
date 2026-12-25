@@ -9,7 +9,7 @@ import { Rng } from '../../core/rng';
 // Sarmalı kutu ve zemin halkası KÜL HATTI'ndaki kendi alanımızdan.
 const VERT = /* glsl */`
 attribute vec4 aSeed; attribute float aNear;
-uniform float uPx, uN, uLightK, uAmt, uUneven, uNight, uTk; uniform vec3 uFocus, uBox, uCamP, uFwd, uAmb, uSun; uniform vec2 uMove, uSlant; uniform sampler2D uLight, uVis, uIn; uniform vec4 uVisRect;
+uniform float uPx, uN, uLightK, uUneven, uNight, uTk, uOut; uniform vec3 uFocus, uBox, uCamP, uFwd, uAmb, uSun; uniform vec2 uMove, uSlant; uniform sampler2D uLight, uVis, uIn; uniform vec4 uVisRect;
 varying vec2 vQ; varying float vA, vS; varying vec3 vC;
 float h1(vec2 p){ p = fract(p * vec2(443.897, 441.423)); p += dot(p, p.yx + 19.19); return fract((p.x + p.y) * p.x); }
 vec3 wrap(vec3 p, vec3 b, vec3 c){ return mod(p - c + b * .5, b) + c - b * .5; }
@@ -40,7 +40,7 @@ void main(){
     vA *= smoothstep(.45, .75, lg.a); if (min(xz.x, xz.y) < 0. || max(xz.x, xz.y) > uN) vA = 0.;
 #endif
     vC = uAmb + uSun + lg.rgb * uLightK * exp(-max(p.y - 4., 0.) * .5) * .55; float v = vis(xz); vC *= mix(.42, 1., v);
-  } else vC = uAmb + uSun;
+  } else { vC = uAmb + uSun; vA *= uOut; }
   gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.); if (vA < .004) gl_Position = vec4(2., 2., 2., 1.);
 }`;
 const FRAG = /* glsl */`
@@ -63,7 +63,7 @@ export class PrecipField {
   private mesh: (THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial> | null)[] = [null, null, null]; private max: [number, number, number] = [0, 0, 0]; private mask: THREE.DataTexture; private maskBld = -1; private u: Record<string, THREE.IUniform>; private move = new THREE.Vector2(); private snowMove = new THREE.Vector2();
   constructor(private scene: THREE.Scene, private N: number) {
     this.mask = new THREE.DataTexture(new Uint8Array(N * N), N, N, THREE.RedFormat); this.mask.magFilter = this.mask.minFilter = THREE.LinearFilter; this.mask.unpackAlignment = 1; this.mask.needsUpdate = true; const v = () => ({ value: new THREE.Vector3() });
-    this.u = { uN: env.uN, uLight: env.uLight, uLightK: env.uLightK, uVis: env.uVis, uVisRect: env.uVisRect, uNight: env.uNight, uIn: { value: this.mask }, uPx: { value: .03 }, uAmt: { value: 1 }, uUneven: { value: .45 }, uTk: { value: 0 }, uFocus: v(), uBox: { value: new THREE.Vector3(48, 15, 48) }, uCamP: v(), uFwd: v(), uAmb: v(), uSun: v() };
+    this.u = { uN: env.uN, uLight: env.uLight, uLightK: env.uLightK, uVis: env.uVis, uVisRect: env.uVisRect, uNight: env.uNight, uIn: { value: this.mask }, uPx: { value: .03 }, uOut: { value: 1 }, uUneven: { value: .45 }, uTk: { value: 0 }, uFocus: v(), uBox: { value: new THREE.Vector3(48, 15, 48) }, uCamP: v(), uFwd: v(), uAmb: v(), uSun: v() };
   }
   setQuality(q: Quality): void {
     this.clear(); this.max = [...MAX[q]]; for (const k of [0, 1, 2]) {
@@ -77,7 +77,7 @@ export class PrecipField {
   private setMask(bld: number, ids: Uint16Array): void { if (bld === this.maskBld) return; this.maskBld = bld; const d = this.mask.image.data as Uint8Array; d.fill(0); if (bld > 0) for (let i = 0; i < d.length; i++) if (ids[i] === bld) d[i] = 255; this.mask.needsUpdate = true; }
   update(ctx: FrameCtx, rain: number, snow: number): void {
     const n = [rain > .01 ? .12 + .88 * rain : 0, rain > .03 ? rain : 0, snow > .01 ? .15 + .85 * snow : 0], w = env.uWind.value, u = this.u, dt = ctx.simDt; let any = false; for (const k of [0, 1, 2]) { const m = this.mesh[k]; if (!m) return; m.geometry.instanceCount = Math.round(this.max[k] * Math.min(1, n[k])); m.visible = m.geometry.instanceCount > 0; any ||= m.visible; } if (!any) return;
-    const cam = ctx.camera, d = cam.position.distanceTo(ctx.focus); u.uTk.value = ctx.time % 4096; const sl = .06 + w.z * .42; this.move.x += w.x * sl * 18 * dt; this.move.y += w.y * sl * 18 * dt; this.snowMove.x += w.x * (.25 + w.z * 4.2) * dt; this.snowMove.y += w.y * (.25 + w.z * 4.2) * dt;
+    const cam = ctx.camera, d = cam.position.distanceTo(ctx.focus); u.uTk.value = ctx.time % 4096; u.uOut.value = ctx.sim.player.inBld > 0 ? 0 : 1; const sl = .06 + w.z * .42; this.move.x += w.x * sl * 18 * dt; this.move.y += w.y * sl * 18 * dt; this.snowMove.x += w.x * (.25 + w.z * 4.2) * dt; this.snowMove.y += w.y * (.25 + w.z * 4.2) * dt;
     (this.mesh[0]!.material.uniforms.uSlant.value as THREE.Vector2).set(w.x, w.y).multiplyScalar(sl); this.setMask(ctx.sim.player.inBld, ctx.sim.world.bld);
     // kutu basamaklı büyür: yakınlaşırken taneler her karede yer değiştirmesin
     const S = clampStep(d * 1.45); (u.uBox.value as THREE.Vector3).set(S, 15, S); (u.uFocus.value as THREE.Vector3).copy(ctx.focus); (u.uCamP.value as THREE.Vector3).copy(cam.position); cam.getWorldDirection(u.uFwd.value as THREE.Vector3); u.uPx.value = 2 * Math.tan(cam.fov * Math.PI / 360) * d / Math.max(360, innerHeight);

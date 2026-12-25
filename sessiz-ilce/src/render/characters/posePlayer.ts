@@ -1,7 +1,7 @@
 // Oyuncu pozları: hareket tabanı (dur/yürü/koş/eğil, her yöne) + silaha göre duruş + bütün Act türleri.
 import type { Act } from '../../core/types';
 import { ANK, B, P, V, at, eulRel, fk, setP } from './rig';
-import { G, K, PI, TAU, arm, carry, cl, cos, fingers, foot, frameAt, fr, gait, grip, haftGrip, hold, mix, n1, onChest, placeW, reach, reset, s, sin, solveBody, ss, wrist } from './pose';
+import { G, K, PI, TAU, arm, carry, cl, cos, fingers, foot, frameAt, fr, gait, grip, haftGrip, hold, mix, n1, onChest, placeW, reach, reset, restHands, s, sin, solveBody, ss, wrist } from './pose';
 
 export type Held = 'none' | 'rifle' | 'pistol' | 'one' | 'two' | 'spear' | 'tool';
 export const enum Hp { none, mag, shell, can, bottle, book, roll, hammer, needle }
@@ -113,7 +113,7 @@ export function evalPlayer(): void {
     }
     case 'build': { O.hide = true; O.prop = Hp.hammer; O.propHand = 1; const u = fr(el() / 0.6 + 0.35), h = K(u, [0, 0, 0.45, 1, 0.62, 0, 0.7, 0.06, 1, 0]); kneel(); lookDown(0.7); s.cpt = -0.2 - 0.08 * (1 - h); s.cyw = 0.2 * h; solveBody(); arm(1, mix(0.75, 1.5, h), 0.16, 0, mix(0.9, 1.9, h)); wrist(1, 0, mix(-0.2, 0.3, h), 0, 1.3); frameAt(I.tw, 0.4, -0.27, -0.08); reach(-1, V[0], V[1], V[2], -0.3, -0.6, -0.8, 0.2, 0.7); return; }
     case 'throw': { const w = K(t, [0, 0, 0.36, 1, 0.55, -0.7, 1, 0]); s.syw += w * 0.4; s.cyw += w * 0.65; s.cpt += K(t, [0, 0, 0.36, 0.2, 0.56, -0.35, 1, 0]); s.lx += 0.16 * ss(0.2, 0.5, t) * (1 - ss(0.8, 1, t)); solveBody(); arm(1, K(t, [0, 0.4, 0.36, 1.9, 0.52, 2.3, 0.62, 1.1, 1, 0.3]), K(t, [0, 0.2, 0.36, 0.8, 0.52, 0.2, 0.7, -0.3, 1, 0.1]), 0, K(t, [0, 1, 0.36, 1.9, 0.54, 0.15, 1, 0.5])); wrist(1, 0, 0, 0, t < 0.5 ? 1.0 : 0.15); O.hide = t > 0.5; carry(1, 0, 0, 0, haftGrip(0.3)); frameAt(I.tw, mix(0.25, 0.42, Math.max(0, w)), 0.14, -0.16); reach(-1, V[0], V[1], V[2], -0.2, -0.9, -0.5, 0, 0.3); return; }
-    case 'sleep': { O.hide = true; O.y = I.bed; lie(1); s.cpt += 0.012 * sin(I.time * 1.2); solveBody(); arm(1, 0.45, 0.25, 0.3, 1.5); wrist(1, 0.2, 0, 0, 0.5); arm(-1, 0.1, 0.35, 0, 0.35); wrist(-1, 0.1, 0, 0, 0.5); return; }
+    case 'sleep': { O.hide = true; O.y = I.bed; lie(1); s.cpt += 0.012 * sin(I.time * 1.2); solveBody(); at(B.spine, 0.17, 0.02, 0.03); reach(1, V[0], V[1], V[2], -0.2, 0, 0.9, 0.3, 0.45); arm(-1, 0.1, 0.35, 0, 0.35); wrist(-1, 0.1, 0, 0, 0.5); return; }
     case 'sit': {
       O.hide = I.held !== 'rifle'; const br = sin(I.time * 1.5) * 0.012; if (I.seat > 0) { s.px = -0.05; s.py = I.seat + 0.1; s.ppt = 0.06; s.spt = -0.12; s.cpt = -0.16 + br; s.rx = 0.42; s.lx = 0.4; s.rz = 0.16; s.lz = -0.15; s.ry = s.ly = ANK; s.rpt = s.lpt = 0; s.rkz = 0.3; s.lkz = -0.3; } else { s.py = 0.13; s.px = -0.08; s.ppt = 0.18; s.spt = -0.25; s.cpt = -0.22 + br; s.rx = 0.5; s.ry = ANK; s.rz = 0.15; s.rpt = 0; s.lx = 0.42; s.ly = 0.07; s.lz = 0.02; s.lpt = 0.4; s.lyw = -0.9; s.rkx = 0.4; s.rky = 1; s.lkx = 0.3; s.lky = 0.25; s.lkz = -1; } s.hpt = -0.16 + n1(I.time * 0.3, 2) * 0.06; solveBody(); at(B.rShin, 0.05, 0.03, 0.0); reach(1, V[0] - 0.02, V[1] + 0.07, V[2], -0.4, -0.5, 0.7, 0.35, 0.5); at(B.lShin, 0.05, 0.03, 0); reach(-1, V[0] - 0.05, V[1] + 0.08, V[2], -0.4, -0.5, -0.7, 0.35, 0.5); if (I.held === 'rifle') onChest(-0.18, 0.02, 0.03, 1.5, 1.1, 0); return;
     }
@@ -130,5 +130,5 @@ export function evalPlayer(): void {
 function deadPlayer(t: number): void {
   const a = ss(0, 0.35, t), b = ss(0.28, 0.75, t); s.habs = false; s.py = mix(mix(0.9, 0.45, a), 0.13, b); s.px = mix(0, -0.25, b); s.ppt = mix(-0.25 * a, PI / 2 - 0.05, b); s.prl = 0.3 * b * (1 - b) * 2; s.spt = mix(-0.2 * a, 0.02, b); s.cpt = mix(-0.25 * a, 0.03, b); s.hpt = mix(-0.4 * a, 0.1, b); s.hrl = 0.45 * b; s.hyw = 0.4 * b; s.jaw = 0.16 * b;
   s.rx = mix(-0.12, 0.52, b); s.ry = mix(ANK + 0.06 * a, 0.08, b); s.rz = 0.2; s.rpt = mix(-0.6 * a, 1.15, b); s.ryw = 0.5; s.lx = mix(0.1, 0.4, b); s.ly = ANK; s.lz = mix(-0.14, -0.3, b); s.lpt = 1.0 * b; s.lkx = mix(1, 0, b); s.lky = b * 0.6; s.lkz = -1; s.rkx = mix(1, 0, b); s.rky = b; s.rkz = 0.5; solveBody();
-  arm(1, mix(0.3, 0.2, b), mix(0.2, 1.1, b), 0.6 * b, mix(0.8, 0.5, b)); wrist(1, 0.2, 0, 0, 0.55); arm(-1, mix(0.3, 0.6, b), mix(0.2, 0.3, b), 0.5 * b, mix(0.8, 1.5, b)); wrist(-1, 0.25, 0, 0, 0.6);
+  arm(1, mix(0.3, 0.2, b), mix(0.2, 1.1, b), 0.6 * b, mix(0.8, 0.5, b)); wrist(1, 0.2, 0, 0, 0.55); arm(-1, mix(0.3, 0.6, b), mix(0.2, 0.3, b), 0.5 * b, mix(0.8, 1.5, b)); wrist(-1, 0.25, 0, 0, 0.6); restHands(ss(0.6, 1, t));
 }
