@@ -27,11 +27,12 @@ export class CraftView implements View {
   sig(): number { const g = new Sig(), { api } = this.ctx; for (const r of RECIPES) { const c = api.canCraft(r.id); this.can.set(r.id, c); g.n(c.ok ? 1 : 0).n(c.known ? 1 : 0).s(c.near).s(c.skill?.id); for (const m of c.missing) g.n(m.have); for (const t of c.tool ?? []) g.s(t); } for (const { it } of carried(api.sim.player)) g.s(it.id).n(it.n); g.s(api.sim.player.task?.name[0]); return g.v; }
   private have(r: Recipe): number { let m = 99; for (const [id, n] of r.need) m = Math.min(m, Math.floor(this.ctx.api.count(id) / n)); for (const [ids, n] of r.any ?? []) m = Math.min(m, Math.floor(ids.reduce((s, i) => s + this.ctx.api.count(i), 0) / n)); return m === 99 ? 1 : m; }
   private anyOk(r: Recipe): boolean { return (r.any ?? []).every(([ids, n]) => ids.reduce((s, i) => s + this.ctx.api.count(i), 0) >= n); }
+  private lacks(r: Recipe): number { return r.need.filter(([i, n]) => this.ctx.api.count(i) < n).length + (this.anyOk(r) ? 0 : 1); }
   private ok(r: Recipe): boolean { return !!this.can.get(r.id)?.ok && this.anyOk(r); }
   private make(): void { const r = RECIPES.find(x => x.id === this.sel); if (!r || !this.ok(r)) return; this.ctx.api.cmd({ t: 'craft', id: r.id, n: this.n }); this.ctx.soon(); }
 
   render(): void {
-    const { L, lang: l } = this.ctx; if (!this.can.size) this.sig(); const score = (r: Recipe) => { const c = this.can.get(r.id)!; return this.ok(r) ? 0 : !c.known ? 1000 : 10 + c.missing.length * 4 + (this.anyOk(r) ? 0 : 4) + (c.skill ? 20 : 0) + (c.tool?.length ?? 0) * 3 + (c.near ? 2 : 0); };
+    const { L, lang: l } = this.ctx; if (!this.can.size) this.sig(); const score = (r: Recipe) => { const c = this.can.get(r.id)!; return this.ok(r) ? 0 : !c.known ? 1000 : 10 + this.lacks(r) * 4 + (c.skill ? 20 : 0) + (c.tool?.length ?? 0) * 3 + (c.near ? 2 : 0); };
     const cnt: Record<string, number> = { all: 0 }; for (const r of RECIPES) if (this.ok(r)) { cnt.all++; cnt[r.cat] = (cnt[r.cat] ?? 0) + 1; }
     fill(this.hd, head(L(['Üretim', 'Crafting']), cnt.all ? L([`${cnt.all} iş yapılabilir`, `${cnt.all} ready to make`]) : L(['Şu an eksiksiz tarif yok', 'Nothing is ready right now'])));
     const cb = (k: string, n: T2) => h('button', { class: this.cat === k ? 'on' : '', onclick: () => { this.cat = k; this.render(); } }, L(n), !!cnt[k] && h('small', null, String(cnt[k]))); fill(this.cats, cb('all', ['Hepsi', 'All']), Object.keys(RCAT_N).map(k => cb(k, RCAT_N[k])));
@@ -42,7 +43,7 @@ export class CraftView implements View {
   }
   private row(r: Recipe, c: Can, s: number, l: 0 | 1): HTMLElement {
     const { L } = this.ctx; if (s === 2) return h('div.pn-r', { 'data-id': r.id, class: 'unk' + (r.id === this.sel ? ' on' : ''), role: 'option' }, h('span.pn-ico.pn-q0', null, '?'), h('span.pn-redact', { 'aria-label': L(['Bilinmeyen tarif', 'Unknown recipe']), style: `width:${50 + rname(r, 0).length * 5 % 70}%` }), h('small', null, L(RCAT_N[r.cat])));
-    const lack = c.missing.length + (this.anyOk(r) ? 0 : 1) + (c.tool?.length ?? 0) + (c.near ? 1 : 0) + (c.skill ? 1 : 0); return h('div.pn-r', { 'data-id': r.id, class: (s ? 'miss' : '') + (r.id === this.sel ? ' on' : ''), role: 'option' }, icon(r.out[0][0], 26), h('span', null, rname(r, l) + (r.out[0][1] > 1 ? ` ×${r.out[0][1]}` : '')), s ? h('small', null, c.skill && lack === 1 ? L(['beceri', 'skill']) : L([`${lack} eksik`, `${lack} missing`])) : h('small.ok', null, `×${this.have(r)}`));
+    const lack = this.lacks(r) + (c.tool?.length ?? 0) + (c.near ? 1 : 0) + (c.skill ? 1 : 0); return h('div.pn-r', { 'data-id': r.id, class: (s ? 'miss' : '') + (r.id === this.sel ? ' on' : ''), role: 'option' }, icon(r.out[0][0], 26), h('span', null, rname(r, l) + (r.out[0][1] > 1 ? ` ×${r.out[0][1]}` : '')), s ? h('small', null, c.skill && lack === 1 ? L(['beceri', 'skill']) : L([`${lack} eksik`, `${lack} missing`])) : h('small.ok', null, `×${this.have(r)}`));
   }
   private detail(l: 0 | 1): void {
     const { api, L } = this.ctx, r = RECIPES.find(x => x.id === this.sel); this.bar = null; if (!r) { fill(this.det); return; } const c = this.can.get(r.id)!, p = api.sim.player;

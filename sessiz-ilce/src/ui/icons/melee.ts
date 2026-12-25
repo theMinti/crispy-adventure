@@ -1,6 +1,6 @@
 // Modüler yakın dövüş: sap + başlık + bağ + sargı + ağırlık. Sap +X boyunca, dip x=0.
 import { PARTS } from '../../data/weapons'; import type { GunState } from '../../core/types';
-import { Pen, dark, light } from './pen'; import { C, dots } from './kit'; import { gear, BARB } from './material'; import { HEAD_AXE } from './tools';
+import { Pen, dark } from './pen'; import { C } from './kit'; import { gear } from './material'; import { HEAD_AXE } from './tools';
 const S = C.steel, INK = '#22282a';
 interface Haft { len: number; h: number /*baş tarafındaki yarı kalınlık*/; gx: number /*sargı başlangıcı*/; draw: (p: Pen) => void }
 export const HAFT: Record<string, Haft> = {
@@ -26,7 +26,6 @@ export const HEADS: Record<string, (p: Pen, loose: boolean) => void> = {
   mh_shears: p => { p.f('M-10 -4H10L20 -9L64 -3L62 0L20 4H-10Z', '#b5bcb8'); p.f('M-10 5H10L20 2L56 7L54 10L20 15L8 10H-10Z', '#949c98'); p.f('E10 3 5 5', C.brass, { out: false }); },
 };
 const BARBt = (p: Pen, x: number, y: number, r: number) => p.at(x, y, q => q.t('M-6 -5L6 5M-5 6L5 -6', 1.9, '#8a918e'), r);
-void BARB;
 const AXIAL = new Set(['mh_knife', 'mh_machete', 'mh_fork', 'mh_glass', 'mh_shears']);
 /** Bağ: merkez 0,0; h sapın yarı kalınlığı, w bağ boyu */
 const BINDS: Record<string, (p: Pen, h: number, w: number) => void> = {
@@ -48,7 +47,7 @@ export function drawMelee(p: Pen, s: GunState): boolean {
   const H = HAFT[s.plat]; if (!H) return false; const id = (k: string) => s.parts[k]?.id; const head = id('head'), bind = id('bind'), ax = !!head && AXIAL.has(head), behind = head && ax; const hx = H.len - (ax ? 4 : head === 'mh_gear' || head === 'mh_sawblade' ? 10 : s.plat === 'm_short' || s.plat === 'm_long' ? -6 : 6);
   const dh = () => { if (head && HEADS[head]) { const k = s.plat === 'm_long' && ['mh_axe', 'mh_sledge'].includes(head) ? 1.05 : 1; p.at(hx, 0, q => HEADS[head](q, false), 0, k); } };
   if (behind) dh(); H.draw(p); if (!behind) dh(); if (id('wrap')) wrap(p, id('wrap')!, H.gx, s.plat === 'm_pipe' ? 7.600 : 6.500); if (id('weight')) weights[id('weight')!]?.(p, H.len - (head && !ax ? 38 : 40), H.h);
-  if (bind && BINDS[bind]) { if (ax || head === 'mh_nails' || head === 'mh_barbed' || !head) BINDS[bind](p, 0, 0), 0; p.at(ax ? H.len - 9 : head ? hx - 5 : H.len - 24, 0, q => { if (ax || head === 'mh_nails' || head === 'mh_barbed' || !head) BINDS[bind](q, H.h + 2.500, 20); else q.at(-13, 0, r => BINDS[bind](r, H.h + 2, 13)); }); }
+  if (bind && BINDS[bind]) { p.at(ax ? H.len - 9 : head ? hx - 5 : H.len - 24, 0, q => { if (ax || head === 'mh_nails' || head === 'mh_barbed' || !head) BINDS[bind](q, H.h + 2.500, 20); else q.at(-13, 0, r => BINDS[bind](r, H.h + 2, 13)); }); }
   return true;
 }
 /** Yakın dövüş ekleri tek başına */
@@ -63,4 +62,3 @@ export function drawMeleePart(p: Pen, id: string): boolean {
   if (id === 'mg_hollow') { p.at(0, 0, q => { q.f('R-52 -10 104 20 4', C.pale); q.f('R-38 -5 16 10 5R-14 -5 16 10 5R10 -5 16 10 5', INK, { out: false, sh: 0 }); q.f('E52 0 4 10', '#d8ba88', { sh: 0 }); q.f('E52 0 2 5', INK, { out: false, sh: 0 }); q.l('M32 -3H46', .8, '#6b4a26'); }, -36); p.d('M8 34q6 -8 12 0ZM24 30q5 -8 9 0Z', C.pale); return true; }
   return false;
 }
-void dots; void light;

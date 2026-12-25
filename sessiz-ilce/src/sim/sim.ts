@@ -73,6 +73,7 @@ export class Sim extends Core {
       case 'flashlight': { if (p.flashlight) p.flashlight = false; else if (this.lamp() || (isGun(G) && gunStat(G.gun).light)) p.flashlight = true; else this.msg('Fenerin yok ya da pili bitmiş', 'No flashlight, or it is dead', 'warn'); this.ev({ t: 'ui', k: 'click' }); break; }
     }
   }
+  itemOf(uid: number): ItemInst | undefined { return findCarried(this, uid); } usable(it: ItemInst): boolean { const d = ITEMS[it.id]; return !!(d.food || d.med || d.book || d.cat === 'food' || d.cat === 'drink'); }
   /** Konteyner açma: ilk seferde kısa arama */ onOpen?: (id: number) => void;
   openCont(id: number): void { const c = this.world.containers[id]; if (!c || !nearContainers(this).includes(c)) return; const fin = () => { fill(this, c); if (!c.searched) { c.searched = true; const q = this.world.props.find(x => x.cont === id); if (q) { this.propChanged(q.id); if (PROPS[q.kind].m === 'vehicle' && this.rng.ok(.09)) { this.alarms.push({ x: q.x, z: q.z, until: this.time.t + 16 }); this.ev({ t: 'alarm', x: q.x, z: q.z, on: true }); this.say('Lanet olsun. Alarm.', 'Damn it. The alarm.'); } } this.xp('foraging', .8); } this.onOpen?.(id); }; if (c.filled && c.searched) { fin(); return; } task(this, { name: ['Aranıyor', 'Searching'], dur: .9 / this.stat('search_speed'), act: 'search', noise: 2, done: fin }); }
   // ---- kayıt ----

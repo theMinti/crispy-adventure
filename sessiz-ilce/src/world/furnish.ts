@@ -9,10 +9,10 @@ interface Opt { near?: Near; sides?: number[]; bt?: BldType; n?: number }
 const HUNG = new Set(['wallcab']), UNDER = new Set(['kcounter', 'ksink', 'stove']), FLAT = new Set(['rug']);
 
 export class Furnisher {
-  bx: Box[] = []; kinds: string[] = []; keepFront = new Set<number>(); dc: [number, number][] = []; wc: [number, number][] = []; bt: BldType; L: number; M: number; cx: number; cz: number;
+  bx: Box[] = []; kinds: string[] = []; keepFront = new Set<number>(); dc: [number, number][] = []; wc: [number, number][] = []; wcell = new Set<number>(); bt: BldType; L: number; M: number; cx: number; cz: number;
   constructor(public g: Gen, public rm: Room, public b: Building, public face: Face, bt?: BldType) {
     this.bt = bt ?? b.type; this.L = rm.x1 - rm.x0; this.M = rm.z1 - rm.z0; this.cx = (rm.x0 + rm.x1) / 2; this.cz = (rm.z0 + rm.z1) / 2; const N = g.N;
-    for (let z = rm.z0; z < rm.z1; z++) for (let x = rm.x0; x < rm.x1; x++) { const i = z * N + x; for (const k of [i * 2, i * 2 + 1, (i + N) * 2, (i + 1) * 2 + 1]) { const [a, c] = g.sides(k), inA = g.w.room[a] === rm.id, inC = g.w.room[c] === rm.id; if (inA && inC) continue; const e = g.edgeAt(k); if (e === E.door || e === E.garage || e === E.none) this.dc.push([x + .5, z + .5]); if (e === E.window) this.wc.push([x + .5, z + .5]); } }
+    for (let z = rm.z0; z < rm.z1; z++) for (let x = rm.x0; x < rm.x1; x++) { const i = z * N + x; for (const k of [i * 2, i * 2 + 1, (i + N) * 2, (i + 1) * 2 + 1]) { const [a, c] = g.sides(k), inA = g.w.room[a] === rm.id, inC = g.w.room[c] === rm.id; if (inA && inC) continue; const e = g.edgeAt(k); if (e === E.door || e === E.garage || e === E.none) this.dc.push([x + .5, z + .5]); if (e === E.window) { this.wc.push([x + .5, z + .5]); this.wcell.add(i); } } }
   }
   get area() { return this.L * this.M; }
   /** Dış cephe duvarına (dükkân önü) bakan kenarın rot karşılığı: o duvara yaslanan eşyanın rot'u */
@@ -23,7 +23,7 @@ export class Furnisher {
     for (let i = 0; i < this.bx.length; i++) { const k = this.kinds[i]; if (FLAT.has(k) || FLAT.has(kind) && !PROPS[k].solid || (HUNG.has(kind) && UNDER.has(k)) || (HUNG.has(k) && UNDER.has(kind))) continue; if (FLAT.has(kind) && ['sofa', 'smalltable', 'bed', 'bed2', 'armchair', 'table'].includes(k)) continue; if (hitBox(b, this.bx[i], .015)) return false; }
     if (!FLAT.has(kind)) for (let j = Math.floor(z - ez + .15); j < z + ez - .15; j++) for (let i = Math.floor(x - ex + .15); i < x + ex - .15; i++) if (g.keep[j * g.N + i]) return false;
     if (!d.solid) return true;
-    const cells = propCells(g.N, kind, x, z, rot, yaw); for (const c of cells) if (this.keepFront.has(c) || g.keep[c]) return false;
+    const cells = propCells(g.N, kind, x, z, rot, yaw); for (const c of cells) if (this.keepFront.has(c) || g.keep[c] || d.h > 1.5 && this.wcell.has(c)) return false;
     let front = -1; if (d.cont || d.act) { front = this.frontCell(kind, x, z, rot, yaw); if (g.w.room[front] !== rm.id || g.blk[front] || cells.includes(front)) return false; }
     // oda tek parça kalmalı
     const old = cells.map(c => g.blk[c]); for (const c of cells) g.blk[c] = 1; const ok = this.connected(); cells.forEach((c, i) => g.blk[c] = old[i]); return ok;

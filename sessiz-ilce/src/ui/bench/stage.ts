@@ -29,10 +29,10 @@ export class Stage {
 
   constructor(quality: string, private onReady: () => void) {
     this.r = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }); this.canvas = this.r.domElement; this.r.setPixelRatio(Math.min(devicePixelRatio || 1, quality === 'low' ? 1 : 1.5));
-    this.r.shadowMap.enabled = quality !== 'low'; this.r.shadowMap.type = THREE.PCFShadowMap; this.r.toneMapping = THREE.ACESFilmicToneMapping; this.r.toneMappingExposure = 1.05;
+    this.r.shadowMap.enabled = quality !== 'low'; this.r.shadowMap.type = THREE.PCFShadowMap; this.r.toneMapping = THREE.ACESFilmicToneMapping; this.r.toneMappingExposure = 1.15;
     this.scene.background = new THREE.Color(0x0a0c0a); this.room = buildRoom(quality === 'low' ? 0 : quality === 'medium' ? 1024 : 2048); this.scene.add(this.room.group, this.rig); this.rig.add(this.hold);
     // Lambanın yanında iki sessiz yardımcı: önden soğuk dolgu, arkadan kenar ışığı (gölgesiz).
-    const fill = new THREE.DirectionalLight(0x9fb4c0, .55), rim = new THREE.DirectionalLight(0xbcd0d8, .8); fill.position.set(-.6, .5, 1.6); rim.position.set(.9, .9, -1.4); this.scene.add(fill, rim, new THREE.HemisphereLight(0x5a6a6c, 0x2a2018, .35));
+    const fill = new THREE.DirectionalLight(0xb4c0c4, 1.15), rim = new THREE.DirectionalLight(0xbcd0d8, .8); fill.position.set(-.6, .5, 1.6); rim.position.set(.9, .9, -1.4); this.scene.add(fill, rim, new THREE.HemisphereLight(0x5a6a6c, 0x2a2018, .8));
     this.rig.position.set(0, .3, .1); void loadWeapons().then(w => { if (this.dead) return; if (w.studioEnv) { this.scene.environment = w.studioEnv(this.r); this.scene.environmentIntensity = .42; } this.ready = true; const g = this.gun; this.gun = null; if (g) this.setGun(g); this.onReady(); });
   }
   setSize(w: number, h: number, centerFrac: number): void { this.w = Math.max(2, w); this.h = Math.max(2, h); this.frac = centerFrac; this.r.setSize(this.w, this.h, false); this.cam.aspect = this.w / this.h; this.cam.updateProjectionMatrix(); }

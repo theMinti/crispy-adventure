@@ -27,8 +27,8 @@ vec2 h22(vec2 p){ vec3 a = fract(p.xyx * vec3(.1031, .1030, .0973) * 3.17); a +=
 float box(vec2 p, vec2 b, float r){ vec2 q = abs(p) - b + r; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r; }
 float plate(vec2 p){ return box(p - S * .5, S * .5 - 7., 11.); }
 // çamur sıçraması: hücre başına bir damla, aşağı indikçe sıklaşır; yukarı doğru uzar
-float splat(vec2 p, float c, float amt){ vec2 g = p / c, id = floor(g); float r = 0.; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++){ vec2 k = id + vec2(x, y), n = h22(k); float hi = 1. - (k.y + .5) * c / S.y; if (n.x > amt * pow(clamp(1. - hi, 0., 1.), 2.2)) continue; vec2 d = g - k - .2 - .6 * h22(k + 9.7); d.y *= .72; float w = .16 + .3 * n.y; d += .12 * vec2(snoise(p / c * 1.7), snoise(p / c * 1.7 + 4.)); r = max(r, 1. - length(d) / w); } return max(r, 0.); }
-float mudAt(vec2 p){ float up = 1. - p.y / S.y; float creep = smoothstep(.02, .3, .30 + .34 * warp(p / 95.) - up * 1.5); return max(creep, max(splat(p, 26., .95), max(splat(p + 31., 11., .8), splat(p + 77., 5., .55)) * .8)); }
+float splat(vec2 p, float c, float amt){ vec2 g = p / c, id = floor(g); float r = 0.; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++){ vec2 k = id + vec2(x, y), n = h22(k); float hi = 1. - (k.y + .5) * c / S.y; if (n.x > amt * pow(clamp(1. - hi, 0., 1.), 4.)) continue; vec2 d = g - k - .2 - .6 * h22(k + 9.7); d.y *= .72; float w = .16 + .3 * n.y; d += .12 * vec2(snoise(p / c * 1.7), snoise(p / c * 1.7 + 4.)); r = max(r, 1. - length(d) / w); } return max(r, 0.); }
+float mudAt(vec2 p){ float up = 1. - p.y / S.y; float creep = smoothstep(.02, .3, .30 + .34 * warp(p / 95.) - up * 3.1); return max(creep, max(splat(p, 24., .26), max(splat(p + 31., 11., .2), splat(p + 77., 5., .16)) * .8)); }
 float dent(vec2 p){ float h = 0.; for (int i = 0; i < 7; i++){ vec4 q = uHole[i]; float d = length(p - q.xy); if (q.w > .5) h += 2.2 * exp(-pow(max(d - q.z, 0.) / (q.z * 1.3), 1.3)) - .0; else h += 1.1 * smoothstep(q.z + 1., q.z - 1., d) ; } return h; }
 float ink(vec2 p){ return texture(uInk, p / S).r; }
 float height(vec2 p){ float d = plate(p); float rim = 1.6 * smoothstep(-7., -4., d) - 1.8 * smoothstep(-2., 0., d); return rim - dent(p) + .9 * ink(p) + 1.1 * smoothstep(0., .35, mudAt(p)) * (.7 + .3 * snoise(p / 5.)) + .9 * snoise(p / 210. + 3.); }
@@ -39,7 +39,7 @@ void main(){
   // emaye: kirli beyaz, siyah yazı güneşte solmuş, elle atılmış bordo boya
   vec3 c = mix(vec3(.80, .79, .72), vec3(.66, .63, .52), smoothstep(-.2, .8, n1)); c *= 1. - .16 * smoothstep(-40., 0., d); c = mix(c, vec3(.075, .085, .09) + .05 * n1, t.r * (.95 - .12 * max(n2, 0.))); c = mix(c, vec3(.40, .055, .045), t.g * (.9 + .15 * n2));
   // dökülme: kenar ve delik çevresinde emaye kalkar, altından astar ve pas çıkar
-  float near = max(smoothstep(-15., -1., d) * .52, exp(-max(holeD, 0.) / 9.) * .95); float chip = near + .55 * n2 + .22 * n1; float bare = smoothstep(.42, .46, chip), edge = smoothstep(.34, .42, chip) - bare;
+  float near = max(smoothstep(-13., -1., d) * .36, exp(-max(holeD, 0.) / 9.) * .95); float chip = near + .4 * n2 + .16 * n1; float bare = smoothstep(.42, .46, chip), edge = smoothstep(.34, .42, chip) - bare;
   vec3 rust = mix(vec3(.19, .085, .045), vec3(.45, .21, .10), smoothstep(-.5, .6, fbm(p / 7.))); c = mix(c, vec3(.30, .30, .27), edge * .7); c = mix(c, rust, bare);
   // pas akıntısı: deliklerden aşağı
   float drip = 0.; for (int i = 0; i < 7; i++){ vec2 q = p - uHole[i].xy; float w = uHole[i].z * (.42 + .25 * snoise(vec2(p.y / 40., float(i) * 3.))), L = 34. + 60. * fract(float(i) * .618); if (q.y > 0.) drip = max(drip, smoothstep(w, w * .1, abs(q.x + 1.5 * snoise(vec2(p.y / 30., float(i))))) * (1. - smoothstep(0., L, q.y)) * (.55 + .45 * snoise(vec2(p.x / 1.6, p.y / 60.)))); } c = mix(c, vec3(.33, .15, .07), clamp(drip, 0., 1.) * .62);
@@ -53,7 +53,7 @@ void main(){
   c *= mix(1.06, .9, p.x / S.x); o = vec4(pow(clamp(c, 0., 1.), vec3(1. / 1.12)) * a, a);
 }`;
 /** x, y, yarıçap, 1=mermi deliği 0=cıvata */
-const HOLES = [30, 28, 5.5, 0, 530, 28, 5.5, 0, 30, 206, 5.5, 0, 530, 206, 5.5, 0, 438, 163, 6.5, 1, 474, 139, 5, 1, 505, 176, 6, 1];
+const HOLES = [30, 28, 5.5, 0, 530, 28, 5.5, 0, 30, 206, 5.5, 0, 530, 206, 5.5, 0, 486, 166, 6.5, 1, 513, 190, 5, 1, 512, 152, 5.5, 1];
 
 /** Elle, fırçayla atılmış rakam ve çizik: birkaç titrek çizgi. */
 function brush(g: CanvasRenderingContext2D, pts: number[][], w: number): void { g.lineCap = 'round'; g.lineJoin = 'round'; for (const k of [0, 1]) { g.lineWidth = w * (k ? .55 : 1); g.beginPath(); pts.forEach(([x, y], i) => { const j = k ? Math.sin(i * 7.3 + y) * 1.3 : 0; if (i) g.lineTo(x + j, y - j); else g.moveTo(x + j, y); }); g.stroke(); } }

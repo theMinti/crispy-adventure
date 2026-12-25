@@ -13,9 +13,9 @@ export function itemMenu(ctx: Ctx, it: ItemInst, at: string, other: { key: strin
   const use = (part?: number) => () => { bring(api, it, at); api.cmd({ t: 'use', uid: it.uid, part }); ctx.soon(); }; const go = (to: string, n?: number) => () => { transfer(api, it, at, to, n); ctx.soon(); }; const cmd = (c: Parameters<typeof api.cmd>[0]) => () => { bring(api, it, at); api.cmd(c); ctx.soon(); }; const has = (t: string) => mine.some(c => hasTag(c.it, t));
   const add = (label: [string, string], run: () => void, o: Partial<MenuItem> = {}) => m.push({ label: L(label), run, ...o });
 
-  if (d.food && d.cat === 'food') { add(['Ye', 'Eat'], use()); if (d.food.hunger >= 20) add(['Yarısını ye', 'Eat half'], use(.5)); }
+  if (d.food && d.cat === 'food') add(['Ye', 'Eat'], use());
   else if (d.cat === 'drink') { if (drinkable(it)) add(['İç', 'Drink'], use()); else if (it.fill === 0) add(['İç', 'Drink'], () => { }, { dis: L(['Boş. Musluk ya da çeşmeden doldur', 'Empty. Fill it at a tap or fountain']) }); }
-  if (d.book) { const lv = p.skills[d.book.skill].lvl; add(['Oku', 'Read'], use(), lv >= d.book.max ? { dis: L(['Seviyen yeterli', 'Nothing left to learn']) } : {}); } else if (d.cat === 'book') add(['Oku', 'Read'], use());
+  if (d.book) { const lv = p.skills[d.book.skill].lvl; add(['Oku', 'Read'], use(), lv > d.book.max ? { dis: L(['Bunları biliyorsun', 'You know all this']) } : lv < d.book.max - 4 ? { dis: L(['Sana fazla ileri', 'Too advanced']) } : {}); } else if (d.cat === 'book') add(['Oku', 'Read'], use());
   if (d.cat === 'medical') { if (d.med?.pain || d.med?.antibiotic || d.med?.panic || d.med?.heals?.some(k => k === 'fatigue' || k === 'infection')) add(['Kullan', 'Take'], use()); else add(['Yaraya uygula…', 'Treat a wound…'], () => ctx.open('health')); }
   if (!worn && wearable(it)) { const cur = p.worn[wearable(it)!]; add(['Giy', 'Wear'], go('w:' + wearable(it)), cur ? { hint: L(['Yerine: ', 'Replaces: ']) + name(cur, ctx.lang) } : {}); }
   if (worn) add(['Çıkar', 'Take off'], go('inv'));
@@ -31,7 +31,7 @@ export function itemMenu(ctx: Ctx, it: ItemInst, at: string, other: { key: strin
   // taşıma
   const g1 = m.length; if (other && other.key !== at && !(other.key === 'ground')) add([`Aktar: ${other.n}`, `Move to: ${other.n}`], go(other.key));
   if (it.n > 1 && !hand && !worn) m.push({ label: '', custom: splitter(ctx, it, at, other) }); if (at !== 'ground') add(['Yere bırak', 'Drop'], go('ground')); else if (other?.key === 'ground') add(['Al', 'Take'], go('inv'));
-  if (SALVAGE[it.id] && !worn) add(['Sök', 'Salvage'], cmd({ t: 'craft', id: 'salvage:' + it.uid }), { hint: SALVAGE[it.id].map(([i, n]) => `${n} ${ITEMS[i].n[ctx.lang].toLocaleLowerCase(ctx.lang ? 'en' : 'tr')}`).join(', ') });
+  if (SALVAGE[it.id] && !worn) add(['Sök', 'Salvage'], use(0), { hint: SALVAGE[it.id].map(([i, n]) => `${n} ${ITEMS[i].n[ctx.lang].toLocaleLowerCase(ctx.lang ? 'en' : 'tr')}`).join(', ') });
   if (m.length > g1 && g1) m[g1].sep = true; if (holdable(it) || d.food || d.med) m.push({ label: '', custom: hotbar(ctx, it, at), sep: true });
   ctx.menu.show(x, y, name(it, ctx.lang), m, kb);
 }
@@ -40,7 +40,7 @@ function hotbar(ctx: Ctx, it: ItemInst, at: string): HTMLElement {
 }
 function splitter(ctx: Ctx, it: ItemInst, at: string, other: { key: string; n: string } | null): HTMLElement {
   let n = Math.max(1, it.n >> 1); const out = h('b', null, String(n)), r = h('input', { type: 'range', min: 1, max: it.n - 1, value: n, 'aria-label': ctx.L(['Adet', 'Amount']) }) as HTMLInputElement; r.oninput = () => { n = +r.value; out.textContent = String(n); }; const go = (to: string) => () => { ctx.menu.hide(); transfer(ctx.api, it, at, to, n); ctx.soon(); };
-  return h('div.pn-split', null, h('div', null, h('small', null, ctx.L(['Böl', 'Split'])), r, out), h('div', null, at !== 'ground' && h('button', { onclick: go(at) }, ctx.L(['Ayrı yığın', 'New stack'])), other && h('button', { onclick: go(other.key) }, ctx.L(['Aktar', 'Move'])), at !== 'ground' && other?.key !== 'ground' && h('button', { onclick: go('ground') }, ctx.L(['Bırak', 'Drop']))));
+  return h('div.pn-split', null, h('div', null, h('small', null, ctx.L(['Böl', 'Split'])), r, out), h('div', null, other && other.key !== at && h('button', { onclick: go(other.key) }, ctx.L(['Aktar', 'Move'])), at !== 'ground' && other?.key !== 'ground' && h('button', { onclick: go('ground') }, ctx.L(['Bırak', 'Drop']))));
 }
 function rename(ctx: Ctx, it: ItemInst, pre: () => void): HTMLElement {
   const i = h('input', { type: 'text', maxlength: 32, placeholder: ctx.L(['Silaha ad ver', 'Name this weapon']), value: it.name ?? '' }) as HTMLInputElement; const ok = () => { pre(); ctx.api.cmd({ t: 'rename', uid: it.uid, name: i.value.trim() }); ctx.menu.hide(); ctx.soon(); };

@@ -33,7 +33,7 @@ export class Recipes {
     const e = this.e, t = e.now;
     switch (ev.t) {
       case 'shot': this.shot(ev, sim); break;
-      case 'rack': case 'magout': if (this.pend > 0 && e.near(ev.x, ev.z)) { const a = PLATFORMS[ev.plat]?.action; if (ev.t === 'rack' ? a === 'pump' || a === 'bolt' : a === 'break' || a === 'revolver') { for (let i = Math.min(this.pend, 8); i > 0; i--) this.shell(this.pendCal, ev.x, 1.15, ev.z, sim.player.yaw, a === 'break' || a === 'revolver' ? .35 : 1); this.pend = 0; } } break;
+      case 'rack': case 'magout': case 'magin': if (this.pend > 0 && e.near(ev.x, ev.z)) { const a = PLATFORMS[ev.plat]?.action; if (ev.t === 'rack' ? a === 'pump' || a === 'bolt' : ev.t === 'magin' ? a === 'revolver' : a === 'break' || a === 'revolver') { for (let i = Math.min(this.pend, 8); i > 0; i--) this.shell(this.pendCal, ev.x, 1.15, ev.z, sim.player.yaw, a === 'break' || a === 'revolver' ? .35 : 1); this.pend = 0; } } break;
       case 'melee': if (!e.near(ev.x, ev.z)) break; if (ev.mat !== 'flesh') this.impact(ev.x, ev.y, ev.z, ev.yaw, ev.mat, ev.mat === 'wood' ? .9 : .6, false); else this.h.kick(ev.kill || ev.crit ? .3 : .14); break;
       case 'zhit': if (e.near(ev.x, ev.z, 6)) this.blood(ev.x, ev.y, ev.z, ev.yaw, clamp(ev.dmg / 45, .35, 1.7), ev.kill, ev.part === 1 && ev.kill, (ev.gore & 1) !== 0); break;
       case 'hurt': { const p = sim.player, a = e.rr(0, 6.28); this.h.kick(clamp(ev.dmg / 25, .15, .8)); if (ev.kind !== 'fracture' && ev.kind !== 'burn') this.blood(p.x, 1.2, p.z, a, clamp(ev.dmg / 30, .25, .9), false, false, false); break; }
@@ -61,11 +61,11 @@ export class Recipes {
     if (e.near(mx, mz, 10)) {
       const back = Math.min(.75, bl / 1000 + .12); if (act === 'gas' || act === 'recoil' || !act) this.shell(ev.cal, mx - dx * back, my + .02, mz - dz * back, ev.yaw, 1);
       if (!ev.sup) {
-        const L = .045 + .02 * f; e.glow(3, t, mx + dx * f * .25, my, mz + dz * f * .25, 0, 0, 0, L, f * .75, f, 0, 0, HOT, 3.2, 0, 0, 0, 4 + (e.r() * 3 | 0), 0, true);
-        e.glow(4, t, mx, my, mz, 0, 0, 0, L + .015, f * .3, 0, 0, 0, FIRE, 5, dx * f * 2.3, e.rr(-.04, .1) * f, dz * f * 2.3, 0, 0, true); for (const s of [-1, 1]) if (e.r() < .75) e.glow(4, t, mx, my, mz, 0, 0, 0, L, f * .16, 0, 0, 0, FIRE, 3.4, (dx * .7 - dz * s * .8) * f, e.rr(-.1, .3) * f, (dz * .7 + dx * s * .8) * f);
-        e.glow(0, t, mx + dx * f, my, mz + dz * f, 0, 0, 0, L + .03, f * 2.4, f * 3, 0, 0, FIRE, .5, 0, 0, 0, 0, 0, true); if (sh > 1.15 || gauge) e.sparks(5 * sh, t, mx + dx * f, my, mz + dz * f, dx, .1, dz, 9, .3, 4);
+        const L = .045 + .02 * f; e.glow(3, t, mx + dx * f * .25, my, mz + dz * f * .25, 0, 0, 0, L, f * .75, f, 0, 0, HOT, 1.5, 0, 0, 0, 4 + (e.r() * 3 | 0), 0, true);
+        e.glow(4, t, mx, my, mz, 0, 0, 0, L + .015, f * .3, 0, 0, 0, FIRE, 2.6, dx * f * 2.3, e.rr(-.04, .1) * f, dz * f * 2.3, 0, 0, true); for (const s of [-1, 1]) if (e.r() < .75) e.glow(4, t, mx, my, mz, 0, 0, 0, L, f * .16, 0, 0, 0, FIRE, 2, (dx * .7 - dz * s * .8) * f, e.rr(-.1, .3) * f, (dz * .7 + dx * s * .8) * f);
+        e.glow(0, t, mx + dx * f, my, mz + dz * f, 0, 0, 0, L + .03, f * 1.8, f * 2.4, 0, 0, FIRE, .2, 0, 0, 0, 0, 0, true); if (sh > 1.15 || gauge) e.sparks(5 * sh, t, mx + dx * f, my, mz + dz * f, dx, .1, dz, 9, .3, 4);
       } else e.glow(0, t, mx, my, mz, 0, 0, 0, .04, .06, .1, 0, 0, FIRE, 1.2);
-      e.flash(0, mx + dx * .5, my + .35, mz + dz * .5, C[1] * sh * (ev.sup ? .06 : 1), 5 + C[1] * .35, .075);
+      e.flash(0, mx + dx * .5, my + .35, mz + dz * .5, C[1] * .7 * sh * (ev.sup ? .06 : 1), 5 + C[1] * .35, .075);
       for (let i = e.n((ev.sup ? 2 : 3) * C[2] + 1); i > 0; i--) { const v = e.rr(.6, 3.4) * (gauge ? 1.5 : 1); e.puff(ST.gun, t, mx + dx * .1, my, mz + dz * .1, dx * v + e.rr(-.4, .4), e.rr(-.1, .5), dz * v + e.rr(-.4, .4), e.rr(.7, 1.7), .04, e.rr(.14, .3) * (.7 + .35 * C[2]), WHITE, ev.sup ? .5 : .9); }
       if (!ev.sup && my < 1.6) for (let i = e.n(1.5 * C[2]); i > 0; i--) e.puff(ST.step, t, mx + dx * e.rr(.3, 1.2), .06, mz + dz * e.rr(.3, 1.2), dx * 1.2 + e.rr(-.8, .8), .2, dz * 1.2 + e.rr(-.8, .8), 1, .1, .35, this.dust(mx, mz), .7);
     }
@@ -91,7 +91,7 @@ export class Recipes {
     }
   }
   /** duvar yüzü payı: kenar çizgisinden m. Bina ajanının duvar yarı kalınlığı ~0.1 */
-  surf(_x: number, _z: number): number { return .1; }
+  surf(_x: number, _z: number): number { return .095; }
   private snap(v: number, n: number): number { return n === 0 ? v : Math.round(v); }
   private shardAt(x: number, y: number, z: number, vx: number, vz: number, s: number): void { const e = this.e; e.debris.shard.spawn(e.now, x, y, z, vx * e.rr(.2, 2.2) + e.rr(-.7, .7), e.rr(-.3, 1.4), vz * e.rr(.2, 2.2) + e.rr(-.7, .7), s * e.rr(.5, 1.8), s * .5, s * e.rr(.5, 1.6), 0xb9cbc8, e.rr(.7, 1.1), e.r(), e.r(), e.r()); }
 

@@ -3,7 +3,7 @@
 // Yol dili SVG benzeri: M L H V C Q Z (küçük harf göreli) + `E cx cy rx ry` elips, `R x y w h r` yuvarlak dikdörtgen.
 export const INK = '#1d2320';
 export type Mat = [number, number, number, number, number, number];
-interface Geo { p: Path2D; inv?: Path2D; pts: number[]; min: number }
+export interface Geo { p: Path2D; inv?: Path2D; pts: number[]; min: number }
 const geos = new Map<string, Geo>();
 function geo(d: string): Geo {
   let g = geos.get(d); if (g) return g;
@@ -35,7 +35,7 @@ export const dark = (c: string, t = .34) => mix(c, '#1b2226', t); export const l
 export const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
 
 export interface Opt { sh?: number /*gölge payı 0..1, 0 yok*/; hi?: boolean; ln?: number /*iç çizgi çarpanı*/; out?: boolean /*dış kontura katıl*/; a?: number; cap?: CanvasLineCap }
-interface Op { k: 'f' | 't' | 'l' | '(' | ')'; g?: Geo; m: Mat; s: number; c: string; w: number; sh: number; hi: boolean; ln: number; out: boolean; a: number; cap: CanvasLineCap }
+export interface Op { k: 'f' | 't' | 'l' | '(' | ')'; g?: Geo; m: Mat; s: number; c: string; w: number; sh: number; hi: boolean; ln: number; out: boolean; a: number; cap: CanvasLineCap }
 export interface State { fill: number; cond: number; full: boolean }
 /** p.f dolgu, p.t boru (kalın çizgi), p.l ince çizgi, p.d çıkartma (çizgisiz leke/etiket) */
 export class Pen {

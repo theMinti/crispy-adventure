@@ -15,6 +15,7 @@ export class Menus {
   constructor(root: HTMLElement, private api: GameApi) {
     this.el = h('div', { class: 'si hud-menus', hidden: true }); root.append(this.el);
     addEventListener('keydown', e => this.key(e), true); addEventListener('resize', () => { if (this.current) { applyScale(this.el, api.settings.uiScale); if (this.current === 'main') this.sign(); this.form?.resize(); } });
+    for (const t of ['keydown', 'keyup', 'pointerdown', 'wheel'] as const) this.el.addEventListener(t, e => e.stopPropagation());
     this.el.addEventListener('contextmenu', e => e.preventDefault());
   }
   show(k: MenuKind | null): void {
@@ -35,7 +36,7 @@ export class Menus {
     const k = this.current; if (!k) return; const typing = e.target instanceof HTMLInputElement && e.target.type === 'text';
     if (e.key === 'Escape') { if (typing) (e.target as HTMLElement).blur(); else if (k === 'pause') this.resume(); else if (k === 'new') this.form!.escape() || this.go('main'); else if (['settings', 'credits', 'help'].includes(k)) this.goBack(); e.preventDefault(); e.stopImmediatePropagation(); return; }
     if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && ['main', 'pause', 'dead'].includes(k)) { const b = [...this.el.querySelectorAll<HTMLElement>('.hud-row:not(:disabled)')], i = b.indexOf(document.activeElement as HTMLElement); b[(i + (e.key === 'ArrowDown' ? 1 : -1) + b.length) % b.length]?.focus(); e.preventDefault(); }
-    if (!e.ctrlKey && !e.metaKey && !/^F\d+$/.test(e.key)) e.stopPropagation(); // menü açıkken tuşlar oyuna geçmesin
+    if (!this.el.contains(e.target as Node) && !e.ctrlKey && !e.metaKey && !/^F\d+$/.test(e.key)) e.stopPropagation(); // menü açıkken tuşlar oyuna geçmesin
   }
   private row(label: string, on: () => void, o: { first?: boolean; dis?: boolean; note?: string } = {}): HTMLElement { return h('button', { class: 'hud-row', type: 'button', disabled: o.dis, 'data-first': o.first, onclick: on }, h('span', null, label), o.note && h('small', null, o.note)); }
   private sheet(title: string, cls: string, body: Kid[], foot: Kid[] = []): HTMLElement { return h('section', { class: `paper hud-sheet ${cls}`, role: 'dialog', 'aria-label': title }, h('header', { class: 'hud-sheet-h' }, h('h2', null, title)), h('div', { class: 'hud-sheet-b' }, ...body), h('footer', { class: 'hud-sheet-f' }, ...foot, h('button', { class: 'btn', type: 'button', 'data-first': true, onclick: () => this.goBack() }, this.t('Geri dön', 'Go back')))); }

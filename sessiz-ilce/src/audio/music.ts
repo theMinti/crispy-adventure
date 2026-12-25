@@ -1,6 +1,6 @@
 // SESSİZ İLÇE — müzik: tezeneli telli çalgı (bağlama/cura tınısı, Karplus–Strong), dem (drone), seyrek vurma. Ezgi her seferinde kuraldan üretilir; var olan bir eser alıntılanmaz.
 // Fikir: ilçe boş, saz uzakta bir evde çalınıyor gibi. Cümle biter, uzun sessizlik kalır. Tehlike büyüyünce ezgi susar; yalnız dem ve kasnak kalır.
-import { pluck, impulse, type Kit, type Recipe } from './dsp';
+import { pluck, loadIR, type Kit, type Recipe } from './dsp';
 import type { Bank } from './bank';
 
 /** Pişirilen tel perdeleri: re3'e (146,83 Hz) göre yarım ses */
@@ -34,7 +34,7 @@ interface N { d: number; b: number; orn: 0 | 1 | 2 /*çarpma, titretim*/ }
 
 export class Music {
   mood: Mood = 'off'; private tension = 0; private want = 0; private next = 0; private phrase: { g: GainNode; end: number } | null = null; private loops = new Map<string, { g: GainNode; v: number }>(); private beatAt = 0; private beatI = 0; private sting = -99; private motif: number[] = []; private bowAt = 0; readonly out: GainNode; private wet: GainNode; phrases = 0;
-  constructor(private c: BaseAudioContext, private bank: Bank, dest: AudioNode, private rnd: () => number = Math.random) { this.out = c.createGain(); this.out.connect(dest); const cv = c.createConvolver(); cv.normalize = false; cv.buffer = impulse('hall', c.sampleRate); const w = c.createGain(); w.gain.value = 0.42; cv.connect(w); w.connect(dest); this.wet = c.createGain(); this.wet.connect(cv); this.out.connect(this.wet); }
+  constructor(private c: BaseAudioContext, private bank: Bank, dest: AudioNode, private rnd: () => number = Math.random) { this.out = c.createGain(); this.out.connect(dest); const cv = c.createConvolver(); loadIR(cv, 'hall'); const w = c.createGain(); w.gain.value = 0.42; cv.connect(w); w.connect(dest); this.wet = c.createGain(); this.wet.connect(cv); this.out.connect(this.wet); }
   /** mood: sakin katman; tension 0..1: kovalayan zombi baskısı */
   set(m: Mood, tension: number): void { if (m !== this.mood) { const now = this.c.currentTime, was = this.mood; this.mood = m; if (m === 'off' || m === 'menu' || was === 'menu') this.fadePhrase(m === 'menu' ? 0.4 : 1.2); this.next = now + (m === 'menu' ? 1.2 : m === 'off' ? 1e9 : was === 'off' || was === 'menu' ? 14 + this.rnd() * 14 : Math.max(6, Math.min(this.next - now, this.pickGap()))); } this.want = tension; }
   private pickGap(): number { const m = this.mood; if (m === 'off') return 1e9; const [a, b] = MOOD[m].gap; return a + (b - a) * this.rnd(); }

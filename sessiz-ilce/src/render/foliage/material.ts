@@ -80,14 +80,14 @@ export function plantMaterial(mode: Mode = 'tree', extra?: { vertPars: string; v
     vertMain: /* glsl */`vLeaf = aLeaf; vUvF = uv; vI = aInst.xyw;
 ${mode === 'crop' ? 'vCrop = aCrop;' : ''}${mode === 'litter' ? 'vLeaf.x = aInst.w; vI.z = 0.;' : ''}
 ${extra?.vertMain ?? TREE_VERT}`,
-    fragPars: /* glsl */`varying vec4 vLeaf; varying vec2 vUvF; varying vec3 vI; uniform sampler2D uLeafTex; uniform vec3 uPal[${PALETTE.length * 3}]; float siThin;
+    fragPars: /* glsl */`${DEF[mode]}varying vec4 vLeaf; varying vec2 vUvF; varying vec3 vI; uniform sampler2D uLeafTex; uniform vec3 uPal[${PALETTE.length * 3}]; float siThin;
 ${mode === 'crop' ? 'varying vec4 vCrop;' : ''}
 /* Taç erimesi: parça, kamera–oyuncu ışınının önünde ve yakınındaysa. Duvar kesitinden geniş yarıçap; yalnız renk geçişinde. */
 float siCrown(vec3 p){ vec3 d = uPlayer + vec3(0., 1., 0.) - cameraPosition; float L = length(d); d /= L; vec3 q = p - cameraPosition; float t = dot(q, d), r = uCut.z * 1.45;
   return uCut.w * step(t, L - .35) * (1. - smoothstep(r * .5, r, length(q - d * t))) * smoothstep(1.2, 1.9, p.y); }
 vec3 siBark(vec3 c, float id, vec2 u, vec3 p){
   vec4 a = texture2D(uNoise, vec2(u.x, u.y * .16)), b = texture2D(uNoise, vec2(u.x * 2., u.y * .5 + .3)), w = texture2D(uNoise, p.xz * .11 + p.y * .07);
-  if (id > -1.5) { float cr = smoothstep(.12, .42, a.b); c = mix(c * .42, c * mix(vec3(1.08, 1.02, .96), vec3(1.3, .98, .74), smoothstep(2.5, 7., p.y)), cr) * (.8 + .4 * b.g); } /* çam: levha levha, üstte kızıl */
+  if (id > -1.5) { float cr = 1. - smoothstep(.36, .66, a.b + (b.g - .5) * .3); c = mix(c * .4, c * mix(vec3(1.08, 1.02, .96), vec3(1.3, .98, .74), smoothstep(2.5, 7., p.y)), cr) * (.8 + .4 * b.g); } /* çam: levha levha, üstte kızıl */
   else if (id > -2.5) { float cr = smoothstep(.3, .62, texture2D(uNoise, vec2(u.x * 2., u.y * .09)).r * .6 + b.g * .4); c *= mix(.5, 1.22, cr); } /* meşe: boyuna çatlak */
   else if (id > -3.5) { float l = smoothstep(.66, .74, texture2D(uNoise, vec2(u.x, u.y * 1.4)).g); c = mix(c * (1.02 + .2 * b.r), c * .35, l * .8); c *= mix(.62, 1., smoothstep(.1, 1.8, p.y + a.r)); } /* kavak: soluk, benekli */
   else if (id > -4.5) { c *= .55 + .85 * smoothstep(.28, .7, texture2D(uNoise, vec2(u.x + u.y * .18, u.y * .12)).r * .7 + b.g * .3); } /* zeytin: burgulu */

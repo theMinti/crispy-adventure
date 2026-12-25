@@ -31,7 +31,7 @@ export class Post {
   private rtScene!: THREE.WebGLRenderTarget; private rtAO = rt(); private rtBright = rt(); private rtAir = rt(); private rtAir2 = rt(); private rtLdr = rt({ type: THREE.UnsignedByteType }); private rtVein = rt({ type: THREE.UnsignedByteType });
   private ao: N8AOPostPass | null = null; private bloom: MipmapBlurPass | null = null; private aa: EffectPass | null = null; private aaKind: Tier['aa'] | null = null;
   private quad: Quad; private pre: THREE.ShaderMaterial; private air: THREE.ShaderMaterial; private airBlur: THREE.ShaderMaterial; private vein: THREE.ShaderMaterial; private comp: THREE.ShaderMaterial;
-  private veinDirty = true; private lens = 0; private time = 0; private drift = new THREE.Vector2(); private lightScan = 0; private sun: THREE.DirectionalLight | null = null; private hemis: THREE.HemisphereLight[] = []; private snapNext = true;
+  private veinDirty = true; private lens = 0; private eye = 1; private time = 0; private drift = new THREE.Vector2(); private lightScan = 0; private sun: THREE.DirectionalLight | null = null; private hemis: THREE.HemisphereLight[] = []; private snapNext = true;
   private restored = () => { this.veinDirty = true; this.lightScan = 0; };
 
   constructor(private renderer: THREE.WebGLRenderer, private scene: THREE.Scene, private camera: THREE.PerspectiveCamera) {
@@ -90,10 +90,16 @@ export class Post {
     this.scene.traverse(o => { const d = o as THREE.DirectionalLight, h = o as THREE.HemisphereLight; if (h.isHemisphereLight) this.hemis.push(h); else if (d.isDirectionalLight && (d.castShadow ? 100 : 0) + d.intensity > best) { best = (d.castShadow ? 100 : 0) + d.intensity; this.sun = d; } });
   }
 
+  /** Göz uyumu: sahnedeki ışık bütçesinden pozlama telafisi. Kapalı/alçak güneşli gündüzü okunur tutar, gece karışmaz (lamba adaları karanlıkta kalsın). */
+  private adapt(dt: number, snap: boolean): number {
+    const lu = (c: THREE.Color) => c.r * .2126 + c.g * .7152 + c.b * .0722, s = this.sun; let E = s && s.visible ? s.intensity * lu(s.color) * Math.max(.12, env.uSunDir.value.y) : 0; for (const h of this.hemis) if (h.visible) E += h.intensity * lu(h.color); if (E < .001) E = 1;
+    const n = clamp(env.uNight.value, 0, 1), goal = clamp(Math.pow(2.6 / E, .48), .85, 2) * (1 - n) + 1.35 * n; return this.eye = snap ? goal : this.eye + (goal - this.eye) * (1 - Math.exp(-dt / 1.2));
+  }
+
   private airPass(ctx: FrameCtx): boolean {
     const L = this.look.cur, a = this.air.uniforms, m = a.uMist.value as THREE.Vector4, w = env.uWind.value; m.set(L.low, L.dust, .55, L.dust > .002 || L.low > .001 ? 11 : 0); if (L.low + L.dust < 1e-4) return false;
     this.drift.x += w.x * (.25 + 2.4 * w.z) * ctx.simDt; this.drift.y += w.y * (.25 + 2.4 * w.z) * ctx.simDt;
-    this.scanLights(); const s = this.sun, sm = s?.castShadow && s.visible ? s.shadow.map?.depthTexture : null, on = this.t.shafts && !!sm && sm.compareFunction !== null && s!.intensity > .01;
+    const s = this.sun, sm = s?.castShadow && s.visible ? s.shadow.map?.depthTexture : null, on = this.t.shafts && !!sm && sm.compareFunction !== null && s!.intensity > .01;
     if (on !== ('SHAFTS' in this.air.defines)) { if (on) this.air.defines.SHAFTS = 1; else delete this.air.defines.SHAFTS; this.air.needsUpdate = true; } a.tShadow.value = on ? sm : null; if (on) (a.uShadowM.value as THREE.Matrix4).copy(s!.shadow.matrix);
     const sun = a.uSunL.value as THREE.Vector3, amb = a.uAmbL.value as THREE.Vector3; if (s && s.visible) sun.set(s.color.r, s.color.g, s.color.b).multiplyScalar(s.intensity * .32 * L.sun * (1 - .8 * smooth(.5, 1, ctx.sim.weather.cloud))); else sun.set(0, 0, 0);
     amb.set(0, 0, 0); for (const h of this.hemis) if (h.visible) { amb.x += h.color.r * h.intensity; amb.y += h.color.g * h.intensity; amb.z += h.color.b * h.intensity; } if (!this.hemis.length) amb.set(env.uSkyColor.value.r, env.uSkyColor.value.g, env.uSkyColor.value.b); amb.multiplyScalar(.42); const f0 = .10 * smooth(.2, 1, env.uNight.value); amb.x += .10 * f0; amb.y += .13 * f0; amb.z += .19 * f0;
@@ -103,8 +109,8 @@ export class Post {
 
   render(ctx: FrameCtx): void {
     const r = this.renderer, cam = this.camera, u = this.comp.uniforms; if (r.getContext().isContextLost()) return; r.info.reset(); const dt = ctx.dt; this.time = (this.time + dt) % 3600;
-    const snap = this.snapNext; this.snapNext = false; if (snap) this.look.snap(); const L = this.look.update(ctx), c = this.condition; c.update(ctx, snap);
-    u.uT.value = this.time; u.uExposure.value = L.exposure; setV(u.uWb, L.wb); setV(u.uSlope, L.slope); setV(u.uShadowTint, L.sh); setV(u.uHighTint, L.hi); u.uOffset.value = L.offset; u.uPower.value = L.power; u.uSat.value = L.sat; u.uSplit.value = L.split; u.uBlack.value = L.black; u.uNight.value = L.night; u.uVignette.value = L.vig; u.uBloom.value = L.bloom; u.uGrain.value = L.grain * this.grain * 2; this.pre.uniforms.uThr.value = L.thr;
+    const snap = this.snapNext; this.snapNext = false; if (snap) this.look.snap(); const L = this.look.update(ctx), c = this.condition; c.update(ctx, snap); this.scanLights(); const eye = this.adapt(dt, snap);
+    u.uT.value = this.time; u.uExposure.value = L.exposure * eye; setV(u.uWb, L.wb); setV(u.uSlope, L.slope); setV(u.uShadowTint, L.sh); setV(u.uHighTint, L.hi); u.uOffset.value = L.offset; u.uPower.value = L.power; u.uSat.value = L.sat; u.uSplit.value = L.split; u.uBlack.value = L.black; u.uNight.value = L.night; u.uVignette.value = L.vig; u.uBloom.value = L.bloom; u.uGrain.value = L.grain * this.grain * 2; this.pre.uniforms.uThr.value = L.thr;
     if (this.ao) this.ao.configuration.intensity = L.ao;
     u.uHurt.value = c.hurt; u.uBeat.value = c.beat; u.uBleed.value = c.bleed; u.uPanic.value = c.panic; u.uTired.value = c.tired; u.uLid.value = c.lid; u.uWoozy.value = c.woozy; u.uInfect.value = c.infect; u.uPain.value = c.pain; u.uDead.value = c.dead; u.uCrit.value = c.crit; u.uPale.value = c.pale; u.uFlash.value = c.flash;
     const wx = ctx.sim.weather, wantLens = this.q === 'low' || c.calm || ctx.sim.player.inBld > 0 ? 0 : smooth(.62, 1, wx.rain); this.lens = snap ? wantLens : this.lens + (wantLens - this.lens) * (1 - Math.exp(-dt / 3)); u.uLens.value = this.lens < .015 ? 0 : this.lens; (u.uNF.value as THREE.Vector2).set(cam.near, cam.far);

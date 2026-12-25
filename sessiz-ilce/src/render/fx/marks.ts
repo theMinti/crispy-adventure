@@ -28,7 +28,7 @@ void main(){
   } else if (t < 19.) { // göl: loblar
     q = p + (n.rg - .5) * .5 + (m.rg - .5) * .09; for (int i = 0; i < 7; i++) { float k = s + float(i) * 5.3, a = float(i) * .8976 + h(k) * .7; d = smin(d, length(q - vec2(cos(a), sin(a)) * (.16 + .26 * h(k + 1.))) - (.2 + .15 * h(k + 2.)), .22); } th = 1.;
   } else if (t < 22.) { // tek damla + uydular
-    d = length(p + w * .5) - .42; float a0 = atan(p.y, p.x); d += .05 * sin(a0 * 11. + s) * h(s); for (int i = 0; i < 9; i++) { float k = s + float(i) * 4.1, a = h(k) * 6.283, l = .52 + .36 * h(k + .7); d = min(d, drop(p, vec2(cos(a), sin(a)) * l, a, .025 + .05 * h(k + 2.), 1.6)); }
+    d = length(p + w * .5) - .42; float a0 = atan(p.y, p.x); d += .035 * sin(a0 * 7. + s) * sin(a0 * 3. + s * 2.); for (int i = 0; i < 9; i++) { float k = s + float(i) * 4.1, a = h(k) * 6.283, l = .52 + .36 * h(k + .7); d = min(d, drop(p, vec2(cos(a), sin(a)) * l, a, .025 + .05 * h(k + 2.), 1.6)); }
   } else if (t < 24.) { // sürüklenme
     float st = texture(uNoise, vec2(p.x * .05 + s, p.y * .55)).r; d = max(abs(p.y + w.y) - .34 + .1 * n.r, abs(p.x) - .84); d += (st - .46) * .9 * (.35 + .65 * smoothstep(-.8, .8, p.x)); th = -.35;
   } else if (t < 26.) { // duvarda akan: üstte sıçrama, altta süzülen çizgiler (−y aşağı)
@@ -38,7 +38,7 @@ void main(){
     float a0 = atan(p.y, p.x), r = length(p), f = (floor(a0 * 7. / 6.283 + h(s)) + .5) * 6.283 / 7.; d = r * (.86 + .2 * cos(a0 - f)) - (.42 + .24 * h(floor(a0 * 7. / 6.283) + s)) + (m.g - .5) * .2; th = smoothstep(.17, .11, r + (m.r - .5) * .06);
     for (int i = 0; i < 4; i++) { float a = h(s + float(i) * 3.) * 6.283; vec2 q2 = rot(a) * p; float c = abs(q2.y + (n.r - .5) * .22 * q2.x) - .016 * (1. - q2.x); if (q2.x > 0.) d = min(d, max(c, q2.x - .6 - .3 * h(s + float(i)))); }
   } else if (t < 29.) { // tahta: lif boyunca (x) yırtık
-    d = length(p * vec2(.55 + .5 * texture(uNoise, vec2(p.y * .9, .3)).r, 1.7)) - .36 + (texture(uNoise, vec2(p.x * .1, p.y * 1.4)).r - .5) * .42; th = smoothstep(.2, .12, length(p * vec2(.8, 1.)) + (m.r - .5) * .1);
+    float fb = texture(uNoise, vec2(p.x * .04 + .2, p.y * 1.1)).g, side = h(floor(p.y * 9.) + s); d = max(abs(p.y + w.y) - .2 - .1 * n.r, abs(p.x) - .16 - .62 * side * side) + (fb - .5) * .16; th = smoothstep(.17, .1, length(p * vec2(.75, 1.)) + (m.r - .5) * .16);
   } else if (t < 30.) { d = length(p) - .4 + (m.g - .5) * .16; th = smoothstep(.2, .15, length(p)); }
   else if (t < 31.) { // cam: yıldız çatlak
     float a0 = atan(p.y, p.x), r = length(p); d = r - .09; for (int i = 0; i < 9; i++) { float a = float(i) * .698 + h(s + float(i)) * .5; vec2 q2 = rot(a) * p; float c = abs(q2.y + (n.g - .5) * .12 * q2.x) - .011; if (q2.x > 0.) d = min(d, max(c, q2.x - .45 - .45 * h(s + float(i) * 2.))); } float sg = r * (.94 + .08 * cos(a0 * 9.)); d = min(d, abs(sg - .3) - .009); th = smoothstep(.1, .07, r); }
@@ -47,11 +47,11 @@ void main(){
   o = vec4(clamp(.5 - d * 2.6, 0., 1.), t < 26. ? clamp(.5 + th * .5 + (n.r - .5) * .9, 0., 1.) : th, clamp(n.r * .55 + m.g * .45, 0., 1.), 1.);
 }`;
 
-const VERT_PARS = /* glsl */`attribute vec4 aD0, aD1; varying vec4 vD0; varying vec4 vD1; varying float vAge; uniform float uT;`;
+const VERT_PARS = /* glsl */`attribute vec4 aD0, aD1; flat varying vec4 vD0; flat varying vec4 vD1; flat varying float vAge; uniform float uT;`;
 const VERT_MAIN = /* glsl */`
 vD0 = aD0; vD1 = aD1; vAge = uT - aD0.z; { float gr = aD0.w > 0. ? 1. - exp(-max(vAge, 0.) / aD0.w * 2.6) : 1.; float s = vAge < 0. ? 0. : mix(aD1.x, 1., gr); transformed.xy *= aD0.y == 0. && aD0.x >= ${T.run}. ? step(0., vAge) : s; }`;
 const FRAG_PARS = /* glsl */`
-varying vec4 vD0; varying vec4 vD1; varying float vAge; uniform sampler2D uMark; uniform float uWash; float mkWet, mkTh; vec2 mkG;
+flat varying vec4 vD0; flat varying vec4 vD1; flat varying float vAge; uniform sampler2D uMark; uniform float uWash; float mkWet, mkTh; vec2 mkG;
 vec4 mk(vec2 q){ vec2 id = vec2(mod(vD0.x, ${COLS}.), floor(vD0.x / ${COLS}.)); return texture2D(uMark, (id + clamp(q * .5 + .5, .01, .99)) / vec2(${COLS}., ${ROWS}.)); }`;
 /* vObj.xy: karo içi -1..1 */
 const FRAG_COLOR = /* glsl */`
@@ -76,9 +76,9 @@ if (siCut(vWfx, 1.1) > siDither(gl_FragCoord.xy)) discard;
   diffuseColor = vec4(c, a * vD1.y); if (diffuseColor.a < .01) discard; }`;
 /* ıslak kanda gökyüzü yansıması: sahte Fresnel + pürüz normali; güneş parlaması standart BRDF'ten gelir */
 const FRAG_LIT = /* glsl */`
-if (mkWet > .01) { vec3 vd = normalize(cameraPosition - vWfx), wn2 = normalize(vWn + (vec3(mkG.x, 0., -mkG.y)) * 1.1); vec4 l2 = siLight(vWfx, vWn); float fr = .018 + .4 * pow(1. - max(dot(wn2, vd), 0.), 4.);
-  vec3 rf = reflect(-vd, wn2); float gl = smoothstep(.62, .86, texture2D(uNoise, rf.xz * .35 + vWfx.xz * .13).r + rf.y * .14);
-  outgoingLight += (uSkyColor * mix(.2, 1., l2.a) * (.12 + 2.2 * gl) + l2.rgb * uLightK * .5) * fr * mkWet * (1. + .7 * uWet * l2.a); }`;
+if (mkWet > .01) { vec3 vd = normalize(cameraPosition - vWfx), wn2 = normalize(vWn + (vec3(mkG.x, 0., -mkG.y)) * 1.1); vec4 l2 = siLight(vWfx, vWn); float fr = .018 + .4 * pow(1. - clamp(dot(wn2, vd), 0., 1.), 4.);
+  vec3 rf = reflect(-vd, wn2); float gl = smoothstep(.68, .88, texture2D(uNoise, rf.xz * .35 + vWfx.xz * .13).r + rf.y * .14);
+  outgoingLight += (mix(uSkyColor, vec3(dot(uSkyColor, vec3(.333))), .6) * mix(.2, 1., l2.a) * (.1 + 1.3 * gl) + l2.rgb * uLightK * .5) * fr * mkWet * (1. + .7 * uWet * l2.a); }`;
 
 export class Marks {
   mesh: THREE.InstancedMesh; private d0: THREE.InstancedBufferAttribute; private d1: THREE.InstancedBufferAttribute; private head = 0; private lo = 1e9; private hi = -1; private rt: THREE.WebGLRenderTarget; baked = false; count = 0;

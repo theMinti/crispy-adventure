@@ -1,7 +1,7 @@
 // Tabela atlası: tek 1024×2048 canvas, 2×32 yuva. Yazılar bina adından gelir; marka ya da arma yok.
 import * as THREE from 'three';
 import type { BldType } from '../../core/types';
-import { hash } from '../../core/math';
+import { hash } from '../../core/rng';
 
 const W = 1024, H = 2048, CW = 512, CH = 64;
 const STYLES: [string, string, string][] = [ // [zemin, yazı, şerit]

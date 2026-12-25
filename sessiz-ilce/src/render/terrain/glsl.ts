@@ -16,7 +16,7 @@ vec2 th2(vec2 p){ vec3 q = fract(vec3(p.xyx) * vec3(.1031, .1030, .0973)); q += 
 /** Hava örtüsü: zemin, çıkartma ve su aynı maskeyi kullanır ki birikinti/kar kenarları çakışsın. */
 export const WEATHER_GLSL = /* glsl */`
 /** birikinti maskesi 0..1. n1: iri, n2: orta gürültü; hb: yüzey yüksekliği; ab: yüzeyin su tutması (asfalt 1, ot .45) */
-float tPuddle(vec4 n1, vec4 n2, float hb, float ab, float px){ float m = n1.r * .55 + n2.r * .45 + ab * .16 - .16; float lim = mix(.86, .515, sqrt(clamp(uWet, 0., 1.))); return smoothstep(lim, lim + .035 + px * .4, m - (hb - .5) * .09) * smoothstep(.05, .3, uWet); }
+float tPuddle(vec4 n1, vec4 n2, float hb, float ab, float px){ float m = n1.r * .55 + n2.r * .45 + ab * .16 - .16; float lim = mix(.86, .545, sqrt(clamp(uWet, 0., 1.))); return smoothstep(lim, lim + .035 + px * .4, m - (hb - .5) * .09) * smoothstep(.05, .3, uWet); }
 /** kar örtüsü 0..1 */
 float tSnow(vec4 n2, vec4 n3, float hb, float hold){ float s = uSnow * 1.75 - .42 + hold + (n2.r - .5) * 1.1 + (n3.r - .5) * .7 - (hb - .5) * .55 * (1.2 - uSnow); return smoothstep(.0, .34, s) * smoothstep(.01, .08, uSnow); }
 /** Yağmur halkası normali: hücre başına zamanla açılan tek dalga. Bu proje için yazıldı (KÜL HATTI zemininden uyarlandı);
@@ -29,7 +29,7 @@ vec2 tRain(vec2 p, float px){ if (uRain < .01) return vec2(0.); float k = 1. - s
 vec3 tSky(vec3 p, vec3 R, float bl){
   float cl = textureLod(uNoise, p.xz * .013 + R.xz / max(R.y, .25) * .10 + uWind.xy * uTime * .003, bl).r; vec3 s = mix(uGroundColor * .5, uSkyColor * mix(1.25, .5, smoothstep(.40, .64, cl) * (.35 + uCloud.z)), smoothstep(-.05, .3, R.y));
   s += uSunColor * pow(max(dot(R, uSunDir), 0.), 48.) * .6 * siCloud(p);
-  vec3 l = texture2D(uLight, (p.xz + R.xz * 1.1) / uN).rgb * .5 + texture2D(uLight, (p.xz + R.xz * 2.6) / uN).rgb * .5; return s + l * uLightK * .5; }`;
+  vec3 l = texture2D(uLight, (p.xz + R.xz * 1.1) / uN).rgb * .5 + texture2D(uLight, (p.xz + R.xz * 2.6) / uN).rgb * .5; return s * .8 + l * uLightK * .22; }`;
 
 /** Su dibi derinliği (maps.ts bedY ile aynı) */
 export const BED_GLSL = `float tBed(float d){ return -${f(BED)} * smoothstep(0., 1., clamp((d + .45) / 2.6, 0., 1.)); }`;

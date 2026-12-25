@@ -1,5 +1,5 @@
 // Envanter: solda üstündekiler (figür yuvaları + liste), sağda çevre (kaplar + yer).
-import type { BodyPart, Container, ItemInst, WearSlot } from '../../core/types';
+import type { BodyPart, Container, Interact, ItemInst, WearSlot } from '../../core/types';
 import { ITEMS } from '../../data/items';
 import { card, tone } from './card';
 import { setIcon } from './icons';
@@ -63,6 +63,6 @@ export class InvView implements View {
   }
   private nearEmpty(): Node | string {
     const { api, L } = this.ctx; if (this.near.at === 'ground') return L(['Yerde bir şey yok. Buraya sürüklediğin yere düşer.', 'Nothing on the ground. Drag here to drop.']); const c = this.conts.find(x => 'c:' + x.id === this.near.at); if (!c) return ''; if (c.locked) return L(['Kilitli. Levyeyle zorlanabilir.', 'Locked. A crowbar could force it.']);
-    if (!c.filled) { const it = api.interacts().find(i => Math.hypot(i.x - c.x, i.z - c.z) < .9); return h('div', null, h('p', null, L(['İçine henüz bakmadın.', 'You have not looked inside yet.'])), it && h('button.btn', { onclick: () => { api.cmd({ t: 'interact', it }); this.ctx.soon(); } }, L(it.label))); } return L(['Boş.', 'Empty.']);
+    if (!c.filled) { const it: Interact = { id: 'c:' + c.id, label: ['Ara', 'Search'], x: c.x, z: c.z, y: 1, cmd: { t: 'cancel' } }; return h('div', null, h('p', null, L(['İçine henüz bakmadın.', 'You have not looked inside yet.'])), h('button.btn.main', { onclick: () => { api.cmd({ t: 'interact', it }); this.ctx.soon(); } }, L(it.label))); } return L(['Boş.', 'Empty.']);
   }
 }

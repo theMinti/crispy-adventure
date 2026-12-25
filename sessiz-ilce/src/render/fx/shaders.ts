@@ -160,10 +160,10 @@ void main(){
 export const FLAME_VERT = /* glsl */`
 attribute vec4 aA, aB, aC; uniform float uT, uPx;
 ${WORLD_PARS_GLSL}
-varying vec2 vP; varying float vY; flat varying vec4 vI;
+varying vec2 vP; varying float vY; flat varying vec4 vI; flat varying float vW;
 void main(){
   float kind = aB.w; ${CAM}
-  vec4 lg = texture2D(uLight, aA.xz / uN); float vis = mix(kind == 2. ? 0. : .3, 1., smoothstep(.1, .7, siVis(vec3(aA.x, 0., aA.z)))); vI = vec4(aB.y, aB.z * vis, kind, aA.w);
+  vec4 lg = texture2D(uLight, aA.xz / uN); float vis = mix(kind == 2. ? 0. : .3, 1., smoothstep(.1, .7, siVis(vec3(aA.x, 0., aA.z)))); vI = vec4(aB.y, aB.z * vis, kind, aA.w); vW = aB.x;
   if (vI.y < .01) { gl_Position = vec4(2., 2., 2., 1.); return; }
   vec3 wp; vec2 q = position.xy;
   if (kind == 2.) { wp = aA.xyz + (R * q.x + U * q.y) * aB.x; vP = q; }
@@ -176,7 +176,7 @@ void main(){
   vec4 o = projectionMatrix * viewMatrix * vec4(wp + normalize(cameraPosition - aA.xyz) * (aB.x * .5 + .08), 1.); gl_Position.z = o.z / o.w * gl_Position.w;
 }`;
 export const FLAME_FRAG = /* glsl */`
-uniform sampler2D uNoise; uniform float uT, uPx, uNight; varying vec2 vP; varying float vY; flat varying vec4 vI;
+uniform sampler2D uNoise; uniform float uT, uPx, uNight; varying vec2 vP; varying float vY; flat varying vec4 vI; flat varying float vW;
 ${BLACKBODY}
 void main(){
   vec3 em = vec3(0.); float al = 0., sd = vI.x;
@@ -186,23 +186,23 @@ void main(){
     al *= vI.y * .85; if (al < .02) discard; em = vec3(.012) * al;
   } else {
     float y = vP.y, x = vP.x, hs = clamp(vI.w, .25, 2.2);
-    vec2 q = vec2(x * .16 * hs + sd * 3.7, y * .2 * hs - uT * .34 / sqrt(hs));
+    vec2 q = vec2(x * .34 * vW + sd * 3.7, y * .2 * hs - uT * .34 / sqrt(hs));
     vec4 w1 = texture2D(uNoise, q * .55 + sd); vec2 wp = (w1.rg - .5);
     vec4 n1 = texture2D(uNoise, q * vec2(1.25, 1.) + wp * .16), n2 = texture2D(uNoise, q * vec2(3.1, 2.4) - vec2(sd, uT * .16) + wp * .1);
-    float n = n1.r * .72 + n2.r * .38, yy = max(y, 0.);
+    float n = n1.r * .72 + n2.r * .38, crown = .42 + 1.15 * texture2D(uNoise, vec2(x * vW * .3 + sd * 5.3, sd * 2.1 + uT * .09)).r, yy = max(y, 0.) / min(crown, 1.);
     if (vI.z < .5) {
       float xx = x + wp.x * 1.9 * yy + sin(uT * 3.1 + sd * 40. + y * 4.) * .09 * yy;
       float wid = .8 * pow(max(1. - yy, 0.), .62) * smoothstep(-.12, .2, y) + .015;
       float f = 1. - abs(xx) / wid;                                          // gövde
       f = f * .95 + (n - .5) * (1.5 + 3.1 * yy) - yy * .34 + .1;             // yukarıda dillere ayrılır
       f *= smoothstep(1., .78, abs(x)) * smoothstep(1., .86, y) * smoothstep(-.1, .06, y); f = clamp(f, 0., 1.);
-      float core = smoothstep(.25, 1., f) * smoothstep(.75, .05, yy); // iç: sarı, dış ve uç: turuncu-kızıl
-      float T = (.36 + .2 * f + .24 * core - yy * .16 + (n2.g - .5) * .2) * sqrt(vI.y);
-      em = fireCol(T) * smoothstep(.0, .22, f) * 1.75; em += vec3(.03, .06, .2) * smoothstep(.22, 0., y) * f * .5;
-      al = smoothstep(.05, .7, f) * .55 * min(1., vI.y);
+      float core = smoothstep(.25, 1., f) * smoothstep(.7, .05, yy); // iç: sarı, dış ve uç: turuncu-kızıl
+      float T = (.43 + .15 * f + .23 * core - yy * .16 + (n2.g - .5) * .2) * sqrt(vI.y);
+      em = fireCol(T) * smoothstep(.04, .2, f) * 1.5; 
+      al = smoothstep(.12, .75, f) * .5 * min(1., vI.y);
     } else if (vI.z < 1.5) { // köz yatağı
-      float r = length(vec2(x, (y - .44) * 1.8)); float g = smoothstep(1., .2, r), p = .6 + .4 * sin(uT * 1.7 + n1.g * 14. + sd * 9.);
-      em = fireCol(g * (.35 + .5 * smoothstep(.4, .75, n1.b + n2.g * .3)) * p) * 1.2 * vI.y; al = 0.;
+      float r = length(vec2(x, (y - .44) * 1.8)), g = smoothstep(1., .1, r + (n1.r - .5) * .5), p = .65 + .35 * sin(uT * 1.7 + n1.g * 9. + sd * 9.);
+      em = fireCol(g * (.3 + .32 * smoothstep(.45, .7, n2.g)) * p) * 1.1 * vI.y; al = 0.;
     } else { // gaz halkası
       float f = smoothstep(1., .5, abs(x)) * smoothstep(-.05, .1, y) * smoothstep(.75, .1, y + (n - .5) * .5); em = vec3(.06, .22, 1.) * f * 1.6 * vI.y + vec3(.5, .2, .05) * smoothstep(.25, .6, y) * f * .5; al = 0.;
     }

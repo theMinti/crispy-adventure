@@ -26,7 +26,7 @@ function clutter(g: GeoBuilder): void {
   g.push(.68, 0, -.24); g.set({ c: 0x9a9688, metal: 0, rough: .35 }).cyl(.034, .031, .08, 16, 0, .04, 0, { smooth: true }); g.set({ c: 0x1c0f08, rough: .2 }).cyl(.03, .03, .002, 14, 0, .0805, 0); g.set({ c: 0x9a9688, rough: .35 }).beam([.034, .06, 0], [.056, .05, 0], .005).beam([.056, .05, 0], [.052, .025, 0], .005).beam([.052, .025, 0], [.032, .018, 0], .005); g.pop();
 }
 function wall(g: GeoBuilder): void {
-  g.set({ c: 0x2e3632, metal: .3, rough: .75 }).box(3.4, 1.7, .03, 0, .75, -.6); g.set({ c: 0x0a0c0b, metal: 0, rough: 1 }); for (let y = 0; y < 11; y++) for (let x = 0; x < 29; x++) g.box(.013, .013, .004, -1.4 + x * .1, .28 + y * .1, -.5835);
+  g.set({ c: 0x262c29, metal: .1, rough: .8 }).box(3.4, 1.7, .03, 0, .75, -.6); g.set({ c: 0x0a0c0b, metal: 0, rough: 1 }); for (let y = 0; y < 11; y++) for (let x = 0; x < 29; x++) g.box(.013, .013, .004, -1.4 + x * .1, .28 + y * .1, -.5835);
   g.set({ c: 0x3a2b1c, metal: 0, rough: .9 }).box(3.4, .05, .05, 0, .18, -.57).box(1.1, .025, .15, 1.05, .52, -.51).box(1.1, .025, .15, -1.1, .52, -.51);
   const at = (x: number, y: number, rz: number, f: () => void) => { g.push(x, y, -.565, 0, 0, rz); f(); g.pop(); };
   at(-.36, .62, .12, () => { g.set(WOOD).box(.026, .26, .02, 0, -.1, 0); g.set(IRON).box(.115, .034, .034, 0, .045, 0); });
@@ -46,18 +46,18 @@ export function buildRoom(shadow: number): Room {
   add(new GeoBuilder().set({ c: 0x6b5a42 }).box(3, .07, 1.08, 0, -.035, 0).build(), wood, false);
   const g = new GeoBuilder(); g.set(IRON).box(3, .05, .012, 0, -.03, .546); for (let i = -7; i <= 7; i++) g.set(STEEL).ball(.007, 1, i * .19, -.03, .553); vise(g); clutter(g); add(g.build(), prop); const w = new GeoBuilder(); wall(w); add(w.build(), prop, false);
   // lamba: kablo + emaye abajur + ampul; tavandaki noktadan sarkaç gibi
-  const lamp = new THREE.Group(), H = 1.75, L = .82; lamp.position.set(0, H, .16); group.add(lamp); const drop = L + .07;
+  const lamp = new THREE.Group(), H = 1.75, L = .87; lamp.position.set(0, H, .4); group.add(lamp); const drop = L + .07;
   const lg = new GeoBuilder().set({ c: 0x141414, metal: 0, rough: .8 }).cyl(.004, .004, L, 6, 0, -L / 2, 0).set(IRON).cyl(.02, .024, .05, 10, 0, -L - .005, 0).set({ c: 0x2f4437, metal: .3, rough: .4 }).cyl(.035, .15, .085, 24, 0, -L - .062, 0, { open: true }).build(); const shade = new THREE.Mesh(lg, prop.clone()); (shade.material as THREE.MeshStandardMaterial).side = THREE.DoubleSide; own.push(lg, shade.material as THREE.Material); lamp.add(shade);
   const bm = new THREE.MeshBasicMaterial({ color: new THREE.Color(9, 5.6, 2.6) }), bg = new THREE.SphereGeometry(.024, 14, 10); const bulb = new THREE.Mesh(bg, bm); bulb.position.y = -drop - .012; lamp.add(bulb); own.push(bm, bg);
   const inner = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, .95, .5), side: THREE.BackSide }), ig = new THREE.CylinderGeometry(.034, .146, .08, 24, 1, true); const im = new THREE.Mesh(ig, inner); im.position.y = -L - .063; lamp.add(im); own.push(inner, ig);
-  const spot = new THREE.SpotLight(0xffb46a, 9, 0, .95, .75, 1.6); spot.position.y = -drop; spot.target.position.set(0, -drop - 1, 0); spot.castShadow = shadow > 0; if (shadow) { spot.shadow.mapSize.set(shadow, shadow); spot.shadow.camera.near = .08; spot.shadow.camera.far = 3; spot.shadow.bias = -.0006; spot.shadow.normalBias = .004; spot.shadow.radius = 3; } lamp.add(spot, spot.target);
+  const spot = new THREE.SpotLight(0xffc489, 8.5, 0, 1.12, .8, 1.5); spot.position.y = -drop; spot.target.position.set(0, -drop - 1, -.42); spot.castShadow = shadow > 0; if (shadow) { spot.shadow.mapSize.set(shadow, shadow); spot.shadow.camera.near = .08; spot.shadow.camera.far = 3; spot.shadow.bias = -.0006; spot.shadow.normalBias = .004; spot.shadow.radius = 3; } lamp.add(spot, spot.target);
   const len = 1, beam = lampBeam(0xffb873), cg = new THREE.CylinderGeometry(.1, .1 + Math.tan(BEAM) * len, len, 48, 16, true).translate(0, -len / 2, 0), cone = new THREE.Mesh(cg, beam); cone.position.y = -L - .1; cone.renderOrder = 5; lamp.add(cone); own.push(beam, cg);
-  const lampPos = new THREE.Vector3(0, H - drop, .16), dust = dustMotes(240, lampPos, BEAM); dust.renderOrder = 6; group.add(dust); own.push(dust.geometry, dust.material as THREE.Material);
+  const lampPos = new THREE.Vector3(0, H - drop, .4), dust = dustMotes(240, lampPos, BEAM); dust.renderOrder = 6; group.add(dust); own.push(dust.geometry, dust.material as THREE.Material);
   let amp = .05; const still = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion:reduce)').matches;
   return {
     group, lamp, spot, update(t, dt) {
       amp += ((still ? 0 : .02) - amp) * Math.min(1, dt * .35); lamp.rotation.z = Math.sin(t * 1.9) * amp; lamp.rotation.x = Math.sin(t * 1.43 + 1) * amp * .5; lamp.updateMatrixWorld(true); bulb.getWorldPosition(lampPos);
-      const fl = 1 - .05 * Math.max(0, Math.sin(t * 13.7) * Math.sin(t * 3.1) * Math.sin(t * .77)); spot.intensity = 9 * fl; beam.uniforms.spotPosition.value.copy(lampPos); beam.uniforms.uTime.value = t; beam.uniforms.opacity.value = .2 * fl; (dust.material as THREE.ShaderMaterial).uniforms.time.value = t;
+      const fl = 1 - .05 * Math.max(0, Math.sin(t * 13.7) * Math.sin(t * 3.1) * Math.sin(t * .77)); spot.intensity = 8.5 * fl; beam.uniforms.spotPosition.value.copy(lampPos); beam.uniforms.uTime.value = t; beam.uniforms.opacity.value = .34 * fl; (dust.material as THREE.ShaderMaterial).uniforms.time.value = t;
     }, dispose() { for (const o of own) o.dispose(); spot.dispose(); },
   };
 }

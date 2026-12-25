@@ -101,7 +101,7 @@ void main(){
   col *= uExposure; vec3 bloom = texture2D(tBloom, uv).rgb; col += bloom * uBloom; col *= 1. + uFlash * vec3(1.5, 1.7, 2.1);
   if (dr.z > 0.) { vec3 nn = normalize(vec3(dr.xy, .8)); col *= 1. - .30 * dr.z * smoothstep(.5, 1., length(dr.xy)); col += dr.z * (pow(max(dot(nn, normalize(vec3(-.35, .75, .8))), 0.), 40.) * .35 + .02) * (uNight > .5 ? .25 : 1.); }
   // --- derece (sahne-doğrusal)
-  col *= uWb; float l = lumi(col); col = mix(col, l * vec3(.66, .86, 1.20), uNight * (1. - smoothstep(.02, .50, l)));   // Purkinje: karanlıkta göz mavileşir
+  col *= uWb; float l = lumi(col); col = mix(col, l * vec3(.66, .86, 1.20), uNight * (1. - smoothstep(.01, .20, l)) * (1. - .75 * sat((col.r - col.b) / max(l, 1e-4) - .1)));   // Purkinje: karanlıkta göz mavileşir
   col += uNight * vec3(.0030, .0042, .0062) * (1. - smoothstep(0., .06, l));                                             // siyahı çamurlaştırmadan silueti okutan taban
   float ds = sat(.62 * uHurt * (.55 + .45 * r) + .45 * uPale + .35 * uCrit + .92 * uDead + .30 * uPanic * smoothstep(.3, 1., r) + .30 * uInfect); col = mix(col, vec3(lumi(col)) * vec3(1.02, 1., .98), ds);
   col = tone(col, uSlope, uOffset, uPower, uSat);

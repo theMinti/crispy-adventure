@@ -32,6 +32,6 @@ export const GLYPH = {
   pause: '<path d="M8.5 5v14M15.5 5v14" stroke-width="3"/>',
   search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/>',
   reset: '<path d="M5 5v5h5"/><path d="M5.5 10A7.5 7.5 0 1 1 5 14"/>',
-  dice: '<path d="M4 7l8-4 8 4v10l-8 4-8-4z"/><path d="M4 7l8 4 8-4M12 11v10"/>',
+  dice: '<rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M8.5 8.500v.1M15.5 8.500v.1M12 12v.1M8.5 15.5v.1M15.5 15.5v.1" stroke-width="2.6"/>',
   prev: '<path d="M14 6l-6 6 6 6"/>', next: '<path d="M10 6l6 6-6 6"/>',
 };

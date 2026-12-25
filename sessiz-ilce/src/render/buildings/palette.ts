@@ -1,6 +1,6 @@
 // Yüzey kimlikleri, bina türüne göre dış görünüş, oda türüne göre iç kaplama.
 import type { Building, BldType, Room, RoomType } from '../../core/types';
-import { hash } from '../../core/math';
+import { hash } from '../../core/rng';
 
 /** Gölgelendiricideki yüzey desenleri (glsl.ts → bSurface). */
 export const S = { plaster: 1, brick: 2, stone: 3, wood: 4, sheet: 5, panel: 6, paint: 10, paper: 11, tile: 12, raw: 13, kiremit: 20, flat: 21, rsheet: 22, trim: 30, metal: 31, pane: 33, sign: 34, cloth: 35, bars: 40, mesh: 41, hedge: 42 } as const;

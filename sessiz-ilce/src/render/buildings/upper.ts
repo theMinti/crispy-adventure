@@ -1,6 +1,6 @@
 // Üst katlar ve cephe eşyası: kat silmesi, sahte iç mekânlı pencereler, balkon, çamaşır, klima, tabela, tente.
 import { E, type Building, type World } from '../../core/types';
-import { hash } from '../../core/math';
+import { hash } from '../../core/rng';
 import { FY, FYN, Shell, runBox, runP, runQuad, type Run, type V3 } from './shell';
 import { S, SHOPS, T, VHEAD, type Look } from './palette';
 import { bldAt, isShopWindow, kindAt } from './walls';

@@ -15,7 +15,7 @@ import { MK, T } from './marks';
 interface Src { used: boolean; prop: Prop | null; x: number; z: number; r: number; k: number; on: boolean; t0: number; seed: number }
 interface Fly { on: boolean; x0: number; z0: number; x1: number; z1: number; t0: number; dur: number; mol: boolean; smoke: boolean; seed: number }
 const FIREPROP: Record<string, number> = { b_campfire: 1, grill: 2, stovewood: 3, oven: 4, stove: 5, b_generator: 6 };
-const NS = 72, _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3(1, 1, 1), _c = new THREE.Color();
+const NS = 128, _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3(1, 1, 1), _c = new THREE.Color();
 
 export class Fx implements RenderModule {
   /** Gerçek namlu ucu (silah/karakter modülünden). true dönerse oyuncu atışlarında kullanılır. */
@@ -69,19 +69,19 @@ export class Fx implements RenderModule {
 
   private areas(sim: SimView, t: number): void {
     this.S = sim; for (const s of this.src) if (s.used && !s.prop) s.on = false;
-    for (const f of sim.fires) { let hit: Src | null = null; for (const s of this.src) if (s.used && !s.prop && Math.abs(s.x - f.x) + Math.abs(s.z - f.z) < .08) { hit = s; break; } if (!hit) { hit = this.slot(); if (!hit) break; this.open(hit, null, f.x, f.z, f.r, t, 0); } hit.on = true; hit.r = f.r; }
+    for (const f of sim.fires) { let hit: Src | null = null; for (const s of this.src) if (s.used && !s.prop && Math.abs(s.x - f.x) + Math.abs(s.z - f.z) < .08) { hit = s; break; } if (!hit) { hit = this.slot(); if (!hit) break; this.open(hit, null, f.x, f.z, f.r, t, 0); this.e.marks.add(MK.scorch, T.scorch, f.x, .015, f.z, 0, 0, hit.seed * 6.28, f.r * 1.1, t, .4, 3, .7); } hit.on = true; hit.r = f.r; }
   }
 
   private burnSrc(s: Src, ctx: FrameCtx, dt: number, t: number): void {
     const e = this.e, p = s.prop, on = p ? !!p.on && !p.removed : s.on, K = p ? FIREPROP[p.kind] : 0; s.k = clamp(s.k + (on ? dt * (p ? 1.2 : 3) : -dt * .7), 0, 1); if (!on && s.k <= 0) { s.used = false; return; }
     if (!e.near(s.x, s.z, 3)) return; const x = s.x, z = s.z, v = this.vis(x, z), k = s.k, ind = ctx.sim.world.bld[(z | 0) * ctx.sim.world.N + (x | 0)] > 0;
     if (!p) { // yayılan alan alevi
-      const r = s.r, age = t - s.t0, spread = 1 - Math.exp(-age * 2.4), n = Math.min(40, 6 + r * r * 3.6 | 0), id = s.seed * 1e5 | 0;
+      const r = s.r, age = t - s.t0, spread = 1 - Math.exp(-age * 2.4), n = Math.min(40, 2.4 + r * r * 3.4 | 0), id = s.seed * 1e5 | 0;
       for (let i = 0; i < n; i++) {
         const h = hash(i, id), a = i * 2.39996 + s.seed * 6.28 + h * .5, q = Math.sqrt((i + .3) / n) * (.9 + .2 * hash(i, id, 3)), d = q * r * .92; if (q > spread * 1.05 + .08) continue; const pul = .8 + .2 * Math.sin(t * (1.1 + h) + h * 40), x1 = x + Math.cos(a) * d, z1 = z + Math.sin(a) * d;
-        const low = i % 2 === 1, sz = (1.15 - .55 * q) * (.6 + .75 * h) * pul; if (low) e.flame(0, x1, 0, z1, sz * .62 * (.35 + .65 * k), sz * .85, h, k * .82); else e.flame(0, x1, 0, z1, sz * 1.55 * (.35 + .65 * k), sz * .56, h, k * (.88 + .24 * h)); if (i % 4 === 0) e.flame(1, x1, .02, z1, .7, .75, h, k * .75);
+        const low = i % 2 === 1, sz = (1.15 - .55 * q) * (.6 + .75 * h) * pul; if (low) e.flame(0, x1, 0, z1, sz * .95 * (.35 + .65 * k), sz * .78, h, k * .85); else e.flame(0, x1, 0, z1, sz * 1.55 * (.35 + .65 * k), sz * .56, h, k * (.88 + .24 * h)); if (i % 4 === 0) e.flame(1, x1, .02, z1, .7, .75, h, k * .75);
       }
-      for (let i = e.n(dt * r * 2.2 * k * v); i > 0; i--) { const a = e.r() * 6.283, d = Math.sqrt(e.r()) * r * .7; e.puff(ind ? ST.indoor : ST.smoke, t, x + Math.cos(a) * d, e.rr(1.3, 1.9), z + Math.sin(a) * d, 0, e.rr(.5, 1.1), 0, e.rr(2.2, 4), .25, e.rr(.7, 1.25), SOOT, .7, 0); } this.embers(dt * r * 5 * k * v, x, .5, z, r * .7);
+      for (let i = e.n(dt * Math.min(r, r * r) * 1.7 * k * v); i > 0; i--) { const a = e.r() * 6.283, d = Math.sqrt(e.r()) * r * .7; e.puff(ind ? ST.indoor : ST.smoke, t, x + Math.cos(a) * d, e.rr(1.3, 1.9), z + Math.sin(a) * d, 0, e.rr(.5, 1.1), 0, e.rr(2.2, 4), .25, e.rr(.7, 1.25), SOOT, .7, 0); } this.embers(dt * r * 5 * k * v, x, .5, z, r * .7);
       return;
     }
     const yaw = p.yaw ?? p.rot * Math.PI / 2, dx = Math.cos(yaw), dz = Math.sin(yaw), sd = s.seed;
@@ -135,6 +135,7 @@ export class Fx implements RenderModule {
     let best = -1, bs = 1e9, bx = 0, by = 0, bz = 0, bi = 0, br = 0; const px = ctx.plx, pz = ctx.plz, D = (x: number, z: number) => Math.hypot(x - px, z - pz);
     for (let i = 0; i < NS; i++) { const s = this.src[i]; if (!s.used || s.prop && FIREPROP[s.prop.kind] > 4) continue; const K = s.prop ? FIREPROP[s.prop.kind] : 0, d = D(s.x, s.z) - (K ? 0 : s.r) - (this.fireId === i ? 1.5 : 0); if (d < bs) { bs = d; best = i; let ox = 0, oz = 0; if (K > 2) { const y = s.prop!.yaw ?? s.prop!.rot * Math.PI / 2; ox = Math.cos(y) * (K === 4 ? 1.5 : .7); oz = Math.sin(y) * (K === 4 ? 1.5 : .7); } bx = s.x + ox; bz = s.z + oz; by = K ? .95 : 1.3; bi = (K === 0 ? 9 + s.r * 5 : K === 1 ? 11 : 4) * s.k; br = K === 0 ? 7 + s.r * 2.5 : K === 1 ? 10 : 5; } }
     for (const q of ctx.sim.zombies) if (q.burn > 0) { const id = 1000 + q.id, d = D(q.x, q.z) - (this.fireId === id ? 1.5 : 0); if (d < bs) { bs = d; best = id; bx = lerp(q.px, q.x, ctx.alpha); bz = lerp(q.pz, q.z, ctx.alpha); by = 1.6; bi = 9; br = 9; } }
+    if (best >= 0 && best < 1000 && !this.src[best].prop) { let n = 0, sx = 0, sz = 0, sr = 0; for (const s of this.src) if (s.used && !s.prop && Math.abs(s.x - bx) + Math.abs(s.z - bz) < 5) { const k = s.r * s.k; sx += s.x * k; sz += s.z * k; sr += k; n++; } if (n > 1 && sr > .01) { bx = sx / sr; bz = sz / sr; bi = 8 + Math.min(26, sr * 3); br = 8 + Math.min(6, sr); by = 1.5; for (let i = 0; i < NS; i++) if (this.src[i].used && !this.src[i].prop && Math.abs(this.src[i].x - bx) + Math.abs(this.src[i].z - bz) < 5) { best = i; break; } } }
     if (bs > ctx.viewRadius) best = -1; const l = this.e.lights[2]; if (best !== this.fireId) { this.fireK -= ctx.simDt * 6; if (this.fireK <= 0) { this.fireK = 0; this.fireId = best; } } else if (best >= 0) this.fireK = Math.min(1, this.fireK + ctx.simDt * 5);
     if (this.fireId < 0 || this.fireK <= 0) { l.intensity = 0; return; } const t = ctx.time; this.flick = .82 + .1 * Math.sin(t * 11.3) + .08 * Math.sin(t * 23.7 + 1) + .06 * Math.sin(t * 5.1); if (best === this.fireId) { l.position.set(bx + Math.sin(t * 7.1) * .06, by + Math.sin(t * 9.3) * .05, bz + Math.cos(t * 6.3) * .06); l.distance = br; l.userData.I = bi; } l.color.setRGB(HOT[0], HOT[1] * .82, HOT[2] * .72); l.intensity = (l.userData.I ?? 0) * this.flick * this.fireK;
   }

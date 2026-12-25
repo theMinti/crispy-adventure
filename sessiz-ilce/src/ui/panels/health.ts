@@ -4,7 +4,8 @@ import { ITEMS } from '../../data/items';
 import { icon } from './icons';
 import { carried } from './loc';
 import { CENTER, PARTS_ORDER, figure, svg } from './figure';
-import { MOOD_N, PART_N, WOUND_N } from './words';
+import { PART_N, WOUND_N } from './words';
+import { MOOD_T as MOOD_N } from '../hud/text';
 import { Sig, clamp01, fill, h, head, name, num, pct, type Ctx, type View } from './util';
 
 /** Zombi enfeksiyonu yalnız belirtiyle anlatılır; hastalıkla aynı dili kullanır, teşhis koymaz. */
@@ -20,13 +21,12 @@ export class HealthView implements View {
     for (const k of PARTS_ORDER) { const e = this.fig.part[k]; e.setAttribute('tabindex', '0'); e.setAttribute('role', 'button'); const pick = () => { this.part = this.part === k ? null : k; this.render(); }; e.onclick = pick; e.onkeydown = ev => { if (ev.key === 'Enter') { pick(); ev.preventDefault(); ev.stopPropagation(); } }; }
   }
   onEvent(e: SimEvent): void { if (e.t === 'hurt') { const el = this.fig.part[e.part]; el.classList.add('hit'); clearTimeout(this.flash); this.flash = window.setTimeout(() => { for (const k of PARTS_ORDER) this.fig.part[k].classList.remove('hit'); }, 450); } }
-  sig(): number { const p = this.ctx.api.sim.player, g = new Sig(); for (const w of p.wounds) g.s(w.kind + w.part).n(Math.round(w.sev * 20)).n(Math.round(w.bleed * 20)).n(Math.round(w.bandage * 20)).n(+w.stitched + +w.splint * 2 + +w.dis * 4).n(Math.round(w.infect * 20)).n(Math.floor(w.age)); for (const v of [p.hp, p.blood, p.endurance, p.hunger, p.thirst, p.fatigue, p.stress, p.sad, p.bored, p.panic, p.pain, p.sick, p.temp * 5, p.wet * 20, p.infection * 40, p.drunk]) g.n(Math.round(v)); for (const k in p.moods) g.s(k).n(p.moods[k as MoodId]!); for (const { it } of carried(p)) if (ITEMS[it.id]?.med || it.id === 'tweezers' || it.id === 'branch') g.n(it.uid).n(it.n); g.s(p.task?.name[0]); return g.v; }
+  sig(): number { const p = this.ctx.api.sim.player, g = new Sig(); for (const w of p.wounds) g.s(w.kind + w.part).n(Math.round(w.sev * 20)).n(Math.round(w.bleed * 20)).n(Math.round(w.bandage * 20)).n(+w.stitched + +w.splint * 2 + +w.dis * 4).n(Math.round(w.infect * 20)).n(Math.floor(w.age)); for (const v of [p.hp, p.blood, p.endurance, p.hunger, p.thirst, p.fatigue, p.stress, p.sad, p.bored, p.panic, p.pain, p.sick, p.temp * 5, p.wet * 20, p.infection * 40, p.drunk]) g.n(Math.round(v)); for (const k in p.moods) g.s(k).n(p.moods[k as MoodId]!); for (const { it } of carried(p)) if (ITEMS[it.id]?.med) g.n(it.uid).n(it.n); g.s(p.task?.name[0]); return g.v; }
 
   private treats(w: Wound, items: ItemInst[]): Treat[] {
     const { lang: l } = this.ctx, o: Treat[] = [], seen = new Set<string>(); const each = (f: (it: ItemInst) => boolean) => items.filter(i => f(i) && !seen.has(i.id) && seen.add(i.id)); const no = (label: T2, need: T2): Treat => ({ label, with: 'remove', dis: [`${need[0]} gerekir`, `Needs ${need[1]}`] });
-    if (w.kind === 'glass' || w.kind === 'bullet') { const t = items.find(i => i.id === 'tweezers'); o.push(t ? { label: w.kind === 'glass' ? ['Camı çıkar', 'Remove glass'] : ['Kurşunu çıkar', 'Remove bullet'], with: t.uid, it: t } : no(w.kind === 'glass' ? ['Camı çıkar', 'Remove glass'] : ['Kurşunu çıkar', 'Remove bullet'], ['Cımbız', 'tweezers'])); }
     if (!w.dis && w.kind !== 'fracture') { const a = each(i => !!ITEMS[i.id].med?.disinfect); for (const i of a) o.push({ label: ['Dezenfekte et', 'Disinfect'], with: i.uid, it: i, note: pct(ITEMS[i.id].med!.disinfect!, l) }); if (!a.length) o.push(no(['Dezenfekte et', 'Disinfect'], ['Kolonya, tentürdiyot ya da rakı', 'cologne, iodine or rakı'])); }
-    if (!w.stitched && (w.kind === 'deep' || w.kind === 'cut')) { const t = items.find(i => i.id === 'suture'); o.push(t ? { label: ['Dikiş at', 'Stitch'], with: 'stitch', it: t } : no(['Dikiş at', 'Stitch'], ['Dikiş seti', 'a suture kit'])); }
+    if (!w.stitched && ['deep', 'cut', 'bullet', 'glass'].includes(w.kind)) { const t = items.find(i => i.id === 'suture'); o.push(t ? { label: ['Dikiş at', 'Stitch'], with: 'stitch', it: t } : no(['Dikiş at', 'Stitch'], ['Dikiş seti', 'a suture kit'])); }
     if (!w.splint && w.kind === 'fracture') { const t = items.find(i => i.id === 'splint'); o.push(t ? { label: ['Atele al', 'Splint'], with: 'splint', it: t } : no(['Atele al', 'Splint'], ['Atel', 'a splint'])); }
     if (w.kind === 'burn') { const t = items.find(i => i.id === 'burncream'); if (t) o.push({ label: ['Merhem sür', 'Apply cream'], with: t.uid, it: t }); }
     if (w.bandage > 0) o.push({ label: ['Sargıyı aç', 'Remove dressing'], with: 'remove' }); else if (w.kind !== 'fracture') { const a = each(i => !!ITEMS[i.id].med?.bleed); for (const i of a) o.push({ label: ['Sar', 'Bandage'], with: i.uid, it: i, note: L2(l, ['kanama ', 'bleeding ']) + '−' + pct(ITEMS[i.id].med!.bleed!, l) }); if (!a.length) o.push(no(['Sar', 'Bandage'], ['Sargı bezi ya da bez parçası', 'a bandage or rag'])); }

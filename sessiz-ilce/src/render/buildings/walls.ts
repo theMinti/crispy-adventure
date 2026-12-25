@@ -1,6 +1,6 @@
 // Zemin kat duvarları (kapı/pencere boşluklarıyla) ve bahçe çitleri: kenar ızgarasından parçalı geometri.
 import { E, type Building, type World } from '../../core/types';
-import { hash } from '../../core/math';
+import { hash } from '../../core/rng';
 import { ALL, FX, FXN, FY, FYN, FZ, FZN, Shell, runBox, runP, runQuad, type Run } from './shell';
 import { DOORH, GARH, HEAD, INDUSTRIAL, S, SHOPS, SILL, T, VHEAD, VSILL, bldLook, roomFinish, type Finish, type Look } from './palette';
 

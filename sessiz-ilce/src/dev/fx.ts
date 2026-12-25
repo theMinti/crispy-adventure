@@ -25,7 +25,7 @@ switch (s) {
   case 'corpse': { for (let i = 0; i < 3; i++) { const z = mockZombie(40 + i, 32 + i * 2.2, 37.4 + i * .7, 'dead'); z.yaw = i; z.deadT = -60; sim.zombies.push(z); g.push(z.x, 0, z.z, -i).box(1.7, .22, .5, 0, .12, 0, { c: 0x4c5236 }).pop(); } break; }
   case 'breath': break;
 }
-if (s === 'molotov' || s === 'fire') { const step = sim.step.bind(sim); sim.step = dt => { step(dt); if (sim.time.t >= at && !sim.fires.length) sim.fires.push({ x: 34, z: 38, r: 3, t: sim.time.t }); }; }
+if (s === 'molotov' || s === 'fire') { const step = sim.step.bind(sim); sim.step = dt => { step(dt); if (sim.time.t >= at && !sim.fires.length) for (let j = 0; j < 14; j++) { const a = j * 2.4, d = Math.sqrt((j + .5) / 14) * 3; sim.fires.push({ x: 34 + Math.cos(a) * d, z: 38 + Math.sin(a) * d, r: .5 + (j * 7 % 5) * .1, t: 10 }); } }; }
 if (s === 'trail') { sim.player.wounds = [{ kind: 'deep', part: 'lArm', sev: 1, bleed: .8, bandage: 0, stitched: false, splint: false, dis: false, infect: 0, age: 0 }]; const step = sim.step.bind(sim); sim.step = dt => { step(dt); sim.player.x += dt * 1.6; }; }
 const fx = new Fx(); let done = false, acc = 0; const stage: RenderModule = { init(sc) { if (s === 'atlas') atlas(); const m = new THREE.Mesh(g.build(), uberMaterial()); m.castShadow = m.receiveShadow = true; sc.add(m); }, update() { }, dispose() { } };
 const mats = ['wall', 'wall', 'wood', 'metal', 'glass', 'wall'] as const; let k = 0;

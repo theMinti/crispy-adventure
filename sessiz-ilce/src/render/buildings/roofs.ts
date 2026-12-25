@@ -1,6 +1,6 @@
 // Çatılar: maske → en büyük dikdörtgenler → kırma/beşik/sundurma yüzeyleri (birleşimleri üst zarfı verir); düz çatıda parapet ve çatı eşyası.
-import { E, type Building, type World } from '../../core/types';
-import { hash } from '../../core/math';
+import { type Building, type World } from '../../core/types';
+import { hash } from '../../core/rng';
 import { ALL, FY, FYN, Shell, runBox, runP, runQuad, type Run, type V3 } from './shell';
 import { S, T, type Look } from './palette';
 import { bldAt } from './walls';
@@ -71,5 +71,5 @@ function flat(s: Shell, w: World, b: Building, L: Look, edges: Edge[], H: number
     if (h(12) < .7) { const [q, r] = spot(); s.mat(S.trim, h(13) < .5 ? 0x3f5a78 : 0x8a8a80, { wear: .6 }); s.beam([q, H + .45, r], [q, H + 1.5, r], .52, 8); s.beam([q, H + 1.5, r], [q, H + 1.62, r], .2, 6); s.mat(S.metal, 0x5a4a3c, { wear: .9 }); for (const [i, j] of [[-.4, -.4], [.4, -.4], [.4, .4], [-.4, .4]]) s.beam([q + i, H, r + j], [q + i, H + .46, r + j], .03); }
     if (h(14) < .55) for (const [i, j] of [[.35, .35], [W - .35, .35], [W - .35, D - .35], [.35, D - .35]]) { const x = R.x0 + i, z = R.z0 + j; s.mat(S.trim, 0x7d7a72, { wear: .9 }); s.box(x - .17, H, z - .17, x + .17, H + .75, z + .17, ALL & ~FYN); s.mat(S.metal, 0x6d3f2a, { wear: 1 }); for (const [u, v] of [[-.1, -.1], [.1, -.1], [.1, .1], [-.1, .1]]) s.beam([x + u, H + .7, z + v], [x + u * 1.5 + (h(u * 50 + i) - .5) * .2, H + 1.4 + h(v * 40 + j) * .3, z + v * 1.5], .012); }
   } else { const [x, z] = spot(); s.mat(S.metal, 0x8a8c86, { wear: .75 }); s.box(x - .7, H + .1, z - .5, x + .7, H + .9, z + .5); s.mat(S.trim, 0x2a2a28, { wear: .7 }); s.beam([x, H + .9, z], [x, H + .93, z], .36, 8); const [q, r] = spot(); s.mat(S.metal, 0x777a75, { wear: .8 }); s.beam([q, H, r], [q, H + .7, r], .14, 6); s.beam([q, H + .7, r], [q, H + .8, r], .22, 6); }
-  void runQuad; void E;
+
 }

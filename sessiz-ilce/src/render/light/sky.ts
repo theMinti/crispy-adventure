@@ -86,13 +86,13 @@ export class Sky implements SkyState {
     if (this.first || this.dir.dot(this.want) < Math.cos(0.18 * RAD)) { this.dir.copy(this.want).normalize(); this.first = false; }
     // --- gök ışığı: seviye logaritmik eğri, renk modelden
     this.night = 1 - smooth(-10, 1.5, el);
-    const nf = 0.072 * nightK, a = smooth(-11, 3, el), b = smooth(0, 26, el), lvl = Math.exp(lerp(lerp(Math.log(nf), Math.log(0.27), a), Math.log(0.56), b));
+    const nf = 0.072 * nightK, a = smooth(-11, 3, el), b = smooth(0, 26, el), lvl = Math.exp(lerp(lerp(Math.log(nf), Math.log(0.27), a), Math.log(0.66), b));
     const z = this.sky.copy(this.tZen).multiplyScalar(1 / Math.max(1e-7, lum(this.tZen))); this.tmp.copy(this.tHor).multiplyScalar(1 / Math.max(1e-7, lum(this.tHor))); z.lerp(this.tmp, 0.45);
-    grade(z, 1, 0.42); this.tmp.setRGB(0.72, 0.98, 1.72); z.lerp(this.tmp, this.night * 0.85); this.tmp.setRGB(0.82, 1.0, 1.32); z.lerp(this.tmp, morning * 0.6); this.tmp.setRGB(0.93, 1.0, 1.1); z.lerp(this.tmp, Math.max(over, fog * 0.8) * 0.75 * (1 - this.night));
+    grade(z, 1, 0.34); this.tmp.setRGB(0.72, 0.98, 1.72); z.lerp(this.tmp, this.night * 0.85); this.tmp.setRGB(0.82, 1.0, 1.32); z.lerp(this.tmp, morning * 0.6); this.tmp.setRGB(0.93, 1.0, 1.1); z.lerp(this.tmp, Math.max(over, fog * 0.8) * 0.75 * (1 - this.night));
     const flat = lvl * (1 + 0.3 * Math.sin(Math.min(1, cl * 1.2) * Math.PI) * (1 - this.night)) * (1 - 0.22 * over - 0.12 * w.rain); z.multiplyScalar(flat);
     this.tmp.setRGB(1.18, 1.0, 0.76); this.ground.copy(z).multiply(this.tmp).multiplyScalar(lerp(0.46, 0.36, this.night)); this.tmp.copy(this.sun).multiplyScalar(this.intensity / SUN_REF * 0.055); this.ground.add(this.tmp);
     // ufuk: post için arka plan/pus rengi
     this.horizon.copy(this.tHor); grade(this.horizon, lvl * 1.15, 0.55); this.horizon.lerp(z, clamp(this.night * 0.8 + over * 0.7 + fog * 0.5, 0, 1));
-    this.day = clamp(Math.pow(flat / 0.56, 0.8) + 0, 0, 1) * lerp(1, 0.85, over);
+    this.day = clamp(Math.pow(flat / 0.66, 0.8) + 0, 0, 1) * lerp(1, 0.85, over);
   }
 }

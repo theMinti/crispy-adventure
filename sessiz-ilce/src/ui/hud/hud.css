@@ -108,7 +108,7 @@
 .hud-places{flex:1;min-width:0;display:flex;flex-direction:column;gap:calc(4*var(--u))}.hud-places>.hud-scroll{flex:1}.hud-places .hud-code{padding-top:calc(8*var(--u))}
 .hud-map{position:relative;height:100%;aspect-ratio:1;flex:none;border:1px solid var(--ink-2);outline:1px solid var(--ink-3);outline-offset:calc(-5*var(--u));overflow:hidden}
 .hud-mapimg{position:absolute;inset:0;width:100%;height:100%}.hud-map.wait .hud-mapimg,.hud-map.wait .hud-pin,.hud-map.wait .hud-mapname{opacity:.15}
-.hud-mapname{position:absolute;transform:translate(-50%,-50%);font:700 calc(13*var(--u))/1 var(--f);white-space:nowrap;color:var(--ink);text-shadow:0 0 calc(2*var(--u)) var(--paper),0 0 calc(2*var(--u)) var(--paper),0 0 calc(4*var(--u)) var(--paper),0 0 calc(4*var(--u)) var(--paper);pointer-events:none}
+.hud-mapname{position:absolute;transform:translate(-50%,-50%);font:700 calc(13*var(--u))/1 var(--f);white-space:nowrap;color:var(--ink);background:rgba(201,204,186,.82);padding:calc(2*var(--u)) calc(4*var(--u));pointer-events:none}
 .hud-pin{position:absolute;transform:translate(-50%,-50%);width:calc(26*var(--u));height:calc(26*var(--u));border-radius:50%;border:calc(2*var(--u)) solid var(--bad);background:var(--paper);cursor:pointer;padding:0;z-index:1}.si .hud-pin{font-weight:700;color:var(--bad)}
 .hud-pin.on{background:var(--bad)}.si .hud-pin.on{color:var(--emboss)}.hud-pin.on::after{content:"";position:absolute;inset:calc(-9*var(--u));border:calc(2*var(--u)) solid var(--bad);border-radius:48% 52% 55% 45%;transform:rotate(-14deg) scaleX(1.08)}
 .hud-mapwait{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);white-space:nowrap}

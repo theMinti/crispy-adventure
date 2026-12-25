@@ -3,7 +3,6 @@ import { Pen, dark, light } from './pen'; import { C, Draw, cyl, band, box, bott
 const nail = (p: Pen, x: number, y: number, r: number, s = 1) => p.at(x, y, q => { q.f('M-30 -2.500H22L32 0L22 2.500H-30Z', C.steel); q.f('R-35 -7 6 14 1', '#a9b0ab'); }, r, s);
 const screw = (p: Pen, x: number, y: number, r: number, s = 1) => p.at(x, y, q => { q.f('M-26 -8H-22L-12 -3.500H20L32 0L20 3.500H-12L-22 8H-26Z', C.brass); q.l('M-8 -4.500L-5 4.500M-2 -4.500L1 4.500M4 -4.500L7 4.500M10 -4.500L13 4.500M16 -4.500L19 4.500', 1.4); q.l('M-26 0h2', 2); }, r, s);
 const coil = (p: Pen, c: string, w: number) => { for (const [ry, y] of [[24, 60], [24, 50], [24, 40]]) p.t(`E50 ${y} 38 ${ry}`, w, c); };
-export const BARB = (p: Pen, x: number, y: number, r = 0) => p.at(x, y, q => { q.l('M-6 -7L6 7M6 -7L-6 7', 2.2, INK2); q.d('E0 0 2.400 2.400', INK2); }, r);
 // Mühimmat: gerçek mm oranları; boy ve biçim kalibreye göre değişir
 interface Rd { cl: number /*kovan boyu*/; cr: number /*kovan yarıçapı*/; nr: number /*boyun*/; sh: number /*omuz başlangıcı*/; bl: number /*mermi boyu*/; tip: number /*0 küt 1 sivri*/; case?: string; bul?: string; rim?: number }
 export const ROUNDS: Record<string, Rd> = {

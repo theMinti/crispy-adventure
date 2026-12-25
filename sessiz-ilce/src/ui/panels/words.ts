@@ -1,5 +1,5 @@
 // Etiket sözlükleri (tr/en).
-import type { BodyPart, ItemCat, ItemInst, MoodId, T2, WearSlot, WoundKind } from '../../core/types';
+import type { BodyPart, ItemCat, ItemInst, T2, WearSlot, WoundKind } from '../../core/types';
 import type { StatKey } from '../../data/skills';
 import { ITEMS } from '../../data/items';
 
@@ -37,27 +37,5 @@ export const STAT_N: Record<StatKey, [string, string, 1 | -1]> = {
   hunger: ['Açlık', 'Hunger', -1], thirst: ['Susuzluk', 'Thirst', -1], fatigue: ['Yorgunluk', 'Fatigue', -1], sleep: ['Uyku verimi', 'Sleep quality', 1], panic: ['Panik', 'Panic', -1], stress: ['Stres', 'Stress', -1], mood: ['Moral', 'Mood', 1], pain: ['Ağrı', 'Pain', -1], heal: ['İyileşme', 'Healing', 1], bleed: ['Kanama', 'Bleeding', -1], infect: ['Yara enfeksiyonu', 'Wound infection', -1], zinfect: ['Zombi enfeksiyonu', 'Zombie infection', -1], warm: ['Giysi ısısı', 'Clothing warmth', 1],
 };
 
-/** Ruh hâli: 4 kademe adı + etkisi */
-export const MOOD_N: Record<MoodId, { n: [T2, T2, T2, T2]; d: T2; good?: boolean }> = {
-  hungry: { n: [['Atıştırsan iyi olur', 'Peckish'], ['Aç', 'Hungry'], ['Çok aç', 'Very hungry'], ['Açlıktan kırılıyorsun', 'Starving']], d: ['Vuruşların zayıflar, iyileşmen yavaşlar.', 'Weaker swings, slower healing.'] },
-  thirsty: { n: [['Ağzın kurudu', 'Dry mouth'], ['Susuz', 'Thirsty'], ['Çok susuz', 'Parched'], ['Susuzluktan bayılacaksın', 'Dehydrated']], d: ['Nefesin geç toplanır. Uzarsa can kaybı.', 'Slower recovery. Left alone, it costs health.'] },
-  tired: { n: [['Uykun var', 'Drowsy'], ['Yorgun', 'Tired'], ['Bitkin', 'Exhausted'], ['Ayakta uyuyorsun', 'Asleep on your feet']], d: ['Görüşün daralır, nişanın kayar.', 'Narrower sight, wandering aim.'] },
-  winded: { n: [['Nefesin hızlandı', 'Breathing hard'], ['Nefes nefese', 'Winded'], ['Bacakların tutmuyor', 'Legs giving out'], ['Tükendin', 'Spent']], d: ['Yavaş yürür, yavaş vurursun. Dur, soluklan.', 'Slow steps, slow swings. Stop and breathe.'] },
-  pain: { n: [['Hafif ağrı', 'Minor pain'], ['Ağrılı', 'In pain'], ['Şiddetli ağrı', 'Severe pain'], ['Dayanılmaz ağrı', 'Agony']], d: ['Uyumak zorlaşır, ellerin titrer.', 'Hard to sleep, unsteady hands.'] },
-  panic: { n: [['Tedirgin', 'Uneasy'], ['Ürkmüş', 'Frightened'], ['Panik', 'Panicking'], ['Dehşet içinde', 'Terrified']], d: ['Nişan dağılır, kritik vuruş azalır.', 'Aim scatters, fewer critical hits.'] },
-  stress: { n: [['Gergin', 'Tense'], ['Stresli', 'Stressed'], ['Sinirlerin bozuk', 'Frayed'], ['Patlamak üzeresin', 'Breaking point']], d: ['Hasarın düşer. Kitap, çay, sigara iyi gelir.', 'Less damage. A book, tea or a smoke helps.'] },
-  sad: { n: [['Keyifsiz', 'Low'], ['Üzgün', 'Sad'], ['Çökkün', 'Depressed'], ['Umutsuz', 'Hopeless']], d: ['Her iş daha uzun sürer. Sıcak yemek toparlar.', 'Everything takes longer. A hot meal helps.'] },
-  bored: { n: [['Canın sıkkın', 'Bored'], ['Sıkıntılı', 'Restless'], ['Bunaldın', 'Stir-crazy'], ['Duvarlar üstüne geliyor', 'The walls are closing in']], d: ['Keyfin kaçar. Dışarı çık ya da oku.', 'Your mood slips. Get out, or read.'] },
-  sick: { n: [['Miden bulanıyor', 'Queasy'], ['Hasta', 'Sick'], ['Ateşli', 'Feverish'], ['Yataklık', 'Bedridden']], d: ['Can yenilenmez, gücün düşer. Dinlen.', 'No healing, less strength. Rest.'] },
-  cold: { n: [['Üşüyorsun', 'Chilly'], ['Üşümüş', 'Cold'], ['Donuyorsun', 'Freezing'], ['Hipotermi', 'Hypothermic']], d: ['Ellerin yavaşlar. Kat giy, ateşe yaklaş.', 'Slow hands. Add layers, find a fire.'] },
-  hot: { n: [['Terliyorsun', 'Warm'], ['Sıcakladın', 'Hot'], ['Kavruluyorsun', 'Overheated'], ['Sıcak çarptı', 'Heatstroke']], d: ['Daha çabuk susarsın. Üstünden bir kat çıkar.', 'You thirst faster. Take a layer off.'] },
-  wet: { n: [['Nemli', 'Damp'], ['Islak', 'Wet'], ['Sırılsıklam', 'Soaked'], ['Suyun içinden çıktın', 'Drenched']], d: ['Daha çabuk üşürsün. İçeri gir, kurulan.', 'You chill faster. Get inside and dry off.'] },
-  bleeding: { n: [['Hafif kanama', 'Minor bleeding'], ['Kanıyorsun', 'Bleeding'], ['Ağır kanama', 'Heavy bleeding'], ['Kan kaybediyorsun', 'Bleeding out']], d: ['Sarmazsan durmaz.', 'It will not stop until you bandage it.'] },
-  heavy: { n: [['Yükün ağır', 'Heavy load'], ['Fazla yük', 'Overloaded'], ['Belin bükülüyor', 'Buckling'], ['Kımıldayamıyorsun', 'Barely moving']], d: ['Yavaşlar, çabuk yorulursun. Bir şey bırak.', 'Slower, and tiring faster. Drop something.'] },
-  injured: { n: [['Örselenmiş', 'Bruised'], ['Yaralı', 'Injured'], ['Ağır yaralı', 'Badly injured'], ['Ölümün eşiğinde', 'Near death']], d: ['Yavaş ve güçsüzsün. Saklan, tedavi ol.', 'Slow and weak. Hide, treat yourself.'] },
-  infected: { n: [['İyi hissetmiyorsun', 'Not feeling right'], ['Ateşin var', 'Feverish'], ['Ateşin düşmüyor', 'The fever will not break'], ['Ellerin sana ait değil gibi', 'Your hands feel like someone else’s']], d: ['Nedeni belirsiz. Dinlenmek yetmiyor.', 'Cause unclear. Rest is not enough.'] },
-  drunk: { n: [['Çakırkeyif', 'Tipsy'], ['Sarhoş', 'Drunk'], ['Zil zurna', 'Very drunk'], ['Körkütük', 'Blind drunk']], d: ['Ağrı ve panik azalır, nişan dağılır.', 'Less pain and panic, worse aim.'] },
-  fed: { n: [['Karnın doydu', 'Satisfied'], ['Tok', 'Well fed'], ['Tıka basa', 'Full'], ['Kıpırdayacak hâlin yok', 'Stuffed']], d: ['İyileşmen hızlanır, taşıman artar.', 'Faster healing, more carry.'], good: true },
-};
 export const WHERE_N: Record<string, T2> = { inv: ['Üstüm', 'On me'], ground: ['Yer', 'Ground'] };
 export const catOf = (it: ItemInst) => ITEMS[it.id]?.cat ?? 'junk';

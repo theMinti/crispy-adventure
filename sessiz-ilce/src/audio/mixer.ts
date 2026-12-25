@@ -2,7 +2,7 @@
 import type { World } from '../core/types';
 import { inside, los } from '../core/grid';
 import type { Bank } from './bank';
-import { impulse, type Space } from './dsp';
+import { loadIR, type Space } from './dsp';
 import { snd, UI } from './levels';
 
 export interface Strip { src: AudioBufferSourceNode | null; f: BiquadFilterNode; g: GainNode; p: StereoPannerNode; ro: GainNode; ri: GainNode; name: string; grp: string; t0: number; end: number; score: number }
@@ -27,7 +27,7 @@ export class Mixer {
     const hp = (f: number): BiquadFilterNode => { const h = c.createBiquadFilter(); h.type = 'highpass'; h.frequency.value = f; h.Q.value = 0.5; return h; }; const ho = hp(110), hr = hp(140); this.outIn = G(1, ho); this.roomIn = G(1, hr); this.bus(ho, ['town', 'field', 'forest'], 0.85); this.bus(hr, ['room', 'hall'], 0.8); this.setSpace('town', 'room', true);
     for (let i = 0; i < Mixer.N; i++) this.strips.push(this.strip());
   }
-  private bus(from: AudioNode, names: Space[], wet: number): void { for (const s of names) { const g = this.c.createGain(), cv = this.c.createConvolver(), w = this.c.createGain(); g.gain.value = 0; w.gain.value = wet; cv.normalize = false; cv.buffer = impulse(s, this.c.sampleRate); from.connect(g); g.connect(cv); cv.connect(w); w.connect(this.world); this.sp.set(s, g); } }
+  private bus(from: AudioNode, names: Space[], wet: number): void { for (const s of names) { const g = this.c.createGain(), cv = this.c.createConvolver(), w = this.c.createGain(); g.gain.value = 0; w.gain.value = wet; loadIR(cv, s); from.connect(g); g.connect(cv); cv.connect(w); w.connect(this.world); this.sp.set(s, g); } }
   setSpace(o: OutSpace, r: 'room' | 'hall', now = false): void { if (!now && o === this.outSpace && r === this.roomSpace) return; this.outSpace = o; this.roomSpace = r; const t = this.c.currentTime; for (const [s, g] of this.sp) { const v = s === o || s === r ? 1 : 0; if (now) g.gain.value = v; else g.gain.setTargetAtTime(v, t, 0.3); } }
   strip(): Strip { const c = this.c, f = c.createBiquadFilter(), g = c.createGain(), p = c.createStereoPanner(), ro = c.createGain(), ri = c.createGain(); f.type = 'lowpass'; f.Q.value = 0.4; g.gain.value = ro.gain.value = ri.gain.value = 0; f.connect(g); g.connect(p); p.connect(this.world); g.connect(ro); g.connect(ri); ro.connect(this.outIn); ri.connect(this.roomIn); return { src: null, f, g, p, ro, ri, name: '', grp: '', t0: 0, end: 0, score: 0 }; }
 

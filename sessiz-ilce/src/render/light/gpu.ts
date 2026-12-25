@@ -56,7 +56,7 @@ export class VisMask {
   readonly u = { uP: { value: new THREE.Vector4() /*x,z,yön cos,sin*/ }, uCone: { value: new THREE.Vector4(-0.42, -0.05, 0.3, 3) /*cos dış, cos iç, arka, yakın m*/ }, uRange: { value: new THREE.Vector4(9, 60, 0.1, 0) /*karanlık m, aydınlık m, gök aydınlığı, panik*/ }, uTorch: { value: new THREE.Vector4(1, 0, 0, 24) /*yön, açık 0..1, menzil*/ } };
   private rect = { value: new THREE.Vector4() };
   constructor(private occ: Occluders) {
-    this.attr = new THREE.BufferAttribute(this.pts, 2).setUsage(THREE.DynamicDrawUsage) as THREE.BufferAttribute; this.geo.setAttribute('position', this.attr);
+    this.attr = new THREE.BufferAttribute(this.pts, 2).setUsage(THREE.DynamicDrawUsage) as THREE.BufferAttribute; this.geo.setAttribute('position', this.attr); this.geo.boundingSphere = new THREE.Sphere();
     const nI = this.pts.length / 2 - 2, idx = new Uint16Array(nI * 3); for (let i = 0; i < nI; i++) { idx[i * 3 + 1] = i + 1; idx[i * 3 + 2] = i + 2; } this.geo.setIndex(new THREE.BufferAttribute(idx, 1));
     const fm = new THREE.ShaderMaterial({ vertexShader: 'uniform vec4 uR; void main(){ gl_Position = vec4((position.xy - uR.xy) / uR.z * 2. - 1., 0., 1.); }', fragmentShader: 'void main(){ gl_FragColor = vec4(1.); }', uniforms: { uR: this.rect }, side: THREE.DoubleSide, depthTest: false, depthWrite: false, toneMapped: false });
     this.fan = new Quad(fm); this.fan.mesh.geometry = this.geo; this.fan.scene.background = new THREE.Color(0);

@@ -20,4 +20,5 @@ function check(seed: number): number {
   let noWin = 0; for (const e of w.edges.values()) if (e.kind === E.window) { const [a, b] = e.key & 1 ? [(e.key >> 1) - 1, e.key >> 1] : [(e.key >> 1) - N, e.key >> 1]; const i = w.bld[a] ? a : b; if (w.block[i] === 2) noWin++; } if (noWin) bad.push(`pencere önünde yüksek eşya ${noWin}`);
   console.log(`tohum ${seed}: ${ms.toFixed(0)} ms, bina ${nb}, oda ${w.rooms.length - 1}, eşya ${w.props.length}, araç ${w.props.filter(p => PROPS[p.kind].m === 'vehicle').length}, kap ${w.containers.length - 1}, ağaç ${w.trees.length}, doğuş ${w.spawns.length}, en kötü erişim %${(worst * 100).toFixed(1)}\n  ${Object.entries(ty).map(a => a.join(' ')).join(', ')}`); for (const b of bad) console.log('  ✗ ' + b); if (!bad.length) console.log('  ✓ temiz'); return bad.length;
 }
-const seeds = process.argv.slice(2).map(Number); let n = 0; for (const s of seeds.length ? seeds : [1, 7, 42, 1234, 99999]) n += check(s); process.exitCode = n ? 1 : 0;
+if (process.argv[1]?.endsWith("check.ts")) main();
+function main() { const seeds = process.argv.slice(2).map(Number); let n = 0; for (const s of seeds.length ? seeds : [1, 7, 42, 1234, 99999]) n += check(s); process.exitCode = n ? 1 : 0; }

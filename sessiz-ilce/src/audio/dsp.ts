@@ -94,23 +94,22 @@ const clock = (t0: number, what: string): void => { const d = performance.now() 
 /** Tek varyantı üretir ve temizler: DC atılır, tepe eşitlenir, kuyruk kırpılır, uç yumuşatılır. */
 export async function render(name: string, rc: Recipe, v: number): Promise<AudioBuffer> {
   const ch = rc.ch ?? 1, extra = rc.loop ?? 0, dur = rc.dur + extra; const c = new OfflineAudioContext(ch, Math.ceil(dur * SR), SR);
-  let t = performance.now(); rc.build(new Kit(c, dur, rng(hashStr(name) + v * 7919)), v); const wait = c.startRendering(); clock(t, name + ' kurma'); const raw = await wait; t = performance.now(); const out = finish(raw, rc, ch, extra); clock(t, name + ' temizleme'); return out;
+  let t = performance.now(); rc.build(new Kit(c, dur, rng(hashStr(name) + v * 7919)), v); const wait = c.startRendering(); clock(t, name + ' kurma'); return finish(await wait, rc, ch, extra);
 }
-function finish(raw: AudioBuffer, rc: Recipe, ch: number, extra: number): AudioBuffer {
-  let peak = 1e-9; const chans: F32[] = [];
-  for (let k = 0; k < ch; k++) {
-    const d = raw.getChannelData(k) as F32; let x1 = 0, y1 = 0; const a = 1 - 2 * Math.PI * 18 / SR; // 18 Hz DC engelleyici
-    for (let i = 0; i < d.length; i++) { const x = d[i], y = x - x1 + a * y1; x1 = x; y1 = y; d[i] = y; }
-    chans.push(d);
+const tick = (): Promise<void> => new Promise(r => setTimeout(r, 0));
+/** Uzun tamponlar 64 Ki örneklik dilimlerle işlenir; dilimler arasında ana iş parçacığı bırakılır. */
+async function slices(from: number, to: number, f: (a: number, b: number) => void): Promise<void> { const B = 65536; if (to - from <= B * 1.5) { f(from, to); return; } for (let a = from; a < to; a += B) { f(a, Math.min(to, a + B)); await tick(); } }
+async function finish(raw: AudioBuffer, rc: Recipe, ch: number, extra: number): Promise<AudioBuffer> {
+  let peak = 1e-9; const chans: F32[] = [], L0 = raw.length;
+  for (let k = 0; k < ch; k++) { const d = raw.getChannelData(k) as F32; let x1 = 0, y1 = 0; const a = 1 - 2 * Math.PI * 18 / SR; await slices(0, L0, (p, q) => { for (let i = p; i < q; i++) { const x = d[i], y = x - x1 + a * y1; x1 = x; y1 = y; d[i] = y; } }); chans.push(d); } // 18 Hz DC engelleyici
+  let len = L0, cut = true; const dc = chans.map(() => 0);
+  if (extra) { // kuyruğu başa bindir: dikişsiz döngü
+    const n = Math.floor(extra * SR), L = len - n; for (const d of chans) for (let i = 0; i < n; i++) { const t = i / n; d[i] = rc.lin ? d[i] * t + d[L + i] * (1 - t) : d[i] * Math.sin(t * Math.PI / 2) + d[L + i] * Math.cos(t * Math.PI / 2); } len = L; for (const [c, d] of chans.entries()) { let m = 0; await slices(0, L, (p, q) => { for (let i = p; i < q; i++) m += d[i]; }); dc[c] = m / L; }
   }
-  let len = chans[0].length, cut = true;
-  if (extra) { // kuyruğu başa eş güçle bindir
-    const n = Math.floor(extra * SR), L = len - n; for (const d of chans) for (let i = 0; i < n; i++) { const t = i / n; d[i] = rc.lin ? d[i] * t + d[L + i] * (1 - t) : d[i] * Math.sin(t * Math.PI / 2) + d[L + i] * Math.cos(t * Math.PI / 2); } len = L; for (const d of chans) { let m = 0; for (let i = 0; i < L; i++) m += d[i]; m /= L; for (let i = 0; i < L; i++) d[i] -= m; }
-  }
-  for (const d of chans) for (let i = 0; i < len; i++) { const x = Math.abs(d[i]); if (x > peak) peak = x; }
+  for (const [c, d] of chans.entries()) { const m = dc[c]; await slices(0, len, (p, q) => { for (let i = p; i < q; i++) { const x = Math.abs(d[i] - m); if (x > peak) peak = x; } }); }
   if (!extra) { const th = peak * 0.0012; let e = len - 1; while (e > 256 && chans.every(d => Math.abs(d[e]) < th)) e--; cut = e >= len - 2; len = Math.min(len, e + 64); }
-  const out = new AudioBuffer({ length: len, sampleRate: SR, numberOfChannels: ch }), k = (rc.peak ?? 0.95) / peak, fade = cut ? len * 0.2 | 0 : Math.min(len >> 2, SR * 0.012 | 0); // yankısı süreye sığmayan sesin ucu uzun kısılır
-  chans.forEach((d, i) => { const o = out.getChannelData(i); for (let j = 0; j < len; j++) o[j] = d[j] * k; if (!extra) for (let j = 0; j < fade; j++) { const t = j / fade; o[len - 1 - j] *= t * t * (3 - 2 * t); } });
+  const out = new AudioBuffer({ length: len, sampleRate: SR, numberOfChannels: ch }), k = (rc.peak ?? 0.95) / peak, fade = cut ? len * 0.2 | 0 : Math.min(len >> 2, SR * 0.012 | 0); // süreye sığmayan sesin ucu uzun kısılır
+  for (const [c, d] of chans.entries()) { const o = out.getChannelData(c), m = dc[c]; await slices(0, len, (p, q) => { for (let j = p; j < q; j++) o[j] = (d[j] - m) * k; }); if (!extra) for (let j = 0; j < fade; j++) { const t = j / fade; o[len - 1 - j] *= t * t * (3 - 2 * t); } }
   return out;
 }
 
@@ -132,6 +131,10 @@ export function impulse(space: Space, sr = SR): AudioBuffer {
   let e = 0; for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); for (let i = 0; i < n; i++) e += d[i] * d[i]; } const g = 1 / Math.sqrt(e / 2); for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); for (let i = 0; i < n; i++) d[i] *= g; }
   return b;
 }
+
+let chain: Promise<void> = Promise.resolve();
+/** Yankı tamponunu yükler. Canlı bağlamda sırayla ve gecikmeli (açılış takılmasın), çevrimdışında hemen. */
+export function loadIR(cv: ConvolverNode, s: Space): void { cv.normalize = false; const c = cv.context; if (typeof AudioContext === 'undefined' || !(c instanceof AudioContext)) { cv.buffer = impulse(s, c.sampleRate); return; } chain = chain.then(() => new Promise<void>(r => setTimeout(r, 30))).then(() => { cv.buffer = impulse(s, c.sampleRate); }).catch(() => { }); }
 
 /** Karplus–Strong telli çalgı (Karplus & Strong 1983 tekniği; bu proje için yazıldı). İki hafif akortsuz tel (çift sıra), tezene konumu tarağı, kesirli gecikme, seyreltilmiş sönüm. */
 export function pluck(f: number, dur: number, o: { bright?: number; decay?: number; pos?: number; detune?: number; soft?: number; buzz?: number }, r: () => number): F32 {

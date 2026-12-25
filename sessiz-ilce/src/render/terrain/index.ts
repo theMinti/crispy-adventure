@@ -25,7 +25,10 @@ function groundGeometry(w: World, m: GroundMaps): THREE.BufferGeometry {
     const S = BLOCK * 2, o = P.length / 3; for (let j = 0; j <= S; j++) for (let i = 0; i <= S; i++) { const X = Math.min(n, bx * 2 + i), Z = Math.min(n, bz * 2 + j); P.push(X / 2, Y(X, Z), Z / 2); const nx = Y(X - 1, Z) - Y(X + 1, Z), nz = Y(X, Z - 1) - Y(X, Z + 1), l = Math.hypot(nx, 1, nz); Nr.push(nx / l, 1 / l, nz / l); }
     for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) { const a = o + j * (S + 1) + i, b = a + 1, c = a + S + 1, d = c + 1; I.push(a, c, b, b, c, d); }
   }
-  quad(-SKIRT, -SKIRT, N + SKIRT, 0); quad(-SKIRT, N, N + SKIRT, N + SKIRT); quad(-SKIRT, 0, 0, N); quad(N, 0, N + SKIRT, N);
+  // etek: kenar yüksekliğini (dere yatağı dahil) dışarı uzatır
+  const T = N + SKIRT, strip = (f: (k: number, out: boolean) => [number, number, number], flip: boolean) => { const o = P.length / 3; for (let k = 0; k <= n; k++) for (const s of [false, true]) { P.push(...f(k, s)); Nr.push(0, 1, 0); } for (let k = 0; k < n; k++) { const a = o + k * 2, b = a + 1, c = a + 2, d = a + 3; if (flip) I.push(a, b, c, b, d, c); else I.push(a, c, b, b, c, d); } };
+  const H = (i: number, j: number) => (m.hasWater ? Y(i, j) : 0); strip((k, s) => [k / 2, H(k, 0), s ? -SKIRT : 0], true); strip((k, s) => [k / 2, H(k, n), s ? T : N], false); strip((k, s) => [s ? -SKIRT : 0, H(0, k), k / 2], false); strip((k, s) => [s ? T : N, H(n, k), k / 2], true);
+  quad(-SKIRT, -SKIRT, 0, 0); quad(N, -SKIRT, T, 0); quad(-SKIRT, N, 0, T); quad(N, N, T, T);
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(Nr, 3)); g.setIndex(I); g.computeBoundingSphere(); return g;
 }
 

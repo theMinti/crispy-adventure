@@ -51,7 +51,7 @@ export class PlantBuilder {
   }
   /** küçük küre/elipsoid (meyve, yumru, toprak) */
   blob(c: V3, rx: number, ry: number, seg: number, id: number, color: THREE.Color, l: Lods, sw: Sway, key = 0, half = false): void {
-    const rows = half ? 2 : 3, rnd = this.r.f(), g: number[][] = []; for (let j = 0; j <= rows; j++) { const a = half ? j / rows * Math.PI / 2 : j / rows * Math.PI, row: number[] = []; for (let i = 0; i <= seg; i++) { const b = i / seg * Math.PI * 2, n = v3(Math.sin(a) * Math.cos(b), Math.cos(a), Math.sin(a) * Math.sin(b)); row.push(this.vert(v3(c.x + n.x * rx, c.y + n.y * ry, c.z + n.z * rx), n, color, i / seg, j * .1, id, rnd, .7 + .3 * n.y, key, sw.w, sw.ph, 0)); } g.push(row); }
+    const rows = half ? 2 : 3, rnd = this.r.f(), g: number[][] = []; for (let j = 0; j <= rows; j++) { const a = half ? j / rows * Math.PI / 2 : j / rows * Math.PI, row: number[] = []; for (let i = 0; i <= seg; i++) { const b = i / seg * Math.PI * 2, n = v3(Math.sin(a) * Math.cos(b), Math.cos(a), Math.sin(a) * Math.sin(b)); row.push(this.vert(v3(c.x + n.x * rx, c.y + n.y * ry, c.z + n.z * rx), v3(n.x * ry, n.y * rx, n.z * ry).normalize(), color, i / seg, j * .1, id, rnd, .7 + .3 * n.y, key, sw.w, sw.ph, 0)); } g.push(row); }
     for (let j = 0; j < rows; j++) for (let i = 0; i < seg; i++) this.tri(l, g[j][i], g[j][i + 1], g[j + 1][i + 1], g[j][i], g[j + 1][i + 1], g[j + 1][i]);
   }
   build(): PlantGeo {

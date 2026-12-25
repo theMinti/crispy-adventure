@@ -38,11 +38,11 @@ export function buildDecals(w: World, u: Record<string, THREE.IUniform>): { mesh
     fragColor: /* glsl */`{ vec2 p = vWfx.xz; int k = int(vK.x + .5); float px = max(length(dFdx(p)), length(dFdy(p))) * .8; vec4 n1 = texture2D(uNoise, p * .0193 + .21), n2 = texture2D(uNoise, p * .058 + .43), n3 = texture2D(uNoise, p * .213 + .11), n4 = texture2D(uNoise, p * .83 + .67); vec4 t = texture2D(uAtlas, vU); float a; vec3 c; float wr = smoothstep(.27, .52, n3.r * .55 + n4.r * .28 + n4.g * .17), r = .72, m = 0.;
   if (k == 0) { float d = .25 - abs(fract(vU.y / 1. + .25) - .5); a = smoothstep(-px, px, d + (n4.g - .5) * .03) * wr * .82; c = ${C(0xa9a496)}; }
   else if (k == 1) { a = t.r * wr * .8; c = ${C(0xa9a496)}; }
-  else if (k == 2) { a = smoothstep(.4, .6, t.r); c = mix(${C(0x26241f)}, ${C(0x5a4636)}, t.g * .8) * (.7 + .7 * n4.g); r = .68; m = .25 * a; }
+  else if (k == 2) { a = smoothstep(.4, .6, t.r); c = mix(${C(0x26241f)}, ${C(0x5a4636)}, t.g * .8) * (.7 + .7 * n4.g); r = .85; m = .1 * a; }
   else if (k == 3) { a = smoothstep(.25, .6, t.r) * .9; c = ${C(0x17150f)}; r = .95; }
   else if (k == 4) { a = clamp(t.r, 0., 1.) * .75 * smoothstep(.2, .5, n4.r * .5 + n3.g * .5 + .1); c = ${C(0x131313)}; r = .7; }
-  else { float e = smoothstep(.3, .6, t.r + (n4.r - .5) * .4); a = e * .86; c = mix(${C(0x3b0c0a)}, ${C(0x210806)}, smoothstep(.0, .35, t.g)) * (.75 + .5 * n4.g); r = .74; }
-  float sky = texture2D(uLight, p / uN).a, sn = tSnow(n2, n3, .5, .0) * sky, pd = tPuddle(n1, n2, .5, 1., px) * sky; a *= 1. - sn; a *= 1. - pd * .6; diffuseColor.rgb = c * (1. - .35 * uWet * sky); diffuseColor.a = a; siRough = mix(r, r * .45, uWet * sky); siMetal = m; siEmis = 0.; if (a < .004) discard; }`,
+  else { float e = smoothstep(.3, .6, t.r + (n4.r - .5) * .4); a = e * .86; c = mix(${C(0x3b0c0a)}, ${C(0x210806)}, smoothstep(.0, .35, t.g)) * (.55 + .4 * n4.g); r = .74; }
+  float sky = texture2D(uLight, p / uN).a, sn = tSnow(n2, n3, .5, -.62 * uSnow) * sky, pd = tPuddle(n1, n2, .5, 1., px) * sky; a *= 1. - sn; a *= 1. - pd * .8; diffuseColor.rgb = c * (1. - .35 * uWet * sky); diffuseColor.a = a; siRough = mix(r, max(r * .6, .45), uWet * sky); siMetal = m; siEmis = 0.; if (a < .004) discard; }`,
   });
   const mesh = new THREE.Mesh(g, mat); mesh.receiveShadow = true; mesh.renderOrder = -5; mesh.name = 'terrain-decals'; return { mesh, dispose() { mesh.removeFromParent(); g.dispose(); mat.dispose(); tex.dispose(); } };
 }
