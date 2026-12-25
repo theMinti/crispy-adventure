@@ -29,15 +29,15 @@ vec3 siWood(vec3 L, float sd, vec3 col, float px, out float grain){
   float blur = clamp(px * 33. * 1.6, 0., 1.); float rings = mix(sharp, .42, blur);
   float cells = texture2D(uNoise, vec2(p.z * .35, (w.x + w.y) * 5.)).b;               // cellStructure (uzamış gözenek)
   float det = texture2D(uNoise, vec2(p.z * .22, d * 1.7 + sd)).r;                     // woodDetail
-  grain = rings; vec3 base = mix(col * .5, col * 1.18, rings);
-  return siSoftLight(.7, siSoftLight(.4, base, vec3(smoothstep(.12, .45, cells))), vec3(det * 1.15));
+  grain = rings; float lm = smoothstep(.12, .42, dot(col, vec3(.33))); vec3 base = mix(col * mix(.5, .8, lm), col * mix(1.18, 1.05, lm), rings);
+  return siSoftLight(.7, siSoftLight(.4, base, vec3(smoothstep(.12, .45, cells) * (1. - .3 * lm) + .3 * lm)), vec3(det * mix(1.15, .8, lm) + .25 * lm));
 }`;
 
 const FRAG_PARS = /* glsl */`
 varying vec4 vLoc; flat varying vec4 vTex; varying vec2 vInst; varying float vPaint; uniform sampler2D uAtlas;
 float siMed(vec3 e){ return max(min(e.x, e.y), min(max(e.x, e.y), e.z)); }
 vec4 siAtlas(vec3 L, vec3 H, float cell){ // en ince eksen atılır; uzun eksen = desen boyu
-  vec2 a = H.y <= min(H.x, H.z) ? vec2(L.z / H.z, L.x / H.x) : H.x <= H.z ? vec2(L.z / H.z, L.y / H.y) : vec2(L.x / H.x, L.y / H.y);
+  vec2 a = H.y <= min(H.x, H.z) ? vec2(L.z / H.z, L.x / H.x) : H.x <= H.z ? -vec2(L.z / H.z, L.y / H.y) : vec2(L.x / H.x, L.y / H.y);
   vec2 s = H.y <= min(H.x, H.z) ? H.zx : H.x <= H.z ? H.zy : H.xy; if (s.y > s.x) a = a.yx;
   vec2 u = clamp(a * .5 + .5, .006, .994); float c = floor(cell * 8.); return texture2D(uAtlas, (vec2(mod(c, 2.), floor(c * .5)) + u * vec2(1., 1.)) * vec2(.5, .25)); }
 ${WOOD}`;
@@ -47,13 +47,13 @@ const FRAG = /* glsl */`
   int ty = int(vTex.x + .5); vec3 L = vLoc.xyz, H = vTex.yzw; float sd = vLoc.w, is = vInst.y; vec3 col = diffuseColor.rgb; float px = length(fwidth(vWfx)) * .7;
   float ed = max(siMed(H - abs(L)), 0.), up = smoothstep(.6, .9, vWn.y);
   vec2 q = up > .5 ? vWfx.xz : vec2(vWfx.x + vWfx.z, vWfx.y); vec4 nA = texture2D(uNoise, q * .37 + is), nB = texture2D(uNoise, q * 1.9 + is * 3.);
-  float wear = exp(-ed / (.007 + px * .35)), dust = .5; vec3 rust = mix(vec3(.17, .062, .024), vec3(.30, .125, .045), nB.g);
+  float wear = exp(-ed / (.007 + px * .35)), dust = .5; vec3 rust = mix(vec3(.085, .034, .017), vec3(.19, .085, .036), nB.g);
   if (ty == 1) { float gr; vec3 w = siWood(L, sd, col, px, gr);
     if (vPaint > .5) { float fl = smoothstep(.57, .64, nA.r * .55 + nB.r * .45 + wear * .13); col = mix(col * (.86 + .2 * nB.r) * (.94 + .06 * gr), siWood(L, sd, vec3(.2, .135, .08), px, gr), fl); } // boyalı ahşap: pul pul dökülmüş
     else col = mix(w, w * 1.45 + .015, wear * .55);
     siRough = clamp(siRough - gr * .08 + nA.g * .12, .1, 1.);
     float ring = abs(length(fract(vWfx.xz * .9 + is) - .5) - .07); col *= 1. - .3 * up * (1. - smoothstep(.004, .012 + px, ring)) * step(.55, nA.r); } // bardak izi
-  else if (ty == 2) { float low = 1. - smoothstep(0., .5, vWfx.y); float v = nA.r * .6 + nB.r * .4; float chip = smoothstep(.60, .63, v + wear * .16 + low * .035 + is * .05); float halo = smoothstep(.5, .64, v + wear * .16 + low * .06 + is * .05);
+  else if (ty == 2) { float low = 1. - smoothstep(0., .5, vWfx.y); float v = nA.r * .6 + nB.r * .4; float chip = smoothstep(.635, .665, v + wear * .16 + low * .035 + is * .05); float halo = smoothstep(.53, .68, v + wear * .16 + low * .06 + is * .05);
     float drip = texture2D(uNoise, vec2((vWfx.x + vWfx.z) * 1.3 + is, vWfx.y * .05)).g; col *= 1. - vec3(.1, .2, .3) * smoothstep(.55, .85, drip) * (1. - up) * .8; // sızıntı izi
     col = mix(col, col * vec3(.74, .55, .38), halo * .55); col = mix(col, rust, chip); siRough = mix(siRough, .95, chip); siMetal *= 1. - chip; col = mix(col, col * 1.12 + .01, wear * (1. - chip) * .5); }
   else if (ty == 3) { float rs = smoothstep(.5, .68, nA.r * .5 + nB.r * .5 + (is - .5) * .1); float br = texture2D(uNoise, vec2(L.x * .4 + L.z * .4 + sd, L.y * 9.)).g; col *= .82 + .36 * br; col = mix(col, rust, rs * .8); siRough = mix(siRough, .95, rs); siMetal *= 1. - rs * .85; col = mix(col, col * 1.5 + .02, wear * (1. - rs) * .6); }
@@ -86,7 +86,7 @@ float siRandom(vec2 st){ vec3 p3 = fract(vec3(st.xyx) * vec4(443.897, 441.423, .
 const FX_FRAG = /* glsl */`
 {
   int ty = int(vTex.x + .5); vec3 L = vLoc.xyz, H = max(vTex.yzw, vec3(.001)); float is = vInst.y, t = uTime + is * 40. + vLoc.w * 9.; vec3 col = diffuseColor.rgb; float a = 1.;
-  if (ty == 0) { float n = texture2D(uNoise, vec2(vWfx.x + vWfx.z, vWfx.y) * .5 + is).r; float stp = smoothstep(.02, .0, abs(fract((L.x + L.z + L.y * .6) * 1.1 + is) - .5) - .07); a = .10 + .22 * smoothstep(.45, .75, n) + .10 * stp; col = mix(vec3(.30, .34, .34), vec3(.32, .29, .24), n); siRough = .12 + n * .4; }
+  if (ty == 0) { float n = texture2D(uNoise, vec2(vWfx.x + vWfx.z, vWfx.y) * .5 + is).r; float stp = smoothstep(.02, .0, abs(fract((L.x + L.z + L.y * .6) * 1.1 + is) - .5) - .07); a = .05 + .13 * smoothstep(.5, .8, n) + .07 * stp; col = mix(vec3(.24, .28, .28), vec3(.25, .22, .18), n); siRough = .12 + n * .4; }
   else if (ty == 1) { vec2 u = L.xy / H.xy * .5 + vec2(.5, .5); float n = texture2D(uNoise, vec2(u.x * .16 + vLoc.w, u.y * .13 - t * .55)).r * .6 + texture2D(uNoise, vec2(u.x * .4, u.y * .3 - t * 1.1)).g * .4; float w = (1. - u.y) * (.5 + .5 * sin(u.x * 3.14159)); float f = smoothstep(.0, .35, w * 1.35 - (1. - n) * .85 - abs(u.x - .5) * .5); a = f; col = mix(mix(vec3(.75, .12, .015), vec3(1., .42, .06), smoothstep(.15, .6, f)), vec3(1., .82, .4), smoothstep(.65, 1., f)); if (vPaint > .5) col = mix(vec3(.05, .16, .75), vec3(.35, .6, 1.), f); siEmis = 1.; }
   else if (ty == 2) { float n = texture2D(uNoise, vWfx.xz * 1.7 + vWfx.y + vec2(t * .02, 0.)).r; col *= .35 + 1.5 * smoothstep(.3, .75, n) * (.8 + .2 * sin(t * 5. + n * 9.)); siEmis = .8; }
   else if (ty == 3) { vec2 u = L.zy / H.zy; if (H.x > H.z) u = L.xy / H.xy; float n = siRandom(floor(u * vec2(150., 110.)) + floor(t * 24.)); float bar = smoothstep(.25, .0, abs(fract(u.y * .5 - t * .23) - .5)); n = mix(n, .5, clamp(length(fwidth(u)) * 9. - .35, 0., .55)); float e = length(max(abs(u) - .72, 0.)); float txt = step(.5, fract(u.y * 7.)) * step(siRandom(vec2(floor(u.y * 7.), 3.)), .8) * step(u.x, siRandom(vec2(floor(u.y * 7.), 1.)) * 1.2 - .3) * step(-.8, u.x); if (vPaint > .5) col = vec3(.05, .28, .12) * .3 + vec3(.2, .8, .35) * txt * step(.3, fract(u.x * 11.)); else col = vec3(.62, .72, .85) * (.12 + n * .75 + bar * .22); col *= 1. - smoothstep(.1, .3, e) * .8; siEmis = .3 * (.9 + .1 * sin(t * 31.)); }

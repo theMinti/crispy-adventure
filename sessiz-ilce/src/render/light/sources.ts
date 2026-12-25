@@ -17,13 +17,13 @@ interface SimEnt { s: Source; used: boolean }
 
 export class Sources {
   private props: PropEnt[] = []; private seenProps = 0; private gens: Prop[] = []; private rooms: RoomEnt[] = []; private sims: SimEnt[] = []; private open = new Map<number, Source>(); readonly all: Source[] = [];
-  private roomLight = new Set<number>(); private hand: Source; private bounce: Source; activeFlicker = 0;
+  private roomLight = new Set<number>(); private hand: Source; private bounce: Source; private aura: Source; /** göz uyumu ışığının gücü */ auraK = 0; activeFlicker = 0;
   constructor(private g: LightGrid, private sim: SimView) {
     this.scanProps(); const w = sim.world;
     for (const r of w.rooms) { if (!r) continue; const W = r.x1 - r.x0, D = r.z1 - r.z0, nx = Math.max(1, Math.round(W / 7)), nz = Math.max(1, Math.round(D / 7)), [hex, k] = ROOM[r.type] ?? [0xffd8a2, 0.85]; c.setHex(hex); const L: Source[] = [];
       const cw = W / nx, cd = D / nz, R = Math.max(cw, cd) * 0.75 + 3.2; for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const s = source(r.x0 + (i + 0.5) * cw, r.z0 + (j + 0.5) * cd, 2.4, R, c, k * (nx * nz > 1 ? 0.75 : 1), { on: false }); L.push(s); this.all.push(s); } this.rooms.push({ r, s: L }); }
     for (const k of w.edges.keys()) this.opening(k);
-    c.setHex(0xffffff); this.hand = source(-99, -99, 1.1, 6, c, 1, { on: false, flick: 0.35 }); this.bounce = source(-99, -99, 1, 5, c, 0.2, { on: false, sky: 2 }); this.all.push(this.hand, this.bounce);
+    c.setHex(0xffffff); this.hand = source(-99, -99, 1.1, 6, c, 1, { on: false, flick: 0.35 }); this.bounce = source(-99, -99, 1, 5, c, 0.2, { on: false, sky: 2 }); this.aura = source(-99, -99, 1, 6, c, 0.1, { on: false, sky: 2 }); this.all.push(this.hand, this.bounce, this.aura);
   }
   private scanProps(): void { const P = this.sim.world.props; for (; this.seenProps < P.length; this.seenProps++) { const p = P[this.seenProps]; if (!p) continue; if (p.kind === 'b_generator') this.gens.push(p); const d = PROPS[p.kind]?.light; if (!d) continue; c.setHex(d.col);
     const s = source(p.x, p.z, d.y, d.r, c, d.k * (STREET.has(p.kind) ? 0.95 : 1), { on: false, flick: FIRE.has(p.kind) ? 0.6 : 0, seed: (p.seed % 997) / 997 }); if (p.kind === 'streetlamp' && p.seed % 11 === 3) s.flick = 0.95; this.props.push({ p, s, elec: GRID_ELECTRIC.has(p.kind), street: STREET.has(p.kind), th: 0.42 + 0.3 * ((p.seed * 0.618) % 1) }); this.all.push(s); } }
@@ -55,7 +55,10 @@ export class Sources {
   private handItem() { const P = this.sim.player; for (const it of [P.left, P.right, P.worn.belt]) { const d = it && ITEMS[it.id]?.light; if (d && !d.cone && (it!.fill ?? 1) > 0) return it!; } return null; }
   /** Fenerin çarptığı yerden dönen yumuşak ışık. k=0 kapatır. */
   setBounce(x: number, z: number, k: number, col: THREE.Color): void { if (k <= 0.01) { this.want(this.bounce, false, true); return; } c.copy(col); this.move(this.bounce, x, z, 5.5, k, true); }
-  private move(s: Source, x: number, z: number, r: number, k: number, first: boolean): void { if (Math.abs(s.x - x) + Math.abs(s.z - z) > 0.4 || s.r !== r) { s.x = x; s.z = z; s.r = r; s.stale = true; this.g.touch(s, first); } if (Math.abs(s.cr - c.r * k) > 0.05) { this.g.touch(s, first); s.cr = c.r * k; s.cg = c.g * k; s.cb = c.b * k; } this.want(s, true, first); }
+  /** Göz uyumu: karanlıkta oyuncunun dibi (duvara saygılı, ~6 m) seçilebilsin; soğuk ve çok loş. */
+  setAura(x: number, z: number, k: number): void { this.auraK = k; if (k < 0.01) { this.want(this.aura, false); return; } c.setRGB(0.72, 0.86, 1.05); this.move(this.aura, x, z, 6, k, true); }
+  auraAt(d: number): number { return this.aura.on && d < 6 ? this.auraK * 0.7 * (1 - d / 6) ** 2 : 0; }
+  private move(s: Source, x: number, z: number, r: number, k: number, first: boolean): void { if (Math.abs(s.x - x) + Math.abs(s.z - z) > 0.4 || s.r !== r) { s.x = x; s.z = z; s.r = r; s.stale = true; this.g.touch(s, first); } if (Math.abs(s.cr - c.r * k) > 0.012) { this.g.touch(s, first); s.cr = c.r * k; s.cg = c.g * k; s.cb = c.b * k; } this.want(s, true, first); }
   private nearGen(x: number, z: number): boolean { for (const g of this.gens) if (g.on && !g.removed && (g.x - x) ** 2 + (g.z - z) ** 2 < GEN_R * GEN_R) return true; return false; }
   private dupOfProp(l: LightSrc): boolean { for (const e of this.props) if (Math.abs(e.p.x - l.x) + Math.abs(e.p.z - l.z) < 0.6 && e.p.on && !e.p.removed) return true; return false; }
   private match(l: LightSrc): SimEnt { let b: SimEnt | null = null, bd = 2.2; for (const e of this.sims) { if (e.used) continue; const d = e.s.on ? Math.abs(e.s.x - l.x) + Math.abs(e.s.z - l.z) : 2.1; if (d < bd) { bd = d; b = e; } } if (b) return b; c.setHex(l.col); const e = { s: source(l.x, l.z, l.y, l.r, c, l.k, { on: false }), used: true }; this.sims.push(e); this.all.push(e.s); return e; }

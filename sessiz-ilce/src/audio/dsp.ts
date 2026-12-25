@@ -97,8 +97,8 @@ export async function render(name: string, rc: Recipe, v: number): Promise<Audio
   let t = performance.now(); rc.build(new Kit(c, dur, rng(hashStr(name) + v * 7919)), v); const wait = c.startRendering(); clock(t, name + ' kurma'); return finish(await wait, rc, ch, extra);
 }
 const tick = (): Promise<void> => new Promise(r => setTimeout(r, 0));
-/** Uzun tamponlar 64 Ki örneklik dilimlerle işlenir; dilimler arasında ana iş parçacığı bırakılır. */
-async function slices(from: number, to: number, f: (a: number, b: number) => void): Promise<void> { const B = 65536; if (to - from <= B * 1.5) { f(from, to); return; } for (let a = from; a < to; a += B) { f(a, Math.min(to, a + B)); await tick(); } }
+/** Uzun tamponlar 32 Ki örneklik dilimlerle işlenir; dilimler arasında ana iş parçacığı bırakılır. */
+async function slices(from: number, to: number, f: (a: number, b: number) => void): Promise<void> { const B = 32768; if (to - from <= B * 1.5) { f(from, to); return; } for (let a = from; a < to; a += B) { f(a, Math.min(to, a + B)); await tick(); } }
 async function finish(raw: AudioBuffer, rc: Recipe, ch: number, extra: number): Promise<AudioBuffer> {
   let peak = 1e-9; const chans: F32[] = [], L0 = raw.length;
   for (let k = 0; k < ch; k++) { const d = raw.getChannelData(k) as F32; let x1 = 0, y1 = 0; const a = 1 - 2 * Math.PI * 18 / SR; await slices(0, L0, (p, q) => { for (let i = p; i < q; i++) { const x = d[i], y = x - x1 + a * y1; x1 = x; y1 = y; d[i] = y; } }); chans.push(d); } // 18 Hz DC engelleyici
@@ -116,7 +116,7 @@ async function finish(raw: AudioBuffer, rc: Recipe, ch: number, extra: number): 
 export type Space = 'town' | 'field' | 'forest' | 'room' | 'hall';
 /** len, tau, f0, f1: kuyruk; early/taps/spread: ayrık yansımalar; rise: dağınık kuyruğun kabarması */
 const SPACE: Record<Space, { len: number; tau: number; f0: number; f1: number; early: number; taps: number; spread: number; rise: number }> = {
-  town: { len: 2.6, tau: 0.95, f0: 5200, f1: 480, early: 2.1, taps: 13, spread: 0.55, rise: 0.09 }, field: { len: 2.6, tau: 1.1, f0: 3200, f1: 300, early: 0.8, taps: 4, spread: 0.9, rise: 0.22 }, forest: { len: 2, tau: 0.8, f0: 2400, f1: 380, early: 0.45, taps: 14, spread: 0.5, rise: 0.12 },
+  town: { len: 2.1, tau: 0.95, f0: 5200, f1: 480, early: 2.1, taps: 13, spread: 0.55, rise: 0.09 }, field: { len: 2.1, tau: 1.1, f0: 3200, f1: 300, early: 0.8, taps: 4, spread: 0.9, rise: 0.22 }, forest: { len: 1.6, tau: 0.8, f0: 2400, f1: 380, early: 0.45, taps: 14, spread: 0.5, rise: 0.12 },
   room: { len: 0.55, tau: 0.2, f0: 5200, f1: 900, early: 1.5, taps: 14, spread: 0.045, rise: 0.003 }, hall: { len: 1.5, tau: 0.55, f0: 4600, f1: 600, early: 1.2, taps: 14, spread: 0.11, rise: 0.012 },
 };
 /** Prosedürel dürtü yanıtı: ayrık erken yansımalar (cepheler/duvarlar) + zamanla koyulaşan dağınık kuyruk. Enerjisi normalize. */
@@ -124,7 +124,7 @@ export function impulse(space: Space, sr = SR): AudioBuffer {
   const { len, tau, f0, f1, early, taps, spread, rise } = SPACE[space], n = Math.floor(len * sr), b = new AudioBuffer({ length: n, sampleRate: sr, numberOfChannels: 2 });
   for (let c = 0; c < 2; c++) {
     const d = b.getChannelData(c), r = rng(hashStr(space) + c * 31); let y = 0, y2 = 0, m = 0;
-    for (let i = 0; i < n; i++) { const t = i / sr, f = f1 + (f0 - f1) * Math.exp(-t / (tau * 0.45)), a = 1 - Math.exp(-2 * Math.PI * f / sr); y += ((r() * 2 - 1) - y) * a; y2 += (y - y2) * a; d[i] = y2 * Math.exp(-t / tau * 2.2) * Math.min(1, t / rise) * Math.min(1, (n - i) / (sr * 0.05)); }
+    let a = 0, v = 0; for (let i = 0; i < n; i++) { if (!(i & 31)) { const t = i / sr, f = f1 + (f0 - f1) * Math.exp(-t / (tau * 0.45)); a = 1 - Math.exp(-2 * Math.PI * f / sr); v = Math.exp(-t / tau * 2.2) * Math.min(1, t / rise) * Math.min(1, (n - i) / (sr * 0.05)); } y += ((r() * 2 - 1) - y) * a; y2 += (y - y2) * a; d[i] = y2 * v; }
     for (let k = 0; k < taps; k++) { const t = 0.004 + spread * Math.pow((k + r() * 0.9) / taps, 1.25), i0 = Math.floor(t * sr), g = early * Math.exp(-t / tau * 2) * (r() < 0.5 ? -1 : 1) * (0.5 + r() * 0.5), w = Math.max(4, Math.floor(sr * (0.0004 + t * 0.012))); for (let i = 0; i < w && i0 + i < n; i++) d[i0 + i] += g * (r() * 2 - 1) * Math.sin(Math.PI * i / w) * 0.7; }
     for (let i = 0; i < n; i++) m += d[i]; m /= n; for (let i = 0; i < n; i++) d[i] -= m;
   }
@@ -134,7 +134,7 @@ export function impulse(space: Space, sr = SR): AudioBuffer {
 
 let chain: Promise<void> = Promise.resolve();
 /** Yankı tamponunu yükler. Canlı bağlamda sırayla ve gecikmeli (açılış takılmasın), çevrimdışında hemen. */
-export function loadIR(cv: ConvolverNode, s: Space): void { cv.normalize = false; const c = cv.context; if (typeof AudioContext === 'undefined' || !(c instanceof AudioContext)) { cv.buffer = impulse(s, c.sampleRate); return; } chain = chain.then(() => new Promise<void>(r => setTimeout(r, 30))).then(() => { cv.buffer = impulse(s, c.sampleRate); }).catch(() => { }); }
+export function loadIR(cv: ConvolverNode, s: Space): void { cv.normalize = false; const c = cv.context; if (typeof AudioContext === 'undefined' || !(c instanceof AudioContext)) { cv.buffer = impulse(s, c.sampleRate); return; } chain = chain.then(() => new Promise<void>(r => setTimeout(r, 30))).then(() => { const t = performance.now(); cv.buffer = impulse(s, c.sampleRate); clock(t, 'yankı ' + s); }).catch(() => { }); }
 
 /** Karplus–Strong telli çalgı (Karplus & Strong 1983 tekniği; bu proje için yazıldı). İki hafif akortsuz tel (çift sıra), tezene konumu tarağı, kesirli gecikme, seyreltilmiş sönüm. */
 export function pluck(f: number, dur: number, o: { bright?: number; decay?: number; pos?: number; detune?: number; soft?: number; buzz?: number }, r: () => number): F32 {

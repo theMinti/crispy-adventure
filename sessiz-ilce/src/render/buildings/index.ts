@@ -9,7 +9,6 @@ import { Shell } from './shell';
 import { bldAt, buildFences, buildWalls, isBuiltEdge, isShopWindow, kindAt, roomAt, structural } from './walls';
 import { buildRoof, outline } from './roofs';
 import { buildUpper, frontEdge } from './upper';
-import { SIGNS } from './signs';
 import { MAXB, bu, fadeTexture, glassMaterial, instDepth, instMaterial, shellDepth, shellMaterial } from './material';
 import { BUILT, DOOR, GATE, PANE, WIN, barricadeGeo, builtGeo, doorGeo, gateGeo, glassGeo, windowGeo } from './parts';
 import { propGeo } from './props';
@@ -25,7 +24,7 @@ export class Buildings implements RenderModule {
   private looks: Look[] = []; private shellMat = shellMaterial(); private shellDepth = shellDepth(); private instMat = instMaterial(); private instDepth = instDepth(); private glassMat = glassMaterial();
   private sets!: Record<'door' | 'gate' | 'window' | 'glass' | 'barricade' | 'built', InstSet>; private props = new Map<string, InstSet>();
   private kindN = new Uint8Array(0); private kindW = new Uint8Array(0); private revE = -1; private revP = -1; private nProps = 0; private builtProps: number[] = [];
-  private vis: EdgeObj[] = []; private sum = 0; private fx = 1e9; private fz = 1e9; private fr = 0; private fade = new Map<number, number>(); private shadows = true;
+  private vis: EdgeObj[] = []; private sum = 0; private fx = 1e9; private fz = 1e9; private fr = 0; private fade = new Map<number, number>(); private smallShadow = true;
 
   init(scene: THREE.Scene, sim: SimView): void {
     this.scene = scene; bu.uFadeT.value ??= fadeTexture(); (bu.uFadeT.value.image.data as Uint8Array).fill(0); bu.uFadeT.value.needsUpdate = true;
@@ -50,7 +49,7 @@ export class Buildings implements RenderModule {
   private build(c: Chunk): void {
     c.dirty = false; this.drop(c); const s = new Shell(), w = this.w, cx = { w, look: this.look }, x1 = Math.min(w.N, c.x0 + CH), z1 = Math.min(w.N, c.z0 + CH); buildWalls(s, cx, c.x0, c.z0, x1, z1); buildFences(s, cx, c.x0, c.z0, x1, z1);
     for (const id of c.blds) { const b = w.buildings[id], L = this.look(id), ed = outline(w, b); if (!ed.length) continue; buildRoof(s, w, b, L, ed); buildUpper(s, w, b, L, ed, frontEdge(w, ed)); }
-    if (s.empty) return; const m = new THREE.Mesh(s.build(), this.shellMat); m.customDepthMaterial = this.shellDepth; m.castShadow = this.shadows; m.receiveShadow = true; m.matrixAutoUpdate = false; m.name = 'bld-chunk'; this.scene.add(m); c.mesh = m;
+    if (s.empty) return; const m = new THREE.Mesh(s.build(), this.shellMat); m.customDepthMaterial = this.shellDepth; m.castShadow = true; m.receiveShadow = true; m.matrixAutoUpdate = false; m.name = 'bld-chunk'; this.scene.add(m); c.mesh = m;
   }
 
   update(ctx: FrameCtx): void {
@@ -75,7 +74,7 @@ export class Buildings implements RenderModule {
     this.fx = fx; this.fz = fz; this.fr = R; const S = this.sets, w = this.w, r2 = (R + 12) ** 2; for (const k in S) S[k as keyof typeof S].begin(); this.vis.length = 0;
     for (const c of this.chunks) { if (this.dist(c, fx, fz) > R + 12) continue; for (const key of c.keys) { const i = key >> 1, x = i % w.N, z = (i / w.N) | 0; if ((x - fx) ** 2 + (z - fz) ** 2 < r2) this.edge(key, x, z, (key & 1) as 0 | 1); } }
     for (const k in S) S[k as keyof typeof S].end(); this.sum = this.checksum();
-    for (const p of this.props.values()) p.begin(); for (const i of this.builtProps) { const p = w.props[i]; if (!p || p.removed || (p.x - fx) ** 2 + (p.z - fz) ** 2 > r2) continue; let st = this.props.get(p.kind); if (!st) { st = new InstSet(this.scene, propGeo(p.kind), this.instMat, this.instDepth, 16); this.props.set(p.kind, st); } st.add(p.x, p.z, -(p.yaw ?? p.rot * Math.PI / 2), 0, 0, 0, p.on ? 3 : 1, -99, false, -99, 0, 0xffffff); } for (const p of this.props.values()) p.end();
+    for (const p of this.props.values()) p.begin(); for (const i of this.builtProps) { const p = w.props[i]; if (!p || p.removed || (p.x - fx) ** 2 + (p.z - fz) ** 2 > r2) continue; let st = this.props.get(p.kind); if (!st) { st = new InstSet(this.scene, propGeo(p.kind), this.instMat, this.instDepth, 16); st.shadow(this.smallShadow); this.props.set(p.kind, st); } st.add(p.x, p.z, -(p.yaw ?? p.rot * Math.PI / 2), 0, 0, 0, p.on ? 3 : 1, -99, false, -99, 0, 0xffffff); } for (const p of this.props.values()) p.end();
   }
   private edge(key: number, x: number, z: number, ax: 0 | 1): void {
     const w = this.w, k = kindAt(w, x, z, ax), e = w.edges.get(key), S = this.sets, bn = ax ? bldAt(w, x - 1, z) : bldAt(w, x, z - 1), bp = bldAt(w, x, z); if (e) this.vis.push(e);
@@ -90,6 +89,7 @@ export class Buildings implements RenderModule {
   }
   private bars(e: EdgeObj, put: (s: InstSet, m: number, c: number) => void, door: boolean): void { const m = ((1 << Math.min(4, e.planks)) - 1) << (door ? 4 : 0) | ((1 << Math.min(2, e.metal)) - 1) << (door ? 10 : 8); if (m) put(this.sets.barricade, m, 0xffffff); }
 
-  setQuality(q: Quality): void { this.shadows = true; void q; }
-  dispose(): void { for (const c of this.chunks) this.drop(c); this.chunks = []; for (const k in this.sets) this.sets[k as keyof typeof this.sets].dispose(); for (const p of this.props.values()) p.dispose(); this.props.clear(); for (const m of [this.shellMat, this.shellDepth, this.instMat, this.instDepth, this.glassMat]) m.dispose(); void SIGNS; }
+  /** Düşükte yalnız kabuk gölge atar (kapı, pencere, barikat, eşya gölgesi kapanır). */
+  setQuality(q: Quality): void { this.smallShadow = q !== 'low'; for (const k in this.sets) this.sets[k as keyof typeof this.sets].shadow(this.smallShadow); for (const p of this.props.values()) p.shadow(this.smallShadow); }
+  dispose(): void { for (const c of this.chunks) this.drop(c); this.chunks = []; for (const k in this.sets) this.sets[k as keyof typeof this.sets].dispose(); for (const p of this.props.values()) p.dispose(); this.props.clear(); for (const m of [this.shellMat, this.shellDepth, this.instMat, this.instDepth, this.glassMat]) m.dispose(); }
 }

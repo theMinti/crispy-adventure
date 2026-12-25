@@ -8,8 +8,10 @@ export class InstSet {
     const m = new THREE.InstancedMesh(this.geo, this.mat, cap); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); const mk = (k: number, old?: THREE.InstancedBufferAttribute) => { const t = new THREE.InstancedBufferAttribute(new Float32Array(cap * k), k); t.setUsage(THREE.DynamicDrawUsage); if (old) (t.array as Float32Array).set(old.array); return t; };
     if (this.mesh) { (m.instanceMatrix.array as Float32Array).set(this.mesh.instanceMatrix.array); this.scene.remove(this.mesh); this.mesh.dispose(); }
     this.a = mk(4, this.a); this.b = mk(4, this.b); this.c = mk(3, this.c); this.geo.setAttribute('iA', this.a); this.geo.setAttribute('iB', this.b); this.geo.setAttribute('iC', this.c); this.cap = cap;
-    m.frustumCulled = false; m.receiveShadow = true; if (this.depth) { m.castShadow = true; m.customDepthMaterial = this.depth; } else m.renderOrder = 3; m.visible = false; m.count = 0; this.scene.add(m); this.mesh = m; return m;
+    m.frustumCulled = false; m.receiveShadow = true; if (this.depth) { m.castShadow = this.cast !== false; m.customDepthMaterial = this.depth; } else m.renderOrder = 3; m.visible = false; m.count = 0; this.scene.add(m); this.mesh = m; return m;
   }
+  private cast = true;
+  shadow(on: boolean): void { this.cast = on; if (this.depth) this.mesh.castShadow = on; }
   begin(): void { this.n = 0; }
   add(x: number, z: number, rot: number, idN: number, idP: number, axis: number, mask: number, openT: number, open: boolean, hitT: number, dmg: number, col: number): void {
     if (this.n >= this.cap) this.alloc(this.cap * 2); const i = this.n++, m = this.mesh.instanceMatrix.array as Float32Array, o = i * 16, c = Math.cos(rot), s = Math.sin(rot);

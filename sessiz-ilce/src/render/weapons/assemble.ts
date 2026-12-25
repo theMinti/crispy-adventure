@@ -56,10 +56,12 @@ export function heldModel(it: ItemInst): Held {
     let hp = 0; for (const k in g.parts) { const id = g.parts[k].id; if (!L[k]) continue; gs.push(lite(partGeo(id, vOf(id, g), false).solid, L[k].pos, G.org, q4(g.parts[k].cond))); const hd = PG[id]?.hold, pr = k === 'under' ? 3 : k === 'handguard' ? 2 : 1; if (hd && pr > hp && G.kind !== 'pistol') { hp = pr; left = toM([0, 1, 2].map(i => hd[i] + L[k].pos[i]) as V3, G.org); } if ((k === 'barrel' && !g.parts.muzzle) || k === 'muzzle' || k === 'head') mz = [L[k].pos[0] + endOf(id), L[k].pos[1], 0]; }
     const geo = mergeGeometries(gs)!; gs.forEach(x => x.dispose()); geo.computeBoundingBox(); geo.computeBoundingSphere(); const bb = geo.boundingBox!; h = { geo, data: { left: v(left), muzzle: v(toM(mz, G.org)), length: bb.max.x - bb.min.x, kind: G.kind, back: bb.min.x } };
   } else {
-    const t = toolFor(it.id, ITEMS[it.id]), w = new WB(false); t.b(w); const geo = w.build().solid; geo.deleteAttribute('aKind'); const bb = geo.boundingBox!; h = { geo, data: { left: v((t.left ?? [90, 0, 0]).map(x => x / 1000) as V3), muzzle: new THREE.Vector3(bb.max.x, 0, 0), length: bb.max.x - bb.min.x, kind: t.kind ?? 'tool', back: bb.min.x } };
+    const t = toolFor(it.id, ITEMS[it.id]), w = new WB(false); let geo: THREE.BufferGeometry; if (PG[it.id]) geo = liteGeo(it.id); else { t.b(w); geo = w.build().solid; geo.deleteAttribute('aKind'); } const bb = (geo.computeBoundingBox(), geo.boundingBox!); h = { geo, data: { left: v((t.left ?? [90, 0, 0]).map(x => x / 1000) as V3), muzzle: new THREE.Vector3(bb.max.x, 0, 0), length: bb.max.x - bb.min.x, kind: t.kind ?? 'tool', back: bb.min.x } };
   }
   if (heldC.size > 160) { const k0 = heldC.keys().next().value!; heldC.delete(k0); } heldC.set(key, h); return h;
 }
+/** Yerdeki tek parça için az çokgenli geometri. */
+export function liteGeo(partId: string): THREE.BufferGeometry { return lite(partGeo(partId, vOf(partId), false).solid, [0, 0, 0], [0, 0], 3); }
 /** Elde tutulan model. Köken sağ avuç, +X namlu/uç. Geometri ortak: dispose etme. */
 export function buildWeapon(it: ItemInst): THREE.Group { const h = heldModel(it), g = new THREE.Group(), m = new THREE.Mesh(h.geo, gameMaterial()); m.castShadow = m.receiveShadow = true; g.add(m); g.userData = { left: h.data.left.clone(), muzzle: h.data.muzzle.clone(), length: h.data.length, kind: h.data.kind, back: h.data.back }; return g; }
 /** Sabit eşyanın ayrıntılı modeli (tezgâh/inceleme). */

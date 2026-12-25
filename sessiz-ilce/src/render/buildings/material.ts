@@ -83,7 +83,7 @@ export function glassMaterial(): THREE.MeshStandardMaterial {
     uber: true, grime: 0, weather: false, key: 'bld-glass', uniforms: { uFadeT: bu.uFadeT, uBT: bu.uBT }, vertPars: INST_PARS, vertMain: INST_MAIN(false), fragPars: 'varying float vOpen, vHid;',
     fragColor: 'if (siCut(vWfx, 1.1) * (1. - vOpen) > siDither(gl_FragCoord.xy)) discard;',
     fragLit: /* glsl */`{ vec3 V = normalize(cameraPosition - vWfx), N = normalize(vWn); if (dot(N, V) < 0.) N = -N; float f = .05 + .95 * pow(1. - clamp(dot(N, V), 0., 1.), 4.), cl = texture2D(uNoise, vWfx.xz * .03 + V.xz * .4).r, d = texture2D(uNoise, vec2(vWfx.x + vWfx.z, vWfx.y) * .4).r;
-  vec3 R = reflect(-V, N); vec3 sky = mix(uHazeColor * .55, uSkyColor, clamp(R.y + .4, 0., 1.)) * (.45 + 1.1 * cl) * (1. - uNight * .85); vec4 li = max(texture2D(uLight, (vWfx.xz + N.xz * .7) / uN), texture2D(uLight, (vWfx.xz - N.xz * .7) / uN)); float dirt = smoothstep(.45, .8, d);
+  vec3 R = reflect(-V, N); vec3 sky = mix(mix(uGroundColor, uHazeColor, .3) * .5, uSkyColor, clamp(R.y + .45, 0., 1.)) * (.3 + .9 * cl) * (1. - uNight * .85); vec4 li = max(texture2D(uLight, (vWfx.xz + N.xz * .7) / uN), texture2D(uLight, (vWfx.xz - N.xz * .7) / uN)); float dirt = smoothstep(.45, .8, d);
   vec3 warm = li.rgb * uLightK * uNight * (1. - .8 * vOpen); outgoingLight = outgoingLight * .5 + sky * (f * 1.2 + .1) + vec3(.09, .08, .065) * dirt * (uSkyColor + .05) + warm * vec3(1.1, .85, .6) * .5; diffuseColor.a = clamp(mix(.62, .3, vOpen) + f * .5 + dirt * .2, 0., .95); }`,
   });
   return wrap(m, sh => { sh.vertexShader = must(sh.vertexShader, '#include <beginnormal_vertex>', `#include <beginnormal_vertex>\n${INST_NORMAL}`); sh.vertexShader = must(sh.vertexShader, 'vec3 wn = normal;', 'vec3 wn = objectNormal;'); });

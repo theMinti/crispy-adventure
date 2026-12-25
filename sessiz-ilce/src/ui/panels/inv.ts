@@ -11,7 +11,7 @@ import { SLOT_NM, WHERE_N } from './words';
 import { Sig, clamp01, fill, h, itemSig, kg, name, text, type Ctx, type View } from './util';
 
 const LEFT: WearSlot[] = ['head', 'jacket', 'torso', 'hands', 'legs'], RIGHT: WearSlot[] = ['face', 'vest', 'back', 'belt', 'feet'];
-const TINT: Record<BodyPart, WearSlot[]> = { head: ['head'], torso: ['vest', 'jacket', 'torso'], lArm: ['jacket', 'torso'], rArm: ['jacket', 'torso'], lHand: ['hands'], rHand: ['hands'], lLeg: ['legs'], rLeg: ['legs'], lFoot: ['feet'], rFoot: ['feet'] };
+const TINT: Record<BodyPart, WearSlot[]> = { head: [], torso: ['vest', 'jacket', 'torso'], lArm: ['jacket', 'torso'], rArm: ['jacket', 'torso'], lHand: ['hands'], rHand: ['hands'], lLeg: ['legs'], rLeg: ['legs'], lFoot: ['feet'], rFoot: ['feet'] };
 interface Slot { el: HTMLElement; img: HTMLImageElement; lbl: HTMLElement; bar: HTMLElement; key: string; it?: ItemInst }
 
 export class InvView implements View {
@@ -23,7 +23,7 @@ export class InvView implements View {
     this.takeAll = h('button.btn', { onclick: () => this.all() }) as HTMLButtonElement;
     const doll = h('div.pn-doll', null, h('div.pn-hands', null, this.hands.map(s => s.el)), h('div.pn-body', null, h('div', null, this.slots.slice(0, 5).map(s => s.el)), this.fig.el as unknown as HTMLElement, h('div', null, this.slots.slice(5).map(s => s.el))));
     this.els = [h('section.pn-panel.pn-l.pn-inv.paper', null, h('header.pn-head', null, this.titleL, h('div.pn-load', null, this.loadT, this.loadM)), h('div.pn-inv-b', null, doll, h('div.pn-col', null, this.me.tabsEl, this.me.el)), h('footer.pn-qbar', null, this.hb.map(s => s.el))),
-    h('section.pn-panel.pn-r.pn-near.paper', null, h('header.pn-head', null, this.titleR, h('span.pn-sp'), this.takeAll), h('div.pn-col', null, this.near.tabsEl, this.nearHead, this.task, this.near.el))];
+    h('section.pn-panel.pn-rt.pn-near.paper', null, h('header.pn-head', null, this.titleR, h('span.pn-sp'), this.takeAll), h('div.pn-col', null, this.near.tabsEl, this.nearHead, this.task, this.near.el))];
   }
   relabel(): void { this.me.relabel(); this.near.relabel(); }
   /** Oyun bir kabı açtırınca o sekmeye geç */

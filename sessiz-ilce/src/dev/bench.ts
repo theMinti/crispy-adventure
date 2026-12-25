@@ -9,5 +9,5 @@ api.cmd = c => { log.push(JSON.stringify(c)); const g = 'gun' in c ? all().find(
 const bench = new Bench(root, api); (window as any).__bench = bench; (window as any).__api = api; bench.onClose = () => { (window as any).__closed = true; };
 bench.open(q.has('gun') ? all().find(a => a.id === q.get('gun'))?.uid : undefined); const b = bench as any; if (q.has('cat')) b.act('cat'); if (q.has('slot')) b.setKey(q.get('slot')); if (q.has('explode')) b.act('explode');
 const run = (sec: number, dt = .05) => { for (let t = 0; t < sec; t += dt) bench.update(dt); return b.stage?.info; }; (window as any).__run = (s: number) => { run(s); return log.length; };
-const wait = async () => { await document.fonts.ready; for (let i = 0; i < 200 && b.stage && !b.stage.ready; i++) await new Promise(r => setTimeout(r, 50)); };
+const wait = async () => { await document.fonts.ready; };
 void wait().then(async () => { if (q.has('still')) { b.stage?.update(1.2); run(.3, .1); (window as any).__info = b.stage?.info; (window as any).__ready = true; } else { (window as any).__ready = true; let l = performance.now(); const f = (n: number) => { bench.update((n - l) / 1000); l = n; if (bench.isOpen) requestAnimationFrame(f); }; requestAnimationFrame(f); } });

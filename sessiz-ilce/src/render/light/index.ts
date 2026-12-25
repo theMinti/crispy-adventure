@@ -36,7 +36,8 @@ export class Light implements RenderModule {
     // --- bakış
     const yaw = P.aiming ? Math.atan2(P.aimZ - ctx.plz, P.aimX - ctx.plx) : lerpAngle(P.pyaw, P.yaw, ctx.alpha); if (!this.yawInit) { this.yaw = yaw; this.yawInit = true; } this.yaw = lerpAngle(this.yaw, yaw, 1 - Math.exp(-dt * 13));
     this.torch.update(ctx, this.occ, this.sky.night, ctx.plx, ctx.plz, lerpAngle(P.pyaw, P.yaw, ctx.alpha));
-    const T = this.torch, bd = Math.min(T.hitDist - 0.5, 6.5); this.src.setBounce(ctx.plx + T.dirX * bd, ctx.plz + T.dirZ * bd, T.on > 0.5 && bd > 0.3 ? 0.13 * smooth(16, 3, T.hitDist) + 0.05 : 0, T.col);
+    const T = this.torch, bd = Math.min(T.hitDist - 0.5, 6.5); this.src.setBounce(ctx.plx + T.dirX * bd, ctx.plz + T.dirZ * bd, T.on > 0.5 && bd > 0.3 ? 0.3 * (1 - smooth(4, 16, T.hitDist)) + 0.05 : 0, T.col);
+    const sk = this.grid.skyAt(ctx.plx, ctx.plz) * this.sky.day; this.src.setAura(ctx.plx, ctx.plz, 0.17 * (1 - smooth(0.12, 0.5, sk)) / clamp(dark, 0.6, 1.5));
     this.src.update(this.sky.night); this.grid.work(0.7, 1); this.grid.flush();
     this.mask(ctx, dark); this.fx = ctx.focus.x; this.fz = ctx.focus.z; this.half = Math.min(110, ctx.viewRadius + 12); this.due = true;
     env.uLightK.value = lerp(0.5, 1, this.sky.night) * 1.15; this.cpu = lerp(this.cpu || 1, performance.now() - t0, 0.1);
@@ -80,7 +81,7 @@ export class Light implements RenderModule {
   }
   /** 0..1: o noktanın aydınlığı (gök + yapay ışık + fener). Sim görünürlük hesabında kullanabilir. */
   lightAt(x: number, z: number): number {
-    let v = this.grid.skyAt(x, z) * this.sky.day + this.grid.lumAt(x, z) * 1.6; const T = this.torch; if (T.on > 0.3) { const P = this.sim.player, dx = x - P.x, dz = z - P.z, d = Math.hypot(dx, dz); if (d < 1.2) v += 0.35; else if (d < T.range && (dx * T.dirX + dz * T.dirZ) / d > 0.9 && this.occ.clear(P.x, P.z, x, z, false)) v += 0.9 * (1 - d / T.range); } return clamp(v, 0, 1);
+    let v = this.grid.skyAt(x, z) * this.sky.day + Math.max(0, this.grid.lumAt(x, z) - this.src.auraAt(Math.hypot(x - this.sim.player.x, z - this.sim.player.z))) * 1.6; const T = this.torch; if (T.on > 0.3) { const P = this.sim.player, dx = x - P.x, dz = z - P.z, d = Math.hypot(dx, dz); if (d < 1.2) v += 0.35; else if (d < T.range && (dx * T.dirX + dz * T.dirZ) / d > 0.9 && this.occ.clear(P.x, P.z, x, z, false)) v += 0.9 * (1 - d / T.range); } return clamp(v, 0, 1);
   }
   /** Ufuk rengi (doğrusal, gün ışığı ölçeğinde): post arka plan/pus için. */
   skyColor(): THREE.Color { return this.hor; }

@@ -3,7 +3,7 @@ import { P, circ, strip, stripEnd, rect, type WB, type MatName, type Sec, type V
 /** Eğimli tabanca kabzası: tepe merkezi (x,y) → dip merkezi. secs: [t, önArka, genişlik, öne kayma, üs?] */
 export function grip(b: WB, x0: number, y0: number, x1: number, y1: number, secs: [number, number, number, number?, number?][], seg = 26): void {
   const dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy), t = Math.atan2(dy, dx), ux = -Math.sin(t), uy = Math.cos(t), f = ux < 0 ? -1 : 1; void l;
-  b.loft(secs.map(s => ({ x: x0 + dx * s[0] + ux * f * (s[3] ?? 0), y: y0 + dy * s[0] + uy * f * (s[3] ?? 0), w: s[2], h: s[1], n: s[4] ?? 2.8, t }) as Sec), { seg });
+  b.loft(secs.map(s => ({ x: x0 + dx * s[0] + ux * f * (s[3] ?? 0), y: y0 + dy * s[0] + uy * f * (s[3] ?? 0), w: s[2], h: s[1], n: s[4] ?? 2.8, t: t + (-Math.PI / 2 - t) * Math.max(0, 1 - s[0] / .3) }) as Sec), { seg });
 }
 /** Kavisli tetik dili; tepe (0,0), aşağı sarkar. flat: düz yüzlü */
 export function trigger(b: WB, m: MatName, h = 26, flat = false, w = 7): void { b.mat(m); if (flat) b.ext(P(b, [-5, 2], [4, 2], [3.5, -h * .5], [4.5, -h, 1.5], [.5, -h - .5, 1.5], [-2, -h * .5]), w, { bev: 1 }); else b.ext(P(b, [-6, 2], [4, 2], [1, -h * .35, 6], [0, -h * .65, 6], [5, -h, 1.5], [1.5, -h - 1, 1.5], [-4.5, -h * .62, 6], [-5, -h * .3, 6]), w, { bev: 1.2 }); }

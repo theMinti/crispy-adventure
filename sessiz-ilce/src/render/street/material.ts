@@ -30,7 +30,7 @@ vec2 stCell(vec2 P){
 const CLEARCOAT = /* glsl */`
 float stSchlick(float f0, float f90, float VoH){ return f0 + (f90 - f0) * pow(1. - VoH, 5.); }
 /* bu proje için yazıldı: gök kubbe + ufuk çizgisindeki bina/ağaç lekesi */
-vec3 stSky(vec3 r, float acc){ float tree = texture2D(uNoise, vec2(atan(r.z, r.x) * .32, .37)).r; float h = smoothstep(.02, .1, r.y - (tree - .32) * .55); vec3 up = uSkyColor * mix(1.5, .95, clamp(r.y, 0., 1.)) + uSunColor * .35 * pow(max(dot(r, uSunDir), 0.), 6.);
+vec3 stSky(vec3 r, float acc){ float tree = texture2D(uNoise, vec2(atan(r.z, r.x) * .32, .37)).r; float h = smoothstep(.02, .1, r.y - (tree - .32) * .55); vec3 up = uSkyColor * mix(1.3, .5, clamp(r.y, 0., 1.)) + uSunColor * .35 * pow(max(dot(r, uSunDir), 0.), 6.);
   return mix(uGroundColor * .45, up, h) * mix(.15, 1., acc); }
 vec3 stCoat(vec3 lit, vec3 p, vec3 n, float coat, float rough){
   vec3 V = normalize(cameraPosition - p); float NoV = clamp(dot(n, V), 0., 1.); float Fc = stSchlick(.04, 1., NoV) * coat; vec3 R = reflect(-V, n);
@@ -64,7 +64,7 @@ vec3 stRust(vec2 q, float d, float side){
   float m = smoothstep(th, th + .035, f0), ring = smoothstep(th - .055, th - .01, f0) * (1. - m);
   if (side > .5) for (int i = 1; i <= 3; i++) { float y = float(i) * .085; float g = texture2D(uNoise, (q + vec2(0., y)) * .33).r * .62 + texture2D(uNoise, (q + vec2(0., y)) * 1.45 + .21).g * .38; c = max(c, smoothstep(th, th + .06, g) * (1. - float(i) * .24)); }
   c *= smoothstep(.35, .75, texture2D(uNoise, vec2(q.x * 3.1, q.y * .16)).g); return vec3(m, ring, c * (1. - m)); }
-vec3 stRustCol(vec2 q){ float a = texture2D(uNoise, q * 2.3).g, b = texture2D(uNoise, q * 6.1 + .4).r; return mix(mix(vec3(.05, .022, .014), vec3(.2, .06, .022), smoothstep(.3, .6, a)), vec3(.36, .13, .04), smoothstep(.52, .72, b) * .7); }`;
+vec3 stRustCol(vec2 q){ float a = texture2D(uNoise, q * 2.3).g, b = texture2D(uNoise, q * 6.1 + .4).r; return mix(mix(vec3(.05, .022, .014), vec3(.15, .05, .022), smoothstep(.3, .62, a)), vec3(.27, .105, .038), smoothstep(.52, .74, b) * .65); }`;
 
 const FRAG_COLOR = /* glsl */`
 stCoatK = 0.; stBump = 0.;
@@ -89,10 +89,10 @@ stCoatK = 0.; stBump = 0.;
   else if (vKind == 11.) { col = at.rgb; vec3 r = stRust(q * 1.3, clamp(rustA * .55 + vFx.z, 0., 1.), 1.); col = mix(col, mix(col, vec3(dot(col, vec3(.33))), .4) * 1.05, nA.r * .6); col = mix(col, col * .6 + vec3(.05, .02, .01), r.z * .6); col = mix(col, stRustCol(q), r.x); siEmis = vFx.w * vI2.x * uPower * smoothstep(.2, .5, uNight) * .45; }
   else { col *= mix(1., .72 + .5 * nS.g, side * .5 * dirt); }
   /* ortak: toz, çamur, kan, yaprak */
-  float dust = dirt * dirtK * (.12 + .42 * smoothstep(.3, .9, up) * smoothstep(.3, .62, nA.r) + .22 * side * smoothstep(.55, .3, nS.g)); col = mix(col, vec3(.2, .165, .12), clamp(dust, 0., .7));
+  float dust = dirt * dirtK * (.1 + (vKind == 1. ? .26 : .42) * smoothstep(.3, .9, up) * smoothstep(.3, .62, nA.r) + .22 * side * smoothstep(.55, .3, nS.g)); col = mix(col, vec3(.16, .128, .09), clamp(dust, 0., .7));
   float mud = dirt * dirtK * smoothstep(.72, .12, vObj.y + (nB.r - .5) * .9) * smoothstep(.36, .58, nA.r + .1); col = mix(col, vec3(.075, .054, .036), clamp(mud * 1.25, 0., .92)); float cov = max(dust, mud);
-  if (blood > 0. && vKind != 3.) { vec3 bc = vec3(sin(seed * 91.) * vI2.w * .42, .7, cos(seed * 57.) * .8); float bd = distance(vObj * vec3(1., 1.25, 1.), bc); float m = smoothstep(.0, .06, (nA.r * .7 + nB.r * .3) * blood * 1.3 - bd * .55); float dr = smoothstep(.5, .6, nS.r) * side * smoothstep(1.0, .3, bd) * step(vObj.y, bc.y) * blood; m = max(m, dr * .85); col = mix(col, mix(vec3(.075, .008, .006), vec3(.035, .008, .006), nB.g), m * .93); siRough = mix(siRough, .45, m); stCoatK *= 1. - m; }
-  if (leaf > 0. && up > .55 && vKind != 3. && vKind != 10.) { vec4 l = stLeaf(vObj.xz + seed * 9.3, leaf * 1.25 * smoothstep(.45, .62, nA.r)); col = mix(col, l.rgb, l.a); cov = max(cov, l.a); }
+  if (blood > 0. && vKind != 3.) { vec3 bc = vec3(sin(seed * 91.) * vI2.w * .42, .7, cos(seed * 57.) * .8); float bd = distance(vObj * vec3(1., 1.25, 1.), bc); float m = smoothstep(.0, .06, (nA.r * .7 + nB.r * .3) * blood * 1.35 - bd * .85); float dr = smoothstep(.5, .6, nS.r) * side * smoothstep(1.0, .3, bd) * step(vObj.y, bc.y) * blood; m = max(m, dr * .85); col = mix(col, mix(vec3(.075, .008, .006), vec3(.035, .008, .006), nB.g), m * .93); siRough = mix(siRough, .45, m); stCoatK *= 1. - m; }
+  if (leaf > 0. && up > .55 && vKind != 3. && vKind != 10.) { vec4 l = stLeaf(vObj.xz + seed * 9.3, leaf * (vKind == 2. ? .45 : 1.25) * smoothstep(.45, .62, nA.r)); col = mix(col, l.rgb, l.a); cov = max(cov, l.a); }
   siRough = mix(siRough, .95, cov); siMetal *= 1. - cov; stCoatK *= 1. - cov; stCoatK = min(1., stCoatK + uWet * .25 * step(.5, up)); diffuseColor.rgb = max(col, 0.); }`;
 
 /** Bez için türev normali, pas kabarcığı için yükseklikten bükme. Yükseklik→normal: three `bumpmap_pars_fragment` (MIT) ile aynı yöntem (Mikkelsen 2010), burada elle. */

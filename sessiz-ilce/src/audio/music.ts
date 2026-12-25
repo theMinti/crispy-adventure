@@ -29,7 +29,7 @@ export type Mood = 'off' | 'menu' | 'explore' | 'night' | 'safe';
 /** Diziler (sent). Hüseynî/uşşak rengi: ikinci perde yarım ile tam arasında. */
 const SCALE = { menu: [0, 150, 300, 500, 700, 860, 1000, 1200, 1350], explore: [0, 150, 300, 500, 700, 860, 1000, 1200, 1350], night: [0, 100, 300, 500, 700, 800, 1000, 1200, 1300], safe: [0, 200, 355, 500, 700, 900, 1050, 1200, 1400] };
 /** cümle arası en az/en çok sn, dem, tel düzeyi, vuruş süresi sn */
-const MOOD: Record<Exclude<Mood, 'off'>, { gap: [number, number]; drone: number; saz: number; beat: number; oct: number }> = { menu: { gap: [2.5, 6], drone: 0.17, saz: 0.32, beat: 0.4, oct: 0 }, explore: { gap: [45, 120], drone: 0, saz: 0.2, beat: 0.46, oct: 0 }, night: { gap: [60, 150], drone: 0.045, saz: 0.13, beat: 0.56, oct: 12 }, safe: { gap: [35, 90], drone: 0.02, saz: 0.17, beat: 0.36, oct: 0 } };
+const MOOD: Record<Exclude<Mood, 'off'>, { gap: [number, number]; drone: number; saz: number; beat: number; oct: number }> = { menu: { gap: [2.5, 6], drone: 0.11, saz: 0.32, beat: 0.4, oct: 0 }, explore: { gap: [45, 120], drone: 0, saz: 0.2, beat: 0.46, oct: 0 }, night: { gap: [60, 150], drone: 0.045, saz: 0.13, beat: 0.56, oct: 12 }, safe: { gap: [35, 90], drone: 0.02, saz: 0.17, beat: 0.36, oct: 0 } };
 interface N { d: number; b: number; orn: 0 | 1 | 2 /*çarpma, titretim*/ }
 
 export class Music {

@@ -8,7 +8,7 @@ export const C = { dark: 0x4a3423, mid: 0x6b4c33, light: 0x8a6a48, pale: 0xa0876
 export const PK = [0x8c2f26, 0xa8803a, 0x3d5a63, 0x55663f, 0xb3a684, 0x7a4a2e, 0x9a9488, 0x2f3e4a, 0xa55a2f, 0x6d2f3a, 0x46705e, 0xc2b48c];
 export const BOOK = [0x5a2a22, 0x2f3d46, 0x4a4a2e, 0x7a6440, 0x3a2a22, 0x8a8064, 0x26352e, 0x6a3b2a];
 export const CL = [0x4b5157, 0x6a4a3a, 0x3c4a44, 0x7d6f58, 0x2e3440, 0x72383a, 0x8b8678, 0x55503a, 0x3a3330];
-export const chrome = me(0xa3a6a6, .28, .8), iron = me(C.iron, .7, .45), brass = me(C.brass, .4, .7);
+export const chrome = me(0xa3a6a6, .3, .4), iron = me(C.iron, .7, .45), brass = me(0xa07a3c, .4, .35);
 const enc = (c: number) => en(c, .3);
 
 export function legs(k: Kit, x: number, z: number, y1: number, t: number, m: Mat, o: { round?: boolean; splay?: number; y0?: number } = {}): void { for (const a of [-1, 1]) for (const b of [-1, 1]) { const s = o.splay ?? 0; if (o.round || s) k.beam([a * (x + s), o.y0 ?? 0, b * (z + s)], [a * x, y1, b * z], t / 2, m, o.round ? 6 : 4); else k.b(a * x - t / 2, a * x + t / 2, o.y0 ?? 0, y1, b * z - t / 2, b * z + t / 2, m, { no: 'ud' }); } }

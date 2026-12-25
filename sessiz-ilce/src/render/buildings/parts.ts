@@ -7,17 +7,18 @@ import { HEAD, SILL, VHEAD, VSILL } from './palette';
 
 /** GeoBuilder + parça bilgisi (aP: bit, hareket, taban y, kırılma sırası) */
 export class Parts {
-  g = new GeoBuilder(); private rg: [number, number, number, number, number][] = []; private bit = 0; private mo = 0; private rnd = 0;
-  at(bit: number, motion = 0, rnd = 0): this { this.bit = bit; this.mo = motion; this.rnd = rnd; return this; }
+  g = new GeoBuilder(); private rg: [number, number, number, number, number, number][] = []; private bit = 0; private mo = 0; private rnd = 0; private lo = -1;
+  /** lo: kesit bu yüksekliğin altına inince parça tümden kaybolur (verilmezse kendi tabanı) */
+  at(bit: number, motion = 0, rnd = 0, lo = -1): this { this.lo = lo; this.bit = bit; this.mo = motion; this.rnd = rnd; return this; }
   break(r: number): this { this.rnd = r; return this; }
-  private rec(f: () => void): this { const a = this.g.vertexCount; f(); this.rg.push([a, this.g.vertexCount, this.bit, this.mo, this.rnd]); return this; }
+  private rec(f: () => void): this { const a = this.g.vertexCount; f(); this.rg.push([a, this.g.vertexCount, this.bit, this.mo, this.rnd, this.lo]); return this; }
   box(w: number, h: number, d: number, x = 0, y = 0, z = 0, o: PrimOpts = {}): this { return this.rec(() => this.g.box(w, h, d, x, y, z, o)); }
   cyl(a: number, b: number, h: number, s: number, x = 0, y = 0, z = 0, o: PrimOpts & { smooth?: boolean; open?: boolean } = {}): this { return this.rec(() => this.g.cyl(a, b, h, s, x, y, z, o)); }
   ball(r: number, det: number, x = 0, y = 0, z = 0, o: PrimOpts & { smooth?: boolean } = {}): this { return this.rec(() => this.g.ball(r, det, x, y, z, o)); }
   beam(a: [number, number, number], b: [number, number, number], r: number, s = 5, o: PrimOpts = {}): this { return this.rec(() => this.g.beam(a, b, r, s, o)); }
   ext(p: [number, number][], d: number, x = 0, y = 0, z = 0, o: PrimOpts = {}): this { return this.rec(() => this.g.extrude(p, d, x, y, z, o)); }
   build(): THREE.BufferGeometry {
-    const g = this.g.build(), P = g.attributes.position, a = new Float32Array(P.count * 4); for (const [i0, i1, bit, mo, r] of this.rg) { let y = 99; for (let i = i0; i < i1; i++) y = Math.min(y, P.getY(i)); for (let i = i0; i < i1; i++) { a[i * 4] = bit; a[i * 4 + 1] = mo; a[i * 4 + 2] = Math.max(0, y); a[i * 4 + 3] = r; } }
+    const g = this.g.build(), P = g.attributes.position, a = new Float32Array(P.count * 4); for (const [i0, i1, bit, mo, r, lo] of this.rg) { let y = lo < 0 ? 99 : lo; if (lo < 0) for (let i = i0; i < i1; i++) y = Math.min(y, P.getY(i)); for (let i = i0; i < i1; i++) { a[i * 4] = bit; a[i * 4 + 1] = mo; a[i * 4 + 2] = Math.max(0, y); a[i * 4 + 3] = r; } }
     g.setAttribute('aP', new THREE.BufferAttribute(a, 4)); return g;
   }
 }
@@ -47,13 +48,13 @@ export function gateGeo(): THREE.BufferGeometry {
 
 export const WIN = { frame: 1, shop: 2, shards: 4, open: 8, closed: 16, shopShards: 32 } as const;
 export function windowGeo(): THREE.BufferGeometry {
-  const p = new Parts(), h = HEAD - SILL, m = (HEAD + SILL) / 2; p.at(0); for (const x of [-.465, .465]) p.box(.07, h, .1, x, m, 0, paint); p.box(.035, h, .06, 0, m, 0, paint); p.box(1, .07, .1, 0, HEAD - .035, 0, paint); p.box(1, .07, .1, 0, SILL + .035, 0, paint); p.box(.93, .03, .055, 0, SILL + .82, 0, paint); p.box(1.06, .05, .2, 0, SILL - .005, .13, { c: 0x8f897c }); p.box(1, .035, .2, 0, SILL + .005, -.12, { c: 0xa29b8c });
+  const p = new Parts(), h = HEAD - SILL, m = (HEAD + SILL) / 2; p.at(0); for (const x of [-.465, .465]) p.box(.07, h, .1, x, m, 0, paint); p.box(.035, h, .06, 0, m, 0, paint); p.box(1, .07, .1, 0, HEAD - .035, 0, paint); p.box(1, .07, .1, 0, SILL + .035, 0, paint); p.box(.93, .03, .055, 0, SILL + .82, 0, paint); p.box(1.06, .05, .2, 0, SILL - .005, .13, { c: 0x756f65 }); p.box(1, .035, .2, 0, SILL + .005, -.12, { c: 0x837c6e });
   const vh = VHEAD - VSILL, vm = (VHEAD + VSILL) / 2; p.at(1); for (const x of [-.48, .48]) p.box(.045, vh, .09, x, vm, 0, paint); p.box(1, .09, .1, 0, VHEAD - .045, 0, paint); p.box(1, .09, .1, 0, VSILL + .045, 0, paint); p.box(1, .035, .06, 0, VHEAD - .42, 0, paint); p.box(1.0, .05, .16, 0, VSILL - .01, .1, { c: 0x7f7a6f });
   const shard = (y0: number, y1: number, sd: number) => { const o: PrimOpts = { c: 0x8fa5a6, rough: .12 }; for (let i = 0; i < 9; i++) { const a = hash(i, sd), x = -.42 + i * .105, l = .07 + a * .2; if (i !== 4) p.ext([[-.055, 0], [.055, 0], [(a - .5) * .08, l]], .006, x, y0, 0, o); if (i % 2 === 0 && i !== 4) p.ext([[-.05, 0], [.05, 0], [(a - .5) * .08, -l * .8]], .006, x, y1, 0, o); } for (let i = 0; i < 12; i++) p.ext([[-.04, 0], [.05, -.02], [.01, .07]], .006, -.5 + hash(i, sd + 3), .012, (hash(i, sd + 4) - .35) * 1.3, { ...o, rx: 1.57, ry: hash(i, sd + 5) * 6 }); };
   p.at(2); shard(SILL + .07, HEAD - .07, 5); p.at(5); shard(VSILL + .09, VHEAD - .09, 11);
   // perde: içeride (−Z) kıvrımlı kumaş
   const cur = (x0: number, x1: number, n: number, z: number) => { for (let i = 0; i < n; i++) { const w = (x1 - x0) / n; p.box(w * 1.12, 1.42, .012, x0 + w * (i + .5), 1.42, z + (i & 1 ? .018 : -.018), { c: i & 1 ? 0xbdb6a8 : W, paint: 1, rough: .95, ry: (i & 1 ? .35 : -.35) }); } };
-  p.at(3).box(1.1, .03, .03, 0, 2.16, -.17, { c: DARK }); cur(-.5, -.3, 4, -.16); cur(.3, .5, 4, -.16); p.at(4).box(1.1, .03, .03, 0, 2.16, -.17, { c: DARK }); cur(-.5, .5, 12, -.16); return p.build();
+  p.at(3, 0, 0, 1.4).box(1.1, .03, .03, 0, 2.16, -.17, { c: DARK }); cur(-.5, -.3, 4, -.16); cur(.3, .5, 4, -.16); p.at(4, 0, 0, 1.4).box(1.1, .03, .03, 0, 2.16, -.17, { c: DARK }); cur(-.5, .5, 12, -.16); return p.build();
 }
 export const PANE = { win: 1, shop: 2 } as const;
 export function glassGeo(): THREE.BufferGeometry { const p = new Parts(); p.at(0).box(.9, HEAD - SILL - .12, .008, 0, (HEAD + SILL) / 2, 0, { c: 0xffffff, rough: .1 }); p.at(1).box(.94, VHEAD - VSILL - .16, .008, 0, (VHEAD + VSILL) / 2, 0, { c: 0xffffff, rough: .08 }); return p.build(); }

@@ -14,7 +14,7 @@
 .bn-count{flex:1;color:var(--night-ink-2)}.bn-count b{font:700 calc(18*var(--u))/1 var(--type);color:var(--night-ink)}
 
 .bn-left,.bn-right{position:absolute;top:calc(50*var(--u));bottom:calc(12*var(--u));width:var(--pw);padding:calc(10*var(--u))}
-.bn-left{left:calc(12*var(--u));display:flex;flex-direction:column;gap:calc(8*var(--u))}.bn-right{right:calc(12*var(--u));overflow:auto}
+.bn-left{left:calc(12*var(--u));display:flex;flex-direction:column;gap:calc(8*var(--u))}.bn-right{right:calc(12*var(--u));bottom:auto;max-height:calc(100% - 62*var(--u));overflow:auto}
 .bn-ic{width:var(--ic);height:var(--ic);flex:none;object-fit:contain}span.bn-ic{border:1px dashed var(--rule);height:calc(26*var(--u))}
 .bn-guns{max-height:calc(196*var(--u));overflow-y:auto;flex:none;margin:calc(-4*var(--u)) calc(-6*var(--u)) 0;padding-bottom:calc(6*var(--u));border-bottom:1px solid var(--ink-2)}
 .bn-gun{display:flex;align-items:center;gap:calc(8*var(--u));width:100%;padding:calc(2*var(--u)) calc(6*var(--u));background:none;border:0;text-align:left;cursor:pointer;line-height:1.15}
@@ -47,3 +47,5 @@
 .bn-plan{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(78*var(--u));width:calc(380*var(--u));padding:calc(12*var(--u)) calc(14*var(--u))}.bn-plan ol{padding-left:calc(20*var(--u));margin:calc(6*var(--u)) 0 calc(10*var(--u));line-height:1.35}.bn-plan i{color:var(--bad)}.bn-plan>div{display:flex;gap:calc(8*var(--u))}.bn-plan h2 b{color:var(--ok)}.bn-plan h2 span{font-family:var(--type)}
 .bn-toast{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(132*var(--u));z-index:3}
 .bn-drag{position:absolute;left:0;top:0;z-index:5;pointer-events:none;display:flex;align-items:center;gap:calc(6*var(--u));padding:calc(4*var(--u)) calc(9*var(--u)) calc(4*var(--u)) calc(5*var(--u));background:var(--paper);border:1px solid var(--ink);box-shadow:0 6px 16px rgba(0,0,0,.5);font-weight:700}.bn-drag.no{color:var(--bad);border-color:var(--bad)}.bn-dragging,.bn-dragging *{cursor:grabbing!important}
+/* Büyük ekranda form da büyür; 1280×720 temel ölçü. */
+@media (min-width:1700px) and (min-height:900px){.bn{--u:calc(1.28px*var(--ui,1))}.bn-guns{max-height:calc(236*var(--u))}}

@@ -29,7 +29,7 @@ export class HealthView implements View {
     if (!w.stitched && ['deep', 'cut', 'bullet', 'glass'].includes(w.kind)) { const t = items.find(i => i.id === 'suture'); o.push(t ? { label: ['Dikiş at', 'Stitch'], with: 'stitch', it: t } : no(['Dikiş at', 'Stitch'], ['Dikiş seti', 'a suture kit'])); }
     if (!w.splint && w.kind === 'fracture') { const t = items.find(i => i.id === 'splint'); o.push(t ? { label: ['Atele al', 'Splint'], with: 'splint', it: t } : no(['Atele al', 'Splint'], ['Atel', 'a splint'])); }
     if (w.kind === 'burn') { const t = items.find(i => i.id === 'burncream'); if (t) o.push({ label: ['Merhem sür', 'Apply cream'], with: t.uid, it: t }); }
-    if (w.bandage > 0) o.push({ label: ['Sargıyı aç', 'Remove dressing'], with: 'remove' }); else if (w.kind !== 'fracture') { const a = each(i => !!ITEMS[i.id].med?.bleed); for (const i of a) o.push({ label: ['Sar', 'Bandage'], with: i.uid, it: i, note: L2(l, ['kanama ', 'bleeding ']) + '−' + pct(ITEMS[i.id].med!.bleed!, l) }); if (!a.length) o.push(no(['Sar', 'Bandage'], ['Sargı bezi ya da bez parçası', 'a bandage or rag'])); }
+    if (w.bandage > 0) o.push({ label: ['Sargıyı aç', 'Remove dressing'], with: 'remove' }); else if (w.kind !== 'fracture') { const a = each(i => !!ITEMS[i.id].med?.bleed); for (const i of a) o.push({ label: ['Sar', 'Bandage'], with: i.uid, it: i, note: pct(ITEMS[i.id].med!.bleed!, l) }); if (!a.length) o.push(no(['Sar', 'Bandage'], ['Sargı bezi ya da bez parçası', 'a bandage or rag'])); }
     return o;
   }
   private desc(w: Wound): (HTMLElement | false)[] {
@@ -42,7 +42,7 @@ export class HealthView implements View {
     // şema
     const [a, , b] = [...this.left.firstElementChild!.children] as HTMLElement[]; a.textContent = L(['sağ', 'right']); b.textContent = L(['sol', 'left']); this.fig.over.textContent = ''; const per: Partial<Record<BodyPart, number>> = {};
     for (const k of PARTS_ORDER) { const e = this.fig.part[k], ws = p.wounds.filter(w => w.part === k), worst = Math.max(0, ...ws.map(w => w.sev)); const st = !ws.length ? '' : ws.some(w => w.bleed > .02 && !w.bandage) ? 'bleed' : ws.some(w => w.infect > .25) ? 'inf' : ws.every(w => w.bandage > 0 || w.splint) ? 'band' : worst > .5 ? 'hurt2' : 'hurt'; e.setAttribute('class', `pn-bp ${st}${this.part === k ? ' sel' : ''}`); e.setAttribute('aria-label', `${L(PART_N[k])}${ws.length ? ': ' + ws.map(w => L(WOUND_N[w.kind])).join(', ') : ''}`); }
-    for (const { w, i } of W) { const c = CENTER[w.part], n = per[w.part] = (per[w.part] ?? 0) + 1, x = c[0] + (n % 2 ? 0 : 14), y = c[1] + (n - 1) * 13 - 6; this.fig.over.append(svg('circle', { cx: x, cy: y, r: 9.5 }), svg('text', { x, y: y + 4.2, 'text-anchor': 'middle' }, String(i + 1))); }
+    for (const { w, i } of W) { const c = CENTER[w.part], n = per[w.part] = (per[w.part] ?? 0) + 1, x = c[0] + (n % 2 ? 0 : 14), y = c[1] + (n - 1) * 24 - 6; this.fig.over.append(svg('circle', { cx: x, cy: y, r: 14 }), svg('text', { x, y: y + 6.2, 'text-anchor': 'middle' }, String(i + 1))); }
     this.vitals(p, l);
     // sağ sütun
     const sel = this.part, show = sel ? W.filter(x => x.w.part === sel) : [...W].sort((x, y) => y.w.bleed * 2 + y.w.sev + y.w.infect - x.w.bleed * 2 - x.w.sev - x.w.infect); const top = this.right.scrollTop, busy = !!p.task;
@@ -68,4 +68,3 @@ export class HealthView implements View {
     return [h('h4', null, L(['Hâlin', 'How you feel'])), h('dl.pn-moods', null, a.map(([k, v]) => { const m = MOOD_N[k], n = Math.max(1, Math.min(4, Math.round(v))); return h('div', { class: m.good ? 'good' : 'l' + n }, h('dt', null, L(m.n[n - 1]), h('i', { 'aria-hidden': 'true' }, '▮'.repeat(n))), h('dd', null, L(m.d))); }))];
   }
 }
-const L2 = (l: 0 | 1, t: T2) => t[l];

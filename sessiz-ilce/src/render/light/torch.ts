@@ -76,7 +76,7 @@ export class Torch {
     let d = aimY - this.yaw; d -= Math.round(d / (2 * Math.PI)) * 2 * Math.PI; this.yaw += d * (1 - Math.exp(-dt * 15)); const mv = Math.min(1, Math.hypot(P.vx, P.vz) / 2.5);
     const yw = this.yaw + sh * (0.008 * Math.sin(t * 2.3) + 0.006 * Math.sin(t * 5.1 + 1) + 0.004 * Math.sin(t * 11.7)) + mv * 0.035 * Math.sin(P.phase * 4.2), pt = sh * (0.006 * Math.sin(t * 1.9 + 2) + 0.004 * Math.sin(t * 6.3)) + mv * 0.022 * Math.abs(Math.sin(P.phase * 4.2)); const cx = Math.cos(yw), cz = Math.sin(yw); this.dirX = cx; this.dirZ = cz;
     const front = occ.ray(x, z, cx, cz, 1.2), off = Math.min(0.62, front - 0.12), h = this.hand?.y ?? (P.crouch ? 1.0 : 1.42), A = this.lamp.set(this.hand?.x ?? x + cx * off, h, this.hand?.z ?? z + cz * off);
-    this.range = def ? def.r * 1.35 : LEN; const D = this.cu.uD.value as THREE.Vector3; this.pit = -0.155 + pt; D.set(cx * Math.cos(this.pit), Math.sin(this.pit), cz * Math.cos(this.pit));
+    this.range = def ? def.r * 1.35 : LEN; const D = this.cu.uD.value as THREE.Vector3; this.pit = lerp(-0.34, -0.155, smooth(2, 9, this.hitDist)) + pt; D.set(cx * Math.cos(this.pit), Math.sin(this.pit), cz * Math.cos(this.pit));
     // Spot: kapalıyken şiddet 0 ve gölge haritası güncellenmez; sahneden çıkmaz (gölgelendirici yeniden derlenmesin)
     const s = this.spot; s.position.copy(A); s.target.position.copy(A).addScaledVector(D, 8); s.target.updateMatrixWorld(); s.color.copy(this.col); s.intensity = 62 * k * lerp(0.55, 1, night); s.distance = this.range * 1.5; s.shadow.autoUpdate = this.on > 0;
     const vol = k * (0.05 + 0.5 * W.fog + 0.16 * W.rain + 0.1 * W.snow) * lerp(0.12, 1, night); this.cone.visible = vol > 0.004;

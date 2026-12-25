@@ -38,7 +38,7 @@ export class Burst {
   constructor() {
     this.g = inst(this.N, ['aOrg', 'aVel', 'aInst']); this.A = ['aOrg', 'aVel', 'aInst'].map(k => this.g.attributes[k] as THREE.InstancedBufferAttribute); for (let i = 0; i < this.N; i++) (this.A[0].array as Float32Array)[i * 4 + 3] = -99; this.g.instanceCount = this.N;
     this.mesh = wrap(plantMaterial('free', { vertPars: `attribute vec4 aOrg, aVel;\n${ROT}`, vertMain: /* glsl */`
-vLeaf.x = aInst.w; vLeaf.z = 1.; vI.z = 0.;
+vLeaf.x = aInst.w; vLeaf.z = 1.; vI.z = 0.; if (aVel.w < .5) vColor.rgb *= vec3(.8, .58, .34); // yonga: taze odun
 { float t = uTime - aOrg.w, leaf = step(.5, aVel.w), life = mix(3.5, 7., leaf); vec3 P; float g = mix(9.8, 1.1, leaf), dr = mix(.4, 2.2, leaf); float e = (1. - exp(-dr * t)) / dr;
   P = aOrg.xyz + aVel.xyz * e; P.y -= mix(.5 * g * t * t, g * (t - e), leaf); if (leaf > .5) { P.xz += uWind.xy * uWind.z * 1.4 * t + vec2(sin(t * 3. + aInst.x * 9.), cos(t * 2.4 + aInst.x * 7.)) * .2; }
   float land = step(P.y, .03); P.y = max(P.y, .03 + aInst.x * .02); float k = (t < 0. || t > life) ? 0. : 1. - smoothstep(life - .8, life, t);

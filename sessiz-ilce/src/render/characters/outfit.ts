@@ -73,14 +73,17 @@ export type Worn = Player['worn'];
 const has = (w: Worn, s: WearSlot) => w[s]?.id;
 export const wornKey = (l: Look, w: Worn): string => `${l.hair}|${l.beard}|${l.male ? 1 : 0}|${(['head', 'face', 'torso', 'jacket', 'vest', 'hands', 'legs', 'feet', 'back', 'belt'] as WearSlot[]).map(s => w[s]?.id ?? '').join(',')}`;
 /** Oyuncu ağı (yüksek ayrıntı). */
-export function buildDressed(l: Look, w: Worn, q = 1): THREE.BufferGeometry {
+export function buildDressed(l: Look, w: Worn, q = 1, bands: readonly string[] = []): THREE.BufferGeometry {
   const b = new Mb(), hid = has(w, 'head'), moto = hid === 'helmet_moto', jk = has(w, 'jacket'), tp = has(w, 'torso'), cover = !!jk && jk !== 'kepenek', cov = tp === 'coverall', ft = has(w, 'feet'), boot = ft === 'boots' || ft === 'boots_mil';
   head(b, q); if (!moto) hair(b, l.hair, q, !!hid); if (l.beard >= 2 && !moto) beard(b, Math.min(4, l.beard), q); if (hid) hat(b, ['cap_flat', 'beanie', 'helmet_moto', 'helmet_mil', 'helmet_hard'].includes(hid) ? hid : 'beanie', q);
   underTop(b, tp, q, cover); trousers(b, has(w, 'legs'), cov, q, boot); feet(b, ft, q); let t = cover ? 0.02 : tp ? 0.018 : 0; if (jk) t = Math.max(t, jacket(b, jk, q)); const v = has(w, 'vest'); if (v) t = vest(b, v, t, q);
   const g = has(w, 'hands'); both(s => { b.set({ cls: g ? CL.glove : CL.skin }); hand(b, s, q, g ? { cls: CL.glove, rough: g === 'gloves_leather' ? 0.4 : 0.92, t: g === 'gloves_leather' ? 0.0015 : 0.0035, cuffY: 0.925 } : { cls: CL.skin }); });
   const f = has(w, 'face'); if (f && !moto) faceGear(b, f, q); const bl = has(w, 'belt'); if (bl || (has(w, 'legs') && has(w, 'legs') !== 'salvar' && !cov)) belt(b, 1.0, 0.036, cover && jk !== 'jacket_leather' ? 0.012 : 0.013, q, { c: bl === 'belt_holster' ? 0x3b3d2b : 0x33271c, rough: 0.6 });
   if (bl === 'belt_holster') { const th: W = [B.pelvis, B.rThigh, 0.5]; belt(b, 0.97, 0.05, t + 0.004, q, { c: 0x3b3d2b, rough: 0.85 }, 0x2c2c26); b.set({ c: 0x2a2a20, rough: 0.7 }).box(0.075, 0.18, 0.045, 0.01, 0.87, 0.2 + t, { w: th, tx: 1.25, rz: 0.1 }); for (let i = 0; i < 2; i++) { const s = surf(0.97, -1.0 - i * 0.45, t + 0.022); b.box(0.035, 0.11, 0.06, s.p[0], 0.965, s.p[2], { ry: 1.0 + i * 0.45, w: [B.pelvis, 0, 0] }); } }
-  const bk = has(w, 'back'); if (bk) pack(b, bk, q, jk === 'kepenek' ? 0.075 : t); return b.build();
+  const bk = has(w, 'back'); if (bk) pack(b, bk, q, jk === 'kepenek' ? 0.075 : t);
+  // sargı: kolda ve bacakta kat kat dolanmış gazlı bez
+  const at = cover ? 0.026 : tp ? 0.017 : 0.004, G0: MatO = { c: 0xcfc6b2, rough: 0.98 }; for (const s of [1, -1]) { const L = s > 0 ? 'r' : 'l'; for (let i = 0; i < 4; i++) { const o: MatO = { ...G0, k: i & 1 ? 0.86 : 1 }; if (bands.includes(L + 'Arm')) armBand(b, s, 1.06 - i * 0.024, 0.03, at + 0.004 + (i & 1) * 0.002, q, o); if (bands.includes(L + 'Hand')) armBand(b, s, 0.915 - i * 0.008, 0.02, at * 0.5 + 0.004, q, o); if (bands.includes(L + 'Leg')) legBand(b, s, 0.72 - i * 0.026, 0.032, 0.022 + (i & 1) * 0.002, q, o); if (bands.includes(L + 'Foot')) legBand(b, s, 0.24 - i * 0.02, 0.026, 0.026, q, o); } }
+  return b.build();
 }
 
 export const COAT = { none: 0, civil: 1, lab: 2, gend: 3, fire: 4, yelek: 5, hivis: 6 } as const;

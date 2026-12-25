@@ -1,6 +1,7 @@
 // Dış dünya: yol eşyası, araçlar, tarlalar, küçük hikâyeler, ağaçlar; bölgeler, etiketler, başlangıç noktaları.
 import { E, G, type RoomType, type T2, type Zone } from '../core/types';
-import { rebuildBlock } from '../core/grid';
+import { edgeSeg } from '../core/grid';
+import { connect } from './connect';
 import { O, noise2, type Face, type Gen, type Rect } from './gen';
 import { type P2, type Road, type Skeleton } from './roads';
 import type { Town } from './town';
@@ -49,10 +50,10 @@ function quarantine(g: Gen, sk: Skeleton, inside: (x: number, z: number) => bool
 }
 function fields(g: Gen, sk: Skeleton) {
   const r = g.r, w = g.w, N = g.N; let area = 0; const spots: P2[] = [[22, 124], [40, 160], [16, 180], [40, 190], [18, 92], [42, 60], [18, 60], [40, 108], [14, 204], [228, 62], [60, 40], [190, 22]];
-  for (const s of spots) { if (area > 3600) break; for (const [a, b] of [[24, 16], [18, 14], [14, 11], [10, 9]]) { const f = r.ok(.5), q = clear(g, sk.T(s), f ? a : b, f ? b : a, 34); if (!q) continue; area += a * b; const orchard = r.ok(.28); const ek = r.pick([E.none, E.low, E.hedge, E.none]); if (ek) { const c = r.i(4, 9); g.ring(q, ek, k => (k >> 1) % c < 2); }
+  const p = clear(g, sk.T([32, 170]), 15, 11, 90); if (p) { const [cx, cz] = mid(p); for (let z = p.z0; z < p.z1; z++) for (let x = p.x0; x < p.x1; x++) { const d = Math.hypot((x + .5 - cx) / (p.x1 - p.x0) * 2, (z + .5 - cz) / (p.z1 - p.z0) * 2) + (noise2(w.seed + 5, x, z, 4) - .5) * .3; if (d < 1) { w.ground[z * N + x] = d < .76 ? G.water : G.sand; g.occ[z * N + x] = O.water; } } w.labels.push({ x: cx, z: cz, text: ['Gölet', 'Pond'], size: .8 }); }
+  for (const s of spots) { if (area > 3600) break; for (const [a, b] of [[24, 16], [18, 14], [14, 11], [10, 9]]) { const f = r.ok(.5), q = clear(g, sk.T(s), f ? a : b, f ? b : a, 34); if (!q) continue; area += a * b; const orchard = r.ok(.28); const ek = r.pick([E.none, E.low, E.hedge, E.none]); if (ek) { const c = r.i(4, 9); g.ring(q, ek, k => { if ((k >> 1) % c < 2) return true; const [ax, az, bx, bz] = edgeSeg(w, k); return g.overlap({ x: (ax + bx) / 2, z: (az + bz) / 2, c: 1, s: 0, hx: ax === bx ? .1 : .5, hz: ax === bx ? .5 : .1 }, 0) >= 0; }); }
     if (orchard) { const k = r.pick(['fruit', 'olive'] as const); for (let z = q.z0 + 2; z < q.z1 - 1; z += 4) for (let x = q.x0 + 2; x < q.x1 - 1; x += 4) if (r.ok(.88)) g.tree(k, x + r.r(-.3, .3), z + r.r(-.3, .3), r.r(.8, 1.05)); } else { g.fill({ x0: q.x0 + 1, z0: q.z0 + 1, x1: q.x1 - 1, z1: q.z1 - 1 }, G.field); scatter(g, q, 'scarecrow'); if (r.ok(.35)) scatter(g, q, r.pick(['tractor', 'trailer']), 1, { free: true }); }
     break; } }
-  const p = clear(g, sk.T([32, 170]), 15, 11, 90); if (p) { const [cx, cz] = mid(p); for (let z = p.z0; z < p.z1; z++) for (let x = p.x0; x < p.x1; x++) { const d = Math.hypot((x + .5 - cx) / (p.x1 - p.x0) * 2, (z + .5 - cz) / (p.z1 - p.z0) * 2) + (noise2(w.seed + 5, x, z, 4) - .5) * .3; if (d < 1) { w.ground[z * N + x] = d < .76 ? G.water : G.sand; g.occ[z * N + x] = O.water; } } w.labels.push({ x: cx, z: cz, text: ['Gölet', 'Pond'], size: .8 }); }
 }
 function stories(g: Gen, sk: Skeleton) {
   const r = g.r, w = g.w, T = sk.T;
@@ -75,10 +76,12 @@ function forest(g: Gen, sk: Skeleton, inside: (x: number, z: number) => boolean)
   const rest = r.sh(c.slice(n)); let bush = 0, lone = 0; for (const [, x, z] of rest) { if (lone < 70 && r.ok(.2)) { if (g.tree(r.pick(['oak', 'fruit', 'dead', 'poplar', 'pine'] as const), x, z, r.r(.8, 1.3))) lone++; } else if (bush < 420 && g.tree('bush', x, z, r.r(.6, 1.25))) bush++; }
 }
 function zones(g: Gen, sk: Skeleton) {
-  const { w, N } = g, add = (kind: Zone['kind'], q: Rect, density: number, tr: string, en: string, label = true) => { const c = (v: number) => Math.max(0, Math.min(N, v)); w.zones.push({ kind, x0: c(q.x0), z0: c(q.z0), x1: c(q.x1), z1: c(q.z1), density, name: [tr, en] }); if (label) { const [x, z] = mid(q); w.labels.push({ x, z, text: [tr, en], size: 1.3 }); } }, R = (x0: number, z0: number, x1: number, z1: number) => sk.rectT({ x0, z0, x1, z1 });
+  const { w, N } = g, add = (kind: Zone['kind'], q: Rect, density: number, tr: string, en: string, label = true) => { const c = (v: number) => Math.max(0, Math.min(N, v)); w.zones.push({ kind, x0: c(q.x0), z0: c(q.z0), x1: c(q.x1), z1: c(q.z1), density, name: [tr, en] }); if (label) big.push([q, [tr, en]]); }, big: [Rect, T2][] = [], R = (x0: number, z0: number, x1: number, z1: number) => sk.rectT({ x0, z0, x1, z1 });
   const m = g.lots.find(l => l.tag === 'mil'); if (m) add('military', { x0: m.x0 - 4, z0: m.z0 - 4, x1: m.x1 + 4, z1: m.z1 + 4 }, 1, 'Karakol', 'Gendarmerie', false); const s = g.lots.find(l => l.kind === 'clinic'); if (s) add('center', { x0: s.x0 - 3, z0: s.z0 - 3, x1: s.x1 + 3, z1: s.z1 + 3 }, .95, 'Sağlık ocağı', 'Clinic', false);
-  add('center', R(94, 100, 160, 156), .8, 'Çarşı', 'Market Quarter'); add('road', R(4, 210, 252, 232), .32, 'Çevre yolu', 'Ring Road'); add('industrial', R(182, 98, 236, 156), .5, 'Sanayi Sitesi', 'Industrial Estate'); add('farm', R(5, 34, 46, 210), .1, 'Aşağı Tarlalar', 'Lower Fields'); add('residential', R(46, 50, 94, 134), .38, 'Dere Mahallesi', 'Creekside'); add('residential', R(46, 134, 94, 210), .42, 'Çınar Mahallesi', 'Çınar Quarter'); add('residential', R(160, 156, 236, 210), .6, 'Yeni Mahalle', 'New Quarter'); add('residential', R(94, 156, 160, 210), .5, 'Emek Mahallesi', 'Emek Quarter'); add('residential', R(94, 44, 182, 100), .42, 'Yukarı Mahalle', 'Upper Quarter'); add('forest', R(60, 4, 180, 44), .1, 'Karaçam Ormanı', 'Black Pine Forest'); w.zones.push({ kind: 'forest', x0: 0, z0: 0, x1: N, z1: N, density: .05, name: ['Kırsal', 'Countryside'] });
+  add('center', R(94, 100, 160, 156), .8, 'Çarşı', 'Market Quarter', false); add('road', R(4, 210, 252, 232), .32, 'Çevre yolu', 'Ring Road'); add('industrial', R(182, 98, 236, 156), .5, 'Sanayi Sitesi', 'Industrial Estate'); add('farm', R(5, 34, 46, 210), .1, 'Aşağı Tarlalar', 'Lower Fields'); add('residential', R(46, 50, 94, 134), .38, 'Dere Mahallesi', 'Creekside'); add('residential', R(46, 134, 94, 210), .42, 'Çınar Mahallesi', 'Çınar Quarter'); add('residential', R(160, 156, 236, 210), .6, 'Yeni Mahalle', 'New Quarter'); add('residential', R(94, 156, 160, 210), .5, 'Emek Mahallesi', 'Emek Quarter'); add('residential', R(94, 44, 182, 100), .42, 'Yukarı Mahalle', 'Upper Quarter'); add('forest', R(60, 4, 180, 44), .1, 'Karaçam Ormanı', 'Black Pine Forest'); w.zones.push({ kind: 'forest', x0: 0, z0: 0, x1: N, z1: N, density: .05, name: ['Kırsal', 'Countryside'] });
   const seen = new Set(['shed', 'house', 'apartment', 'barn', 'garage', 'warehouse']); for (const b of w.buildings) if (b?.name && !seen.has(b.type)) w.labels.push({ x: (b.x0 + b.x1) / 2, z: (b.z0 + b.z1) / 2, text: b.name, size: ['townhall', 'school', 'clinic', 'gendarmerie', 'gunshop', 'firestation'].includes(b.type) ? .9 : .6 }); const [cx, cz] = mid(sk.plaza); w.labels.push({ x: cx, z: cz, text: ['Çınarlı Meydan', 'Plane Tree Square'], size: .9 });
+  // mahalle adları: bina adlarının üstüne binmeyen yer
+  for (const [q, text] of big) { const [mx, mz] = mid(q); let best = 1e9, bx = mx, bz = mz; for (let dz = -20; dz <= 20; dz += 4) for (let dx = -12; dx <= 12; dx += 4) { const x = mx + dx, z = mz + dz; let c = Math.hypot(dx, dz) * .3; for (const l of w.labels) c += Math.max(0, 7 * (l.size > 1 ? 1.4 : 1) - Math.abs(l.z - z)) * (Math.abs(l.x - x) < 34 ? 1 : 0); if (c < best) { best = c; bx = x; bz = z; } } w.labels.push({ x: Math.max(24, Math.min(N - 24, bx)), z: bz, text, size: 1.3 }); }
 }
 function spawns(g: Gen, sk: Skeleton) {
   const { w, N } = g, used = new Set<number>(), T = sk.T; const add = (tr: string, en: string, near: P2, ok: (l: Gen['lots'][number]) => boolean, types: RoomType[]) => { const c = g.lots.filter(l => ok(l) && !used.has(l.bld.id)).sort((a, b) => Math.hypot(a.x0 - near[0], a.z0 - near[1]) - Math.hypot(b.x0 - near[0], b.z0 - near[1]));
@@ -88,6 +91,6 @@ function spawns(g: Gen, sk: Skeleton) {
 }
 export function outdoors(g: Gen, sk: Skeleton, town: Town, inside: (x: number, z: number) => boolean) {
   // yol ağızları ve çit kapıları açık kalsın; önce parseller, sonra yollar, sonra kır
-  yards(g, town); plaza(g, sk); quarantine(g, sk, inside); streets(g, sk); fields(g, sk); stories(g, sk); forest(g, sk, inside); zones(g, sk); rebuildBlock(g.w); spawns(g, sk);
+  yards(g, town); plaza(g, sk); quarantine(g, sk, inside); streets(g, sk); fields(g, sk); stories(g, sk); forest(g, sk, inside); zones(g, sk); const c = sk.roads[1].pts, m = c.map(p => g.i(p[0], p[1])).find((i, n) => n > c.length / 2 && !g.blk[i])!; connect(g, m); spawns(g, sk);
   for (const d of g.w.roadDecals) { d.x = +d.x.toFixed(2); d.z = +d.z.toFixed(2); d.yaw = +d.yaw.toFixed(3); }
 }

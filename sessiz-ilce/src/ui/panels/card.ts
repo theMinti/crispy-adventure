@@ -12,7 +12,7 @@ import { h, kg, lower, name, num, pct, meter, signed, type Ctx } from './util';
 /** Satır: ad, değer, fark, artış iyi mi, farkın ondalığı */
 type Row = [T2, string, number?, (1 | -1)?, number?];
 const GUN_ROWS: [T2, (s: GunStat) => number, 1 | -1, number, T2][] = [
-  [['Hasar', 'Damage'], s => s.dmg * s.pellets, 1, 0, ['', '']], [['Dağılım', 'Spread'], s => s.moa, -1, 1, [' MOA', ' MOA']], [['Geri tepme', 'Recoil'], s => s.recoil, -1, 2, ['', '']], [['Ergonomi', 'Ergonomics'], s => s.ergo, 1, 0, ['', '']], [['Etkili menzil', 'Effective range'], s => s.range, 1, 0, [' m', ' m']], [['Sesi duyulur', 'Heard from'], s => s.noise, -1, 0, [' m', ' m']], [['Güvenilirlik', 'Reliability'], s => s.rel * 100, 1, 1, [' %', ' %']], [['Atış hızı', 'Rate of fire'], s => s.rpm, 1, 0, ['/dk', '/min']], [['Doldurma', 'Reload'], s => s.reload, -1, 1, [' sn', ' s']],
+  [['Hasar', 'Damage'], s => s.dmg * s.pellets, 1, 0, ['', '']], [['Dağılım', 'Spread'], s => s.moa, -1, 1, [' MOA', ' MOA']], [['Geri tepme', 'Recoil'], s => s.recoil, -1, 2, ['', '']], [['Ergonomi', 'Ergonomics'], s => s.ergo, 1, 0, ['', '']], [['Etkili menzil', 'Effective range'], s => s.range, 1, 0, [' m', ' m']], [['Sesi duyulur', 'Heard from'], s => s.noise, -1, 0, [' m', ' m']], [['Güvenilirlik', 'Reliability'], s => s.rel * 100, 1, 1, ['', '%']], [['Atış hızı', 'Rate of fire'], s => s.rpm, 1, 0, ['/dk', '/min']], [['Doldurma', 'Reload'], s => s.reload, -1, 1, [' sn', ' s']],
 ];
 function table(rows: Row[], l: 0 | 1): HTMLElement {
   return h('table.pn-ct', null, h('tbody', null, rows.map(([k, v, d, dir, dp]) => { const show = d !== undefined && Math.abs(d) >= .5 * 10 ** -(dp ?? 0); return h('tr', null, h('th', null, k[l]), h('td', null, v), h('td', { class: show ? (d! * (dir ?? 1) > 0 ? 'up' : 'dn') : '' }, show ? (d! > 0 ? '+' : '−') + num(Math.abs(d!), dp ?? 0, l) : '')); })));
@@ -61,7 +61,7 @@ export function card(ctx: Ctx, it: ItemInst): HTMLElement {
   function gunRows(): void {
     const g = it.gun!, s = gunStat(g), o = isGun(p.right) && p.right.uid !== it.uid ? gunStat(p.right.gun) : null; if (o) cmp = p.right;
     rows.push([['Kalibre', 'Calibre'], CALS[s.cal].n[l]], [['Dolu', 'Loaded'], `${g.rounds}${g.chambered ? '+1' : ''} / ${s.cap}`], [['Atış', 'Fire'], s.modes.map(m => L(MODE_N[m] ?? [m, m])).join(', ')]);
-    for (const [n, f, dir, dp, u] of GUN_ROWS) { const v = f(s); rows.push([n, (n[1] === 'Damage' && s.pellets > 1 ? `${num(s.dmg, 0, l)}×${s.pellets}` : num(v, dp, l)) + u[l], o ? v - f(o) : undefined, dir, dp]); }
+    for (const [n, f, dir, dp, u] of GUN_ROWS) { const v = f(s); rows.push([n, (n[1] === 'Damage' && s.pellets > 1 ? `${num(s.dmg, 0, l)}×${s.pellets}` : (n[1] === 'Reliability' && !l ? '%' : '') + num(v, dp, l)) + u[l], o ? v - f(o) : undefined, dir, dp]); }
     if (s.bay) rows.push([['Süngü', 'Bayonet'], num(s.bay, 0, l)]); for (const b of issues(g)) note(b, 'bad'); if (g.jam) note(['Tutukluk yapmış. R ile gider.', 'Jammed. Press R to clear.'], 'bad'); if (g.dirt > .35) note(['Kirli; daha sık tutukluk yapar.', 'Dirty. It will jam more often.'], 'warn');
   }
   function meleeRows(): void {

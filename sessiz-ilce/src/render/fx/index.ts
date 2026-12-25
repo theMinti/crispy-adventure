@@ -107,8 +107,8 @@ export class Fx implements RenderModule {
   }
   private torch(q: Zombie, x: number, z: number, yaw: number, dt: number, t: number): void {
     const e = this.e, v = this.vis(x, z), sd = hash(q.id, 12), lie = q.state === 'dead' || q.state === 'down' || q.state === 'crawl' || !q.legs, dx = Math.cos(yaw), dz = Math.sin(yaw), k = clamp(q.burn * 3, 0, 1), lx = clamp(-q.vx * .35, -.8, .8), lz = clamp(-q.vz * .35, -.8, .8);
-    if (lie) for (let i = 0; i < 4; i++) e.flame(0, x + dx * (i - 1.5) * .42, .06, z + dz * (i - 1.5) * .42, .6 + .3 * hash(i, q.id), .27, sd + i * .27, k, lx, lz);
-    else { e.flame(0, x, .1, z, .8, .28, sd, k * .8, lx, lz); e.flame(0, x - dz * .16, .7, z + dx * .16, .95, .3, sd + .31, k, lx, lz); e.flame(0, x + dz * .16, .95, z - dx * .16, .9, .27, sd + .57, k, lx, lz); e.flame(0, x + dx * .1, 1.35, z + dz * .1, .75, .22, sd + .83, k, lx, lz); }
+    if (lie) for (let i = 0; i < 4; i++) e.flame(0, x + dx * (i - 1.5) * .42, .06, z + dz * (i - 1.5) * .42, .6 + .3 * hash(i, q.id), .27, sd + i * .27, k, lx, lz, .32);
+    else { e.flame(0, x, .1, z, .8, .28, sd, k * .8, lx, lz, .32); e.flame(0, x - dz * .16, .7, z + dx * .16, .95, .3, sd + .31, k, lx, lz, .32); e.flame(0, x + dz * .16, .95, z - dx * .16, .9, .27, sd + .57, k, lx, lz, .32); e.flame(0, x + dx * .1, 1.35, z + dz * .1, .75, .22, sd + .83, k, lx, lz, .32); }
     if (e.r() < dt * 7 * v * e.q) e.puff(ST.smoke, t, x, lie ? .6 : 1.9, z, 0, .6, 0, e.rr(1.6, 3), .15, e.rr(.45, .8), SOOT, .85, .2); this.embers(dt * 5 * v, x, lie ? .3 : 1.2, z, .25);
     if (q.state === 'dead' && !this.charred.has(q.id)) { this.charred.add(q.id); e.marks.add(MK.scorch, T.scorch, x, .015, z, 0, 0, sd * 6, .95, t, .3, 6); }
   }

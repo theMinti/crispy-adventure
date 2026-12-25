@@ -53,7 +53,7 @@ export const mul = (A: Mat, B: Mat): Mat => [A[0] * B[0] + A[2] * B[1], A[1] * B
 /** Kaydı W×H kutuya (kenar payıyla) sığdıran dönüşüm. rotDeg: tuvalde çevirme (uzun eşya çapraz) */
 export function fit(p: Pen, W: number, H: number, pad: number, rotDeg: number): Mat {
   const r = rotDeg * Math.PI / 180, R: Mat = [Math.cos(r), Math.sin(r), -Math.sin(r), Math.cos(r), 0, 0]; let a = 1e9, b = 1e9, c = -1e9, d = -1e9, cl = 0;
-  for (const o of p.ops) { if (o.k === '(') cl++; if (o.k === ')') cl--; if (cl || !o.g || o.k === 'l' || !o.out) continue; const m = mul(R, o.m), e = o.w * o.s / 2, q = o.g.pts; for (let i = 0; i < q.length; i += 2) { const x = m[0] * q[i] + m[2] * q[i + 1] + m[4], y = m[1] * q[i] + m[3] * q[i + 1] + m[5]; if (x - e < a) a = x - e; if (x + e > c) c = x + e; if (y - e < b) b = y - e; if (y + e > d) d = y + e; } }
+  for (const o of p.ops) { if (o.k === '(') cl++; if (o.k === ')') cl--; if (cl || !o.g || (!o.out && o.k !== 'l')) continue; const m = mul(R, o.m), e = o.w * o.s / 2, q = o.g.pts; for (let i = 0; i < q.length; i += 2) { const x = m[0] * q[i] + m[2] * q[i + 1] + m[4], y = m[1] * q[i] + m[3] * q[i + 1] + m[5]; if (x - e < a) a = x - e; if (x + e > c) c = x + e; if (y - e < b) b = y - e; if (y + e > d) d = y + e; } }
   const s = Math.min((W - 2 * pad) / Math.max(1, c - a), (H - 2 * pad) / Math.max(1, d - b)) * p.k;
   return mul([s, 0, 0, s, W / 2 - s * (a + c) / 2, H / 2 - s * (b + d) / 2], R);
 }
@@ -73,10 +73,10 @@ export function paint(ctx: CanvasRenderingContext2D, p: Pen, B: Mat, px: number)
       ctx.strokeStyle = o.sh ? dark(o.c) : o.c; ctx.lineWidth = o.w; ctx.stroke(g.p); if (o.sh && o.w * s > 1.6) { const k = o.w * s * .16; T(o.m, -k * .7, -k); ctx.strokeStyle = o.c; ctx.lineWidth = o.w * .62; ctx.stroke(g.p); if (o.hi && o.w * s > 3.4) { T(o.m, -k * 1.5, -k * 1.9); ctx.strokeStyle = light(o.c); ctx.lineWidth = o.w * .16; ctx.stroke(g.p); } }
     } else {
       ctx.fillStyle = o.c; ctx.fill(g.p); const mn = g.min * s;
-      if (o.sh && mn > 2.2) {
+      if (o.sh && mn > (detail ? 2.2 : 3.6)) {
         const d = Math.min(mn * o.sh, px * .085); ctx.save(); ctx.clip(g.p); T(o.m, -d * .62, -d * .86); ctx.fillStyle = dark(o.c); ctx.fill(inv(g), 'evenodd');
         if (detail && mn > px * .16) { ctx.save(); T(o.m, -d * 1.5, -d * 2); ctx.clip(inv(g), 'evenodd'); ctx.setTransform(1, 0, 0, 1, 0, 0); hatch ??= mkHatch(); ctx.strokeStyle = dark(o.c, .62); ctx.lineWidth = .55; ctx.globalAlpha = .55; ctx.stroke(hatch); ctx.restore(); }
-        if (o.hi && mn > 5) { const h = Math.max(.8, d * .3); T(o.m, h * .7, h); ctx.fillStyle = light(o.c); ctx.fill(inv(g), 'evenodd'); } ctx.restore(); T(o.m);
+        if (o.hi && mn > (detail ? 5 : 11)) { const h = Math.max(.8, d * .3); T(o.m, h * .7, h); ctx.fillStyle = light(o.c); ctx.fill(inv(g), 'evenodd'); } ctx.restore(); T(o.m);
       }
       if (o.ln) { ctx.lineCap = 'round'; ctx.strokeStyle = INK; ctx.lineWidth = inner * o.ln / s; ctx.stroke(g.p); }
     }

@@ -36,7 +36,7 @@ function quiet(k: Kit, c: Cal, b: BarrelLen): void {
 const tail = (dur: number, n: number, slaps: number, first: number, spread: number, lp: number, rumble: number, len: number): Recipe => ({ dur, n, ch: 2, build: k => { const m = k.c.createChannelMerger(2); m.connect(k.out);
   const times = Array.from({ length: slaps }, (_, i) => first + spread * Math.pow((i + k.r() * 0.8) / slaps, 1.4));
   for (let s = 0; s < 2; s++) { const g = k.c.createGain(); g.connect(m, 0, s); const to = k.filter('highpass', 55, 0.5, g);
-    times.forEach((t0, i) => { const t = t0 * (1 + (s ? 1 : -1) * k.r() * 0.05), fall = Math.exp(-t0 / (len * 0.5)); k.noise({ n: 'pink', t, a: 0.002 + t0 * 0.03, d: 0.05 + t0 * 0.45, g: 1.5 * fall * (0.55 + k.r() * 0.45) * ((i + s) % 2 ? 0.7 : 1), f: lp * (0.35 + 0.65 * fall), f1: lp * 0.18, ft: 0.08 + t0 * 0.4, q: 0.6, to }); });
+    times.forEach((t0, i) => { const t = t0 * (1 + (s ? 1 : -1) * k.r() * 0.05), fall = Math.exp(-t0 / (len * 0.24)); k.noise({ n: 'pink', t, a: 0.002 + t0 * 0.03, d: 0.05 + t0 * 0.45, g: 1.5 * fall * (0.55 + k.r() * 0.45) * ((i + s) % 2 ? 0.7 : 1), f: lp * (0.35 + 0.65 * fall), f1: lp * 0.18, ft: 0.08 + t0 * 0.4, q: 0.6, to }); });
     k.noise({ n: 'pink', t: first * 0.5, a: first + 0.03, d: len, g: rumble, f: lp * 0.5, f1: 180, ft: len * 0.7, q: 0.5, to }); k.noise({ n: 'brown', t: first, a: 0.08, d: len, g: rumble * 1.4, f: 320, f1: 90, ft: len, to }); } } });
 
 export const GUNS: Record<string, Recipe> = {

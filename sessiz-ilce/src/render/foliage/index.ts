@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import type { SimEvent, SimView, Tree } from '../../core/types';
 import { hash } from '../../core/rng';
-import type { FrameCtx, Quality, RenderModule } from '../shared/env';
+import { env, type FrameCtx, type Quality, type RenderModule } from '../shared/env';
 import type { PlantGeo } from './build';
 import { DriftLeaves, Burst } from './flying';
 import { FSTRIDE, layoutField } from './field';
@@ -41,7 +41,7 @@ export class Foliage implements RenderModule {
   private root = new THREE.Group(); private sim!: SimView; private kinds = {} as Record<TreeKind, Batch[]>; private litter!: Batch; private stumps!: Batch; private field!: [Batch, Batch]; private crops!: Batch; private drift!: DriftLeaves; private burst!: Burst; private mats: THREE.Material[] = [];
   private chunks: number[][] = []; private cn = 0; private fieldChunks: [number[], number[]][] = []; private slotB: (Batch | null)[] = []; private slotI = new Int32Array(0); private state = new Uint8Array(0) /*0 ayakta, 1 devriliyor, 2 kütük*/;
   private fx = 1e9; private fz = 0; private fr = 0; private month = -1; private rev = -1; private treeN = 0; private lodNow: 0 | 1 = 0; private q: Quality = 'high'; private anims: Anim[] = []; private lastYaw = new Map<number, number>(); private cropSig = -1; private dirty = true;
-  private M = new THREE.Matrix4(); private Q = new THREE.Quaternion(); private Q2 = new THREE.Quaternion(); private P = new THREE.Vector3(); private S = new THREE.Vector3(); private A = new THREE.Vector3(); private Y = new THREE.Vector3(0, 1, 0);
+  private cam = new THREE.Vector3(1e9, 0, 0); private fr3 = new THREE.Frustum(); private sph = new THREE.Sphere(); private M = new THREE.Matrix4(); private Q = new THREE.Quaternion(); private Q2 = new THREE.Quaternion(); private P = new THREE.Vector3(); private S = new THREE.Vector3(); private A = new THREE.Vector3(); private Y = new THREE.Vector3(0, 1, 0);
 
   init(scene: THREE.Scene, sim: SimView): void {
     this.sim = sim; const w = sim.world, tree = plantMaterial('tree'), dTree = plantDepth('tree'), low = plantMaterial('low'), dLow = plantDepth('low'), cropM = plantMaterial('crop'), dCrop = plantDepth('crop'), lit = plantMaterial('litter'); this.mats = [tree, dTree, low, dLow, cropM, dCrop, lit];
@@ -61,7 +61,7 @@ export class Foliage implements RenderModule {
   onEvent(e: SimEvent, ctx: FrameCtx): void {
     if (e.t !== 'chop') return; const t = this.sim.world.trees[e.tree]; if (!t || !(e.tree in this.state)) return; this.lastYaw.set(e.tree, e.yaw); const s = spec(t), hue = this.hue(t);
     // yonga: baltanın geldiği yana (yaw'ın tersine) sıçrar
-    if (t.kind !== 'bush') this.burst.emit(e.fell ? 18 : 9, 0, t.x - Math.cos(e.yaw) * s.trunk * t.s, .75, t.z - Math.sin(e.yaw) * s.trunk * t.s, .1, e.yaw + Math.PI, 1.9, 2.4, 2.4, .085, -11, .5);
+    if (t.kind !== 'bush') this.burst.emit(e.fell ? 18 : 9, 0, t.x - Math.cos(e.yaw) * s.trunk * t.s, .75, t.z - Math.sin(e.yaw) * s.trunk * t.s, .1, e.yaw + Math.PI, 1.9, 2.4, 2.4, .13, -11, .5);
     if (t.kind !== 'dead' && this.leafy(t) > .1) this.burst.emit(e.fell ? 26 : 7, 1, t.x, s.crownY * t.s, t.z, s.crown * t.s * .8, 0, 6.28, .5, .2, .15, s.leafId, hue);
     if (e.fell) this.fell(e.tree, e.yaw, ctx.time); else if (this.state[e.tree] === 0) { const a = this.anims.find(a => a.i === e.tree); if (a) { a.t0 = ctx.time; a.yaw = e.yaw; } else this.anims.push({ i: e.tree, t0: ctx.time, yaw: e.yaw, fell: false, thud: false }); }
   }
@@ -75,20 +75,23 @@ export class Foliage implements RenderModule {
     if (sim.rev.trees !== this.rev) { this.rev = sim.rev.trees; for (let i = 0; i < w.trees.length; i++) { const f = w.trees[i].felled; if (f !== undefined && this.state[i] === 0) { if (ctx.time - f < FALL) this.fell(i, this.lastYaw.get(i) ?? Math.atan2(w.trees[i].z - ctx.plz, w.trees[i].x - ctx.plx), f); else { this.state[i] = 2; this.dirty = true; } } else if (f === undefined && this.state[i] === 2) { this.state[i] = 0; this.dirty = true; } } }
     const month = sim.time.month * 4 + (sim.time.date >> 3); if (month !== this.month) { this.month = month; this.dirty = true; }
     const lod = this.q === 'low' || ctx.camera.position.distanceTo(ctx.focus) > (this.q === 'medium' ? 46 : 62) ? 1 : 0; if (lod !== this.lodNow) { this.lodNow = lod; for (const b of this.all()) b.lod(lod); }
-    if (this.dirty || Math.hypot(ctx.focus.x - this.fx, ctx.focus.z - this.fz) > 4 || Math.abs(ctx.viewRadius - this.fr) > 3) this.fill(ctx);
+    if (this.dirty || Math.hypot(ctx.focus.x - this.fx, ctx.focus.z - this.fz) > 4 || Math.abs(ctx.viewRadius - this.fr) > 3 || this.P.copy(ctx.camera.position).sub(ctx.focus).distanceToSquared(this.cam) > 6) this.fill(ctx);
     let sig = sim.crops.length; for (const c of sim.crops) sig = (sig * 31 + c.x * 7 + c.z * 13 + Math.round(c.grow * 100) + Math.round(c.water * 40) * 3 + Math.round(c.health * 20) * 5 + c.kind.length) % 1e9; if (sig !== this.cropSig) { this.cropSig = sig; this.fillCrops(); }
     this.animate(ctx); this.burst.update(); this.drift.uFocus.value.set(ctx.focus.x, ctx.focus.z, Math.min(70, ctx.viewRadius * 2), 0);
   }
+  /** Bitki ya da gölgesi görüş hacminde mi (yeniden dizmeler arası hareket için 5 m pay) */
+  private seen(x: number, z: number, h: number, r: number): boolean { const s = this.sph, d = env.uSunDir.value, k = h * .5 / Math.max(.3, d.y); s.radius = Math.max(h * .5, r) + 5; s.center.set(x, h * .5, z); if (this.fr3.intersectsSphere(s)) return true; s.center.set(x - d.x * k, 0, z - d.z * k); s.radius += k * .5; return this.fr3.intersectsSphere(s); }
   private fill(ctx: FrameCtx): void {
+    ctx.camera.updateMatrixWorld(); this.fr3.setFromProjectionMatrix(this.M.multiplyMatrices(ctx.camera.projectionMatrix, ctx.camera.matrixWorldInverse)); this.cam.copy(ctx.camera.position).sub(ctx.focus);
     const w = this.sim.world, fx = this.fx = ctx.focus.x, fz = this.fz = ctx.focus.z; this.fr = ctx.viewRadius; const R = ctx.viewRadius + 12; this.dirty = false;
     for (const b of this.all()) if (b !== this.crops) b.begin(); this.slotB.fill(null); const c0 = (v: number) => Math.max(0, Math.min(this.cn - 1, Math.floor(v / CS))), src: number[] = [], cap = this.stumps.cap;
     for (let cz = c0(fz - R); cz <= c0(fz + R); cz++) for (let cx = c0(fx - R); cx <= c0(fx + R); cx++) {
       const ch = cz * this.cn + cx;
-      for (const i of this.chunks[ch]) { const t = w.trees[i], dx = t.x - fx, dz = t.z - fz; if (dx * dx + dz * dz > R * R) continue; const s = spec(t), hue = this.hue(t), dens = this.leafy(t), seed = hash(t.seed, 1);
+      for (const i of this.chunks[ch]) { const t = w.trees[i], dx = t.x - fx, dz = t.z - fz; if (dx * dx + dz * dz > R * R) continue; const s = spec(t); if (!this.seen(t.x, t.z, s.h * t.s, s.crown * t.s)) continue; const hue = this.hue(t), dens = this.leafy(t), seed = hash(t.seed, 1);
         if (this.state[i] > 0 && t.kind !== 'bush' && this.stumps.n < cap) this.stumps.put(t.x, 0, t.z, t.rot, s.trunk * t.s, STUMP_H * t.s, seed, .5, 1, 0);
         if (this.state[i] < 2) { const L = this.kinds[t.kind] ?? this.kinds.bush, b = L[this.variant(t)]; if (b.n < b.cap) { this.slotB[i] = b; this.slotI[i] = b.put(t.x, 0, t.z, t.rot, t.s, t.s, seed, hue, dens, 0); } }
         if (s.litter && this.litter.n < this.litter.cap) { const r = s.crown * t.s * s.litter * 1.15; this.litter.put(t.x + (seed - .5) * .8, seed * .012, t.z + (hash(t.seed, 2) - .5) * .8, t.rot, r, 1, seed, s.needles ? .8 + seed * .15 : Math.min(1, hue + .2), s.needles ? 1 : 0, s.needles ? 1 : s.leafId); if (!s.evergreen && dens > .12) src.push(i); } }
-      const F = this.fieldChunks[ch]; for (const ty of [0, 1] as const) { const a = F[ty], b = this.field[ty], step = this.q === 'low' ? 2 : 1; for (let k = 0; k < a.length; k += FSTRIDE * step) { const dx = a[k] - fx, dz = a[k + 1] - fz; if (dx * dx + dz * dz > R * R) continue; b.put(a[k], 0, a[k + 1], a[k + 2], a[k + 3], a[k + 3], a[k + 4], .25 + a[k + 4] * .5, a[k + 5], 0); } }
+      const F = this.fieldChunks[ch]; for (const ty of [0, 1] as const) { const a = F[ty], b = this.field[ty], step = this.q === 'low' ? 2 : 1; for (let k = 0; k < a.length; k += FSTRIDE * step) { const dx = a[k] - fx, dz = a[k + 1] - fz; if (dx * dx + dz * dz > R * R || !this.seen(a[k], a[k + 1], 1.5, .5)) continue; b.put(a[k], 0, a[k + 1], a[k + 2], a[k + 3], a[k + 3], a[k + 4], .25 + a[k + 4] * .5, a[k + 5], 0); } }
     }
     for (const b of this.all()) if (b !== this.crops) b.end();
     // düşen yapraklar: %65'i görünen ağaçlardan, kalanı yerde savrulur

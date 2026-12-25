@@ -5,7 +5,7 @@ import { ALPHA_CUT, leafAtlas } from './atlas';
 
 /** Yaprak başına üç renk: diri, dönen, kuru. Sıra = build.ts LEAF */
 const PALETTE: [number, number, number][] = [[0xffffff, 0xffffff, 0xffffff],
-  [0x2c3826, 0x3b472d, 0x5e4c2e], [0x4a4d2a, 0x745a2c, 0x5a3524], [0x68642f, 0x8c7134, 0x6c4e2a], [0x4a5644, 0x66705a, 0x414a30], [0x464c2a, 0x745026, 0x5c3022], [0x3f4629, 0x5f5230, 0x523527], [0x5a5249, 0x4e453c, 0x40382f],
+  [0x2c3826, 0x3b472d, 0x5e4c2e], [0x4a4d2a, 0x745a2c, 0x5a3524], [0x666238, 0x87713f, 0x69502f], [0x4a5644, 0x66705a, 0x414a30], [0x464c2a, 0x745026, 0x5c3022], [0x3f4629, 0x5f5230, 0x523527], [0x5a5249, 0x4e453c, 0x40382f],
   [0x86764a, 0x74603a, 0x584630], [0x55472f, 0x443626, 0x30261d], [0x435226, 0x575c2b, 0x604b2a], [0x3d5029, 0x535a2f, 0x6c5a30], [0x3b5226, 0x505b2c, 0x6a562d], [0x647856, 0x7a8b66, 0x877f56], [0x4c653b, 0x66723e, 0x847342], [0x323f33, 0x44513f, 0x585033]];
 
 export const uniforms = {
@@ -106,18 +106,18 @@ if (vLeaf.x > .5) {
 #endif
   if (tx.a < ${ALPHA_CUT}) discard;
 #ifdef SI_LITTER
-  if (skyA < .6) discard;
+  if (skyA < .6 || uSnow > .25 + nz.r * .75) discard; /* kar altında kalır; kapalı mekâna sızmaz */
 #endif
   int id = int(vLeaf.x + .5) * 3; float h = clamp(tx.g * .5 + vLeaf.y * .5 + (vI.y - .5) * 1.5, 0., 1.);
   vec3 pc = h < .5 ? mix(uPal[id], uPal[id + 1], h * 2.) : mix(uPal[id + 1], uPal[id + 2], h * 2. - 1.);
-  float ao = vLeaf.z; diffuseColor.rgb *= pc * mix(.22, 1.75, tx.r * tx.r * .7 + tx.r * .3) * mix(.2, 1.12, ao * ao * .5 + ao * .5) * (.78 + .44 * fract(vLeaf.y * 7.3));
+  float ao = vLeaf.z; diffuseColor.rgb *= pc * mix(.28, 1.75, tx.r * tx.r * .7 + tx.r * .3) * mix(.2, 1.12, ao * ao * .5 + ao * .5) * (.78 + .44 * fract(vLeaf.y * 7.3));
   siThin = (1. - tx.b) * (.35 + .65 * ao); siRough = .92;
 #ifdef SI_CROP
   { float sick = 1. - smoothstep(.15, .7, vCrop.w), sp = smoothstep(.62 - sick * .5, .75 - sick * .45, texture2D(uNoise, vObj.xz * 1.7 + vObj.y).r); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.035, .028, .018), sick * mix(.35, .95, sp)); siThin *= 1. - sick;
     float dry = 1. - smoothstep(.05, .45, vCrop.z); diffuseColor.rgb = mix(diffuseColor.rgb, dot(diffuseColor.rgb, vec3(.4, .5, .1)) * vec3(1.5, 1.2, .62), dry * .65); }
 #endif
   diffuseColor.rgb *= 1. - .28 * uWet * skyA; siRough = mix(siRough, .5, uWet * skyA * .6);
-  float sn = uSnow * skyA * smoothstep(.2, .75, vWn.y * .75 + ao * .35 + (nz.g - .5) * .9); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.8, .84, .9), sn * .92); siThin *= 1. - sn;
+  float sn = ${mode === 'free' ? '0.' : 'uSnow'} * skyA * smoothstep(.3, .85, vWn.y * .75 + ao * .35 + (nz.g - .5) * .9); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.8, .84, .9), sn * mix(.6, .92, tx.r)); siThin *= 1. - sn;
 } else {
   if (vLeaf.x < -8.5 && vLeaf.x > -9.5) { siRough = .45; diffuseColor.rgb *= .8 + .4 * nz.g; } else { diffuseColor.rgb = siBark(diffuseColor.rgb, vLeaf.x, vUvF, vWfx) * vLeaf.z; siRough = .92; }
 #ifdef SI_CROP
@@ -144,7 +144,7 @@ void RE_Direct_Leaf(const in IncidentLight directLight, const in vec3 geometryPo
   RE_Direct_Physical(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
   if (siThin > .01) { vec3 U = viewMatrix[1].xyz, L = normalize(directLight.direction - U * dot(directLight.direction, U) * .75), V = normalize(geometryViewDir - U * dot(geometryViewDir, U) * .75);
     float d = pow(saturate(dot(V, -normalize(L + geometryNormal * .35))), 2.) * 1.5, w = saturate((.45 - dot(geometryNormal, directLight.direction)) / 1.45);
-    reflectedLight.directDiffuse += (d + w * .8) * siThin * material.diffuseColor * vec3(1.3, 1.12, .5) * directLight.color * RECIPROCAL_PI; }
+    reflectedLight.directDiffuse += (d + w * .8) * siThin * material.diffuseColor * vec3(1.2, 1.1, .68) * directLight.color * RECIPROCAL_PI; }
 }
 #undef RE_Direct
 #define RE_Direct RE_Direct_Leaf`);

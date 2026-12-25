@@ -10,6 +10,10 @@ function vise(g: GeoBuilder): void {
   g.push(-.78, 0, .16, .15); g.set(GREEN).cyl(.085, .1, .03, 14, 0, .015, 0).box(.1, .07, .1, 0, .065, 0).box(.24, .05, .075, .03, .115, 0).box(.045, .085, .15, -.06, .165, 0).box(.045, .085, .15, .065, .165, 0);
   g.set(STEEL).box(.012, .05, .15, -.034, .19, 0).box(.012, .05, .15, .037, .19, 0).cyl(.014, .014, .17, 8, .17, .115, 0, { rz: Math.PI / 2 }).cyl(.006, .006, .19, 6, .25, .115, 0, { rx: .5 }).ball(.011, 1, .25, .2, .045).ball(.011, 1, .25, .03, -.045); g.pop();
 }
+/** Tezgâhın önü: çekmeceler ve ayaklar (uzak planda boşluk kalmasın). */
+function front(g: GeoBuilder): void {
+  g.set({ c: 0x33241a, metal: 0, rough: .85 }).box(3, .95, .04, 0, -.53, .49); for (let r = 0; r < 3; r++) for (let i = -2; i <= 2; i++) { const x = i * .56, y = -.17 - r * .25; g.set({ c: [0x4a3524, 0x523b28, 0x443021][(i + r + 5) % 3], metal: 0, rough: .8 }).box(.52, .22, .022, x, y, .515); g.set(IRON).box(.1, .012, .012, x, y + .02, .545).box(.008, .012, .024, x - .046, y + .02, .535).box(.008, .012, .024, x + .046, y + .02, .535); }
+}
 function clutter(g: GeoBuilder): void {
   // çalışma keçesi: silahın altındaki yağlı yeşil örtü
   g.set({ c: 0x2c3a2f, metal: 0, rough: 1 }).box(1.02, .005, .4, 0, .0025, .1, { jitter: .003 }); g.set({ c: 0x202b23 }).box(1.02, .006, .012, 0, .0032, -.09).box(1.02, .006, .012, 0, .0032, .29);
@@ -44,20 +48,20 @@ export function buildRoom(shadow: number): Room {
   const group = new THREE.Group(), own: { dispose(): void }[] = [], wood = benchWood(), prop = benchProps(); own.push(wood, prop);
   const add = (g: THREE.BufferGeometry, m: THREE.Material, cast = true): THREE.Mesh => { const o = new THREE.Mesh(g, m); o.castShadow = cast; o.receiveShadow = true; own.push(g); group.add(o); return o; };
   add(new GeoBuilder().set({ c: 0x6b5a42 }).box(3, .07, 1.08, 0, -.035, 0).build(), wood, false);
-  const g = new GeoBuilder(); g.set(IRON).box(3, .05, .012, 0, -.03, .546); for (let i = -7; i <= 7; i++) g.set(STEEL).ball(.007, 1, i * .19, -.03, .553); vise(g); clutter(g); add(g.build(), prop); const w = new GeoBuilder(); wall(w); add(w.build(), prop, false);
+  const g = new GeoBuilder(); g.set(IRON).box(3, .05, .012, 0, -.03, .546); for (let i = -7; i <= 7; i++) g.set(STEEL).ball(.007, 1, i * .19, -.03, .553); front(g); vise(g); clutter(g); add(g.build(), prop); const w = new GeoBuilder(); wall(w); add(w.build(), prop, false);
   // lamba: kablo + emaye abajur + ampul; tavandaki noktadan sarkaç gibi
   const lamp = new THREE.Group(), H = 1.75, L = .87; lamp.position.set(0, H, .4); group.add(lamp); const drop = L + .07;
   const lg = new GeoBuilder().set({ c: 0x141414, metal: 0, rough: .8 }).cyl(.004, .004, L, 6, 0, -L / 2, 0).set(IRON).cyl(.02, .024, .05, 10, 0, -L - .005, 0).set({ c: 0x2f4437, metal: .3, rough: .4 }).cyl(.035, .15, .085, 24, 0, -L - .062, 0, { open: true }).build(); const shade = new THREE.Mesh(lg, prop.clone()); (shade.material as THREE.MeshStandardMaterial).side = THREE.DoubleSide; own.push(lg, shade.material as THREE.Material); lamp.add(shade);
   const bm = new THREE.MeshBasicMaterial({ color: new THREE.Color(9, 5.6, 2.6) }), bg = new THREE.SphereGeometry(.024, 14, 10); const bulb = new THREE.Mesh(bg, bm); bulb.position.y = -drop - .012; lamp.add(bulb); own.push(bm, bg);
   const inner = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, .95, .5), side: THREE.BackSide }), ig = new THREE.CylinderGeometry(.034, .146, .08, 24, 1, true); const im = new THREE.Mesh(ig, inner); im.position.y = -L - .063; lamp.add(im); own.push(inner, ig);
-  const spot = new THREE.SpotLight(0xffc489, 8.5, 0, 1.12, .8, 1.5); spot.position.y = -drop; spot.target.position.set(0, -drop - 1, -.42); spot.castShadow = shadow > 0; if (shadow) { spot.shadow.mapSize.set(shadow, shadow); spot.shadow.camera.near = .08; spot.shadow.camera.far = 3; spot.shadow.bias = -.0006; spot.shadow.normalBias = .004; spot.shadow.radius = 3; } lamp.add(spot, spot.target);
+  const spot = new THREE.SpotLight(0xffdfb8, 8.5, 0, 1.12, .8, 1.5); spot.position.y = -drop; spot.target.position.set(0, -drop - 1, -.42); spot.castShadow = shadow > 0; if (shadow) { spot.shadow.mapSize.set(shadow, shadow); spot.shadow.camera.near = .08; spot.shadow.camera.far = 3; spot.shadow.bias = -.0006; spot.shadow.normalBias = .004; spot.shadow.radius = 3; } lamp.add(spot, spot.target);
   const len = 1, beam = lampBeam(0xffb873), cg = new THREE.CylinderGeometry(.1, .1 + Math.tan(BEAM) * len, len, 48, 16, true).translate(0, -len / 2, 0), cone = new THREE.Mesh(cg, beam); cone.position.y = -L - .1; cone.renderOrder = 5; lamp.add(cone); own.push(beam, cg);
   const lampPos = new THREE.Vector3(0, H - drop, .4), dust = dustMotes(240, lampPos, BEAM); dust.renderOrder = 6; group.add(dust); own.push(dust.geometry, dust.material as THREE.Material);
   let amp = .05; const still = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion:reduce)').matches;
   return {
     group, lamp, spot, update(t, dt) {
       amp += ((still ? 0 : .02) - amp) * Math.min(1, dt * .35); lamp.rotation.z = Math.sin(t * 1.9) * amp; lamp.rotation.x = Math.sin(t * 1.43 + 1) * amp * .5; lamp.updateMatrixWorld(true); bulb.getWorldPosition(lampPos);
-      const fl = 1 - .05 * Math.max(0, Math.sin(t * 13.7) * Math.sin(t * 3.1) * Math.sin(t * .77)); spot.intensity = 8.5 * fl; beam.uniforms.spotPosition.value.copy(lampPos); beam.uniforms.uTime.value = t; beam.uniforms.opacity.value = .34 * fl; (dust.material as THREE.ShaderMaterial).uniforms.time.value = t;
+      const fl = 1 - .05 * Math.max(0, Math.sin(t * 13.7) * Math.sin(t * 3.1) * Math.sin(t * .77)); spot.intensity = 8.5 * fl; beam.uniforms.spotPosition.value.copy(lampPos); beam.uniforms.uTime.value = t; beam.uniforms.opacity.value = .15 * fl; (dust.material as THREE.ShaderMaterial).uniforms.time.value = t;
     }, dispose() { for (const o of own) o.dispose(); spot.dispose(); },
   };
 }

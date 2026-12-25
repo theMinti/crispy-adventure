@@ -78,10 +78,10 @@ export class Emitter {
   }
   spark(t0: number, x: number, y: number, z: number, vx: number, vy: number, vz: number, life: number, I = 5, w = .022, len = .045, c: C3 = FIRE): void { this.glow(1, t0, x, y, z, vx, vy, vz, life, w, len, 1.1, -8.9, c, I); }
   sparks(n: number, t0: number, x: number, y: number, z: number, dx: number, dy: number, dz: number, v: number, spread: number, I = 5, c: C3 = FIRE): void { for (let i = this.n(n); i > 0; i--) { const s = v * this.rr(.35, 1.2); this.spark(t0, x, y, z, (dx + this.rr(-spread, spread)) * s, (dy + this.rr(-spread * .5, spread)) * s, (dz + this.rr(-spread, spread)) * s, this.rr(.18, .6), I * this.rr(.6, 1.3), .02, .045, c); } }
-  /** Bu karede çizilecek alev. kind: 0 açık alev, 1 köz, 2 sinek, 3 gaz. w: yarı genişlik */
-  flame(kind: number, x: number, y: number, z: number, h: number, w: number, seed: number, I: number, lx = 0, lz = 0): void {
+  /** Bu karede çizilecek alev. kind: 0 açık alev, 1 köz, 2 sinek, 3 gaz. w: yarı genişlik, pull: derinlikte kameraya çekme (gövde önünde yansın) */
+  flame(kind: number, x: number, y: number, z: number, h: number, w: number, seed: number, I: number, lx = 0, lz = 0, pull = 0): void {
     if (this.fn >= FCAP || I < .01) return; const o = this.fn++ * 4, a = this.fa.array as Float32Array, b = this.fb.array as Float32Array, c = this.fc.array as Float32Array;
-    a[o] = x; a[o + 1] = y; a[o + 2] = z; a[o + 3] = h; b[o] = w; b[o + 1] = seed; b[o + 2] = I; b[o + 3] = kind; c[o] = lx; c[o + 1] = lz; c[o + 2] = c[o + 3] = 0;
+    a[o] = x; a[o + 1] = y; a[o + 2] = z; a[o + 3] = h; b[o] = w; b[o + 1] = seed; b[o + 2] = I; b[o + 3] = kind; c[o] = lx; c[o + 1] = lz; c[o + 2] = pull; c[o + 3] = 0;
   }
   /** slot 0: namlu, 1: patlama/kaynak */
   flash(slot: 0 | 1, x: number, y: number, z: number, I: number, range: number, life: number, c: C3 = HOT): void { const p = this.pulse, o = slot * 3; p[o] = this.now; p[o + 1] = life; p[o + 2] = I; const l = this.lights[slot]; l.position.set(x, y, z); l.distance = range; l.color.setRGB(c[0], c[1], c[2]); }

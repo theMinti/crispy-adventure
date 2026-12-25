@@ -28,7 +28,7 @@ export function bldLook(b: Building): Look {
   else if (t === 'barn') { if (r < .5) { l.surf = S.wood; l.col = 0x5b4633; } else { l.surf = r < .75 ? S.stone : S.brick; l.col = r < .75 ? 0x7c705c : 0x7a4a38; } l.wear = .75; l.door = 0x4d3b2a; }
   else if (t === 'shed') { l.surf = r < .5 ? S.wood : S.sheet; l.col = r < .5 ? 0x5e4a38 : 0x6d7570; l.wear = .8; }
   else if (t === 'warehouse' || t === 'garage') { if (r < .55) { l.surf = S.sheet; l.col = at([0x6f7c80, 0x7d7a6a, 0x5f7268, 0x80685a], h(8)); } else { l.surf = r < .8 ? S.brick : S.panel; l.col = r < .8 ? 0x7b4c3b : 0x8a867a; } l.wear = .6; l.door = 0x4f5a5c; }
-  else if (t === 'firestation') { l.surf = S.plaster; l.col = 0xb3aa98; l.lower = 0x7c3228; l.door = 0x7c3228; }
+  else if (t === 'firestation') { l.surf = S.plaster; l.col = 0xb3aa98; l.lower = 0x6b3b31; l.door = 0x6b3b31; }
   else if (t === 'gendarmerie') { l.col = 0xa9a287; l.lower = 0x59614a; l.door = 0x4a5341; l.wear = .3; }
   else if (t === 'school') { l.col = 0xb9a878; l.lower = 0x7b5142; l.wear = .4; }
   else if (t === 'townhall') { l.surf = S.stone; l.col = 0x9a9079; l.wear = .3; l.door = 0x4b3524; }

@@ -8,13 +8,14 @@ const FIRST = ['a_wind', 'g_9mm_m', 'g_556_m', 'g_12ga_m', 'g_9mm_m_q', 'tail_to
 
 export class Bank {
   private e = new Map<string, Entry>(); private queue: { n: string; v: number; p: number }[] = []; private busy = 0; private rest = false; private waiters: (() => void)[] = [];
+  /** istenip tarifi bulunmayan adlar (tezgâh denetimi) */ unknown = new Set<string>();
   stats = { count: 0, seconds: 0, bytes: 0, failed: 0 }; readonly ok = typeof OfflineAudioContext !== 'undefined' && typeof AudioBuffer !== 'undefined';
   /** paced: acil olmayan sesler tek tek ve aralıklı pişer, oyun karesi takılmasın */
   constructor(private lanes = 3, private paced = true) { for (const s of [GUNS, VOICES, FOLEY, AMBIENT, INSTRUMENTS]) for (const n in s) this.e.set(n, { rc: s[n], bufs: [], asked: 0, last: -1, pending: 0 }); }
   names(): string[] { return [...this.e.keys()]; }
   recipe(n: string): Recipe | undefined { return this.e.get(n)?.rc; }
   /** Hazır bir varyant (üst üste aynı gelmez). Hazır değilse öne alıp null döndürür. */
-  get(n: string, v = -1): AudioBuffer | null { const e = this.e.get(n); if (!e) return null; const k = e.bufs.length; if (!k || e.asked < e.rc.n) this.want(n, 9); if (!k) return null; if (v >= 0) return e.bufs[v % k]; let i = Math.floor(Math.random() * k); if (i === e.last && k > 1) i = (i + 1) % k; e.last = i; return e.bufs[i]; }
+  get(n: string, v = -1): AudioBuffer | null { const e = this.e.get(n); if (!e) { this.unknown.add(n); return null; } const k = e.bufs.length; if (!k || e.asked < e.rc.n) this.want(n, 9); if (!k) return null; if (v >= 0) return e.bufs[v % k]; let i = Math.floor(Math.random() * k); if (i === e.last && k > 1) i = (i + 1) % k; e.last = i; return e.bufs[i]; }
   ready(n: string): boolean { return !!this.e.get(n)?.bufs.length; }
   want(n: string, p = 0): void {
     const e = this.e.get(n); if (!e || !this.ok) return; if (e.asked >= e.rc.n) { if (e.pending && p > 0) for (const q of this.queue) if (q.n === n && q.p < p) q.p = p; return; }

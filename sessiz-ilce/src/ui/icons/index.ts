@@ -19,7 +19,7 @@ function record(p: Pen, id: string, it?: ItemInst): boolean {
 function angle(id: string, p: Pen, wide: boolean): number {
   if (wide) return 0; if (LONG.has(id)) return -42; if (!id.startsWith('gun_') && !PARTS[id]) return 0;
   let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (const o of p.ops) if (o.g && o.out) { const m = o.m, q = o.g.pts; for (let i = 0; i < q.length; i += 2) { const x = m[0] * q[i] + m[2] * q[i + 1] + m[4], y = m[1] * q[i] + m[3] * q[i + 1] + m[5]; a = Math.min(a, x); c = Math.max(c, x); b = Math.min(b, y); d = Math.max(d, y); } }
-  const r = (c - a) / Math.max(1, d - b); return r > 1.75 ? -40 : r > 1.45 && id.startsWith('gun_') ? -14 : 0;
+  const r = (c - a) / Math.max(1, d - b); return r > 1.75 ? -40 : r > 1.62 && id.startsWith('gun_') ? -14 : 0;
 }
 interface Look { key: string; st: State; w: Wear }
 function look(it: ItemInst | string): Look {

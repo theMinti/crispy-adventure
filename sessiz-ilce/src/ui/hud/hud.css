@@ -209,3 +209,6 @@
 .hud-ctx-i{display:grid;grid-template-columns:1fr auto;align-items:center;gap:0 calc(12*var(--u));width:100%;min-height:calc(31*var(--u));border:0;background:none;padding:calc(4*var(--u)) calc(12*var(--u)) calc(4*var(--u)) calc(24*var(--u));text-align:left;cursor:pointer}.hud-ctx-i.head{padding-left:calc(12*var(--u));border-top:1px solid var(--rule)}.si .hud-ctx-i.head{font-weight:700}.hud-ctx-i.head:first-child{border-top:0}.hud-ctx-i.x{padding-left:calc(12*var(--u));border-top:1px solid var(--rule);color:var(--ink-2)!important}
 .hud-ctx-i small{grid-column:1/-1;font-size:calc(13*var(--u));color:var(--bad)}.hud-ctx-i:disabled{cursor:not-allowed}.hud-ctx-i:disabled span{opacity:.55}
 .hud-ctx-i:hover:not(:disabled),.hud-ctx-i:focus-visible{background:var(--tape);color:var(--emboss)!important;outline:0}
+body:has(.hud-menus:not([hidden])) .hud-veil .tape{display:none}
+.hud-moods{flex-wrap:wrap-reverse;width:calc(330*var(--u))}
+.hud-root .hud-moods{pointer-events:none}

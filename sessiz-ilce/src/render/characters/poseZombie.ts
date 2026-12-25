@@ -1,6 +1,6 @@
 // Zombi pozları. Her birinin yürüyüş bozukluğu (sürüyen ayak, baş yatıklığı, kol çarpıklığı, seğirme) tohumundan gelir.
 import type { ZKind, ZState } from '../../core/types';
-import { hash } from '../../core/math';
+import { hash } from '../../core/rng';
 import { ANK, B, P, V, at } from './rig';
 import { K, PI, TAU, arm, cl, cos, fr, foot, gait, liftGround, mix, n1, reach, reset, s, sin, solveBody, ss, wrist } from './pose';
 

@@ -71,7 +71,7 @@ export class Recipes {
     }
     if (act && act !== 'gas' && act !== 'recoil') { this.pend = act === 'pump' || act === 'bolt' ? 1 : this.pend + 1; this.pendCal = ev.cal; }
     let k = 0; for (const h of ev.hits) {
-      const L = Math.hypot(h.x - mx, h.z - mz); if (L > 1.5 && (!gauge || k % 2 === 0)) e.glow(2, t, mx + dx * .4, my, mz + dz * .4, 0, 0, 0, L / 170 + .035, gauge ? .008 : .013, gauge ? 1.6 : 4.5, 170, 0, HOT, ev.sup ? .5 : gauge ? .8 : 1.5, h.x - mx - dx * .4, h.y - my, h.z - mz - dz * .4);
+      const L = Math.hypot(h.x - mx, h.z - mz); if (L > 1.5 && (!gauge || k % 2 === 0)) e.glow(2, t, mx + dx * .4, my, mz + dz * .4, 0, 0, 0, L / 170 + .035, gauge ? .011 : .018, gauge ? 1.6 : 4.5, 170, 0, HOT, ev.sup ? 1 : gauge ? 2.2 : 4.5, h.x - mx - dx * .4, h.y - my, h.z - mz - dz * .4);
       if (h.mat !== 'none' && e.near(h.x, h.z)) this.impact(h.x, h.y, h.z, Math.atan2(h.z - mz, h.x - mx), h.mat, gauge ? .45 : .7 + C[1] * .018, true); k++;
     }
   }
@@ -141,9 +141,9 @@ export class Recipes {
       for (let i = e.n(20); i > 0; i--) { const a = e.r() * 6.283, v = e.rr(.5, 1) * r * 3.6; e.puff(ST.fire, t + e.r() * .05, x, .25, z, Math.cos(a) * v, e.rr(.2, 2.4), Math.sin(a) * v, e.rr(.6, 1.3), .15, e.rr(.35, .75), SOOT, .7, e.rr(.8, 1.25)); }
       for (let i = e.n(14); i > 0; i--) this.shardAt(x, .2, z, e.rr(-1.4, 1.4), e.rr(-1.4, 1.4), .05); e.sparks(24, t, x, .3, z, 0, .8, 0, 6, 1, 5); return;
     }
-    const s = clamp((ev.r || 5) / 5, .5, 2), R = 1.6 * s; this.h.kick(clamp(1.3 - dist * .035, .15, 1.2)); e.flash(1, x, 1.8, z, 150 * s, 16 + 6 * s, .34); e.glow(0, t, x, .8, z, 0, 0, 0, .14, R * 1.6, R * 2.6, 0, 0, HOT, 2.4, 0, 0, 0, 0, 0, true); e.glow(3, t, x, .7, z, 0, 0, 0, .09, R * 1.8, R * 2.2, 0, 0, HOT, 2.6, 0, 0, 0, 7, 0, true);
-    for (let i = e.n(26 * s); i > 0; i--) { const a = e.r() * 6.283, u = Math.pow(e.r(), .8), c = Math.sqrt(1 - u * u), v = R * e.rr(1.4, 4.4); e.puff(ST.fire, t + e.r() * .03, x, .35, z, Math.cos(a) * c * v, u * v * 1.1, Math.sin(a) * c * v, e.rr(.9, 2.1), R * .2, R * e.rr(.32, .6), SOOT, 1.1, e.rr(.8, 1.35)); }
-    const dc = this.dust(x, z); for (let i = e.n(20 * s); i > 0; i--) { const a = e.r() * 6.283, v = R * e.rr(2.4, 4.6); e.puff(ST.dust, t, x + Math.cos(a) * .3, .15, z + Math.sin(a) * .3, Math.cos(a) * v, e.rr(.1, .8), Math.sin(a) * v, e.rr(1.2, 2.6), .2, e.rr(.5, 1), dc, .9); }
+    const s = clamp((ev.r || 5) / 5, .5, 2), R = 2.1 * s; this.h.kick(clamp(1.3 - dist * .035, .15, 1.2)); e.flash(1, x, 1.8, z, 150 * s, 16 + 6 * s, .34); e.glow(0, t, x, .8, z, 0, 0, 0, .14, R * 1.6, R * 2.6, 0, 0, HOT, 2.4, 0, 0, 0, 0, 0, true); e.glow(3, t, x, .7, z, 0, 0, 0, .09, R * 1.8, R * 2.2, 0, 0, HOT, 2.6, 0, 0, 0, 7, 0, true);
+    for (let i = e.n(26 * s); i > 0; i--) { const a = e.r() * 6.283, u = Math.pow(e.r(), .8), c = Math.sqrt(1 - u * u), v = R * e.rr(1.4, 4.4); e.puff(ST.fire, t + e.r() * .03, x, .35, z, Math.cos(a) * c * v, u * v * 1.1, Math.sin(a) * c * v, e.rr(.9, 2.1), R * .2, R * e.rr(.36, .66), SOOT, 1.1, e.rr(.8, 1.35)); }
+    const dc = this.dust(x, z); for (let i = e.n(20 * s); i > 0; i--) { const a = e.r() * 6.283, v = R * e.rr(2.4, 4.6); e.puff(ST.dust, t, x + Math.cos(a) * .3, .15, z + Math.sin(a) * .3, Math.cos(a) * v, e.rr(.1, .8), Math.sin(a) * v, e.rr(1.2, 2.6), .25, e.rr(.8, 1.5), dc, 1); }
     for (let i = e.n(12 * s); i > 0; i--) { const a = e.r() * 6.283, q = e.rr(.1, .7), v = e.rr(4, 9); e.puff(ST.jet, t, x, .1, z, Math.cos(a) * q * v, v * 1.6, Math.sin(a) * q * v, e.rr(.6, 1.2), .12, e.rr(.25, .5), dc, 1, 0, Math.cos(a) * q, 1, Math.sin(a) * q, 1.4); }
     for (let i = e.n(9 * s); i > 0; i--) e.puff(ind ? ST.indoor : ST.smoke, t + e.rr(.15, .7), x + e.rr(-.6, .6), e.rr(.5, 1.6), z + e.rr(-.6, .6), e.rr(-.4, .4), e.rr(.4, 1.3), e.rr(-.4, .4), e.rr(3, 5.5), .4, e.rr(1, 1.8), SOOT, 1.3); e.sparks(46 * s, t, x, .4, z, 0, .7, 0, 13, 1, 6);
     for (let i = e.n(22 * s); i > 0; i--) { const a = e.r() * 6.283, v = e.rr(2, 7.5); e.debris.chip.spawn(t, x, .3, z, Math.cos(a) * v, e.rr(1.5, 7), Math.sin(a) * v, e.rr(.04, .13), e.rr(.03, .07), e.rr(.03, .08), e.r() < .5 ? 0x3a3024 : 0x5c5a55, e.rr(.6, 1.1), e.r(), e.r(), e.r()); } e.marks.add(MK.scorch, T.scorch, x, .015, z, 0, 0, e.r() * 6.28, R * 1.3, t);

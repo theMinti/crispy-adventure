@@ -17,18 +17,18 @@ const BLOCK = 8, SKIRT = 70;
 
 /** Düz bloklar tek dörtgen; suya değen 8 m'lik bloklar 0.5 m ızgarayla dere yatağına oyulur; harita dışına etek. */
 function groundGeometry(w: World, m: GroundMaps): THREE.BufferGeometry {
-  const N = w.N, P: number[] = [], Nr: number[] = [], I: number[] = []; const quad = (x0: number, z0: number, x1: number, z1: number) => { const o = P.length / 3; P.push(x0, 0, z0, x1, 0, z0, x0, 0, z1, x1, 0, z1); for (let k = 0; k < 4; k++) Nr.push(0, 1, 0); I.push(o, o + 2, o + 1, o + 1, o + 2, o + 3); };
+  const N = w.N, P: number[] = [], Nr: number[] = [], I: number[] = []; const quad = (x0: number, z0: number, x1: number, z1: number, y = 0) => { const o = P.length / 3; P.push(x0, y, z0, x1, y, z0, x0, y, z1, x1, y, z1); for (let k = 0; k < 4; k++) Nr.push(0, 1, 0); I.push(o, o + 2, o + 1, o + 1, o + 2, o + 3); };
   const wet = (bx: number, bz: number) => { for (let z = Math.max(0, bz - 1); z < Math.min(N, bz + BLOCK + 1); z++) for (let x = Math.max(0, bx - 1); x < Math.min(N, bx + BLOCK + 1); x++) if (w.ground[z * N + x] === G.water) return true; return false; };
-  const n = m.n, D = (i: number, j: number) => { const a = Math.max(0, i - 1), b = Math.min(n - 1, i), c = Math.max(0, j - 1), d = Math.min(n - 1, j); return (m.waterD[c * n + a] + m.waterD[c * n + b] + m.waterD[d * n + a] + m.waterD[d * n + b]) / 4; }, Y = (i: number, j: number) => bedY(D(i, j)), e = 0.01;
+  const n = m.n, D = (i: number, j: number) => { const k = (v: number) => Math.min(n - 1, Math.max(0, v)), a = k(i - 1), b = k(i), c = k(j - 1), d = k(j); return (m.waterD[c * n + a] + m.waterD[c * n + b] + m.waterD[d * n + a] + m.waterD[d * n + b]) / 4; }, Y = (i: number, j: number) => bedY(D(i, j)), e = 0.01;
   for (let bz = 0; bz < N; bz += BLOCK) for (let bx = 0; bx < N; bx += BLOCK) {
     if (!m.hasWater || !wet(bx, bz)) { quad(bx - e, bz - e, Math.min(N, bx + BLOCK) + e, Math.min(N, bz + BLOCK) + e); continue; }
     const S = BLOCK * 2, o = P.length / 3; for (let j = 0; j <= S; j++) for (let i = 0; i <= S; i++) { const X = Math.min(n, bx * 2 + i), Z = Math.min(n, bz * 2 + j); P.push(X / 2, Y(X, Z), Z / 2); const nx = Y(X - 1, Z) - Y(X + 1, Z), nz = Y(X, Z - 1) - Y(X, Z + 1), l = Math.hypot(nx, 1, nz); Nr.push(nx / l, 1 / l, nz / l); }
     for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) { const a = o + j * (S + 1) + i, b = a + 1, c = a + S + 1, d = c + 1; I.push(a, c, b, b, c, d); }
   }
   // etek: kenar yüksekliğini (dere yatağı dahil) dışarı uzatır
-  const T = N + SKIRT, strip = (f: (k: number, out: boolean) => [number, number, number], flip: boolean) => { const o = P.length / 3; for (let k = 0; k <= n; k++) for (const s of [false, true]) { P.push(...f(k, s)); Nr.push(0, 1, 0); } for (let k = 0; k < n; k++) { const a = o + k * 2, b = a + 1, c = a + 2, d = a + 3; if (flip) I.push(a, b, c, b, d, c); else I.push(a, c, b, b, c, d); } };
+  const T = N + SKIRT, strip = (f: (k: number, out: boolean) => [number, number, number], flip: boolean) => { const o = P.length / 3; for (let k = 0; k <= n; k++) for (const s of [false, true]) { P.push(...f(k, s)); Nr.push(0, 1, 0); } for (let k = 0; k < n; k++) { const a = o + k * 2, b = a + 1, c = a + 2, d = a + 3; if (flip) I.push(a, c, b, b, c, d); else I.push(a, b, c, b, d, c); } };
   const H = (i: number, j: number) => (m.hasWater ? Y(i, j) : 0); strip((k, s) => [k / 2, H(k, 0), s ? -SKIRT : 0], true); strip((k, s) => [k / 2, H(k, n), s ? T : N], false); strip((k, s) => [s ? -SKIRT : 0, H(0, k), k / 2], false); strip((k, s) => [s ? T : N, H(n, k), k / 2], true);
-  quad(-SKIRT, -SKIRT, 0, 0); quad(N, -SKIRT, T, 0); quad(-SKIRT, N, 0, T); quad(N, N, T, T);
+  quad(-SKIRT, -SKIRT, 0, 0, H(0, 0)); quad(N, -SKIRT, T, 0, H(n, 0)); quad(-SKIRT, N, 0, T, H(0, n)); quad(N, N, T, T, H(n, n));
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(Nr, 3)); g.setIndex(I); g.computeBoundingSphere(); return g;
 }
 

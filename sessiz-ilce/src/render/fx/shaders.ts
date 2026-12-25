@@ -173,7 +173,7 @@ void main(){
     wp = aA.xyz + R * q.x * aB.x + upv * y * h + vec3(lean.x, 0., lean.y) * y1 * y1 * h; vP = vec2(q.x, y);
   }
   vY = wp.y; gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.);
-  vec4 o = projectionMatrix * viewMatrix * vec4(wp + normalize(cameraPosition - aA.xyz) * (aB.x * .5 + .08), 1.); gl_Position.z = o.z / o.w * gl_Position.w;
+  vec4 o = projectionMatrix * viewMatrix * vec4(wp + normalize(cameraPosition - aA.xyz) * (aB.x * .5 + .08 + aC.z), 1.); gl_Position.z = o.z / o.w * gl_Position.w;
 }`;
 export const FLAME_FRAG = /* glsl */`
 uniform sampler2D uNoise; uniform float uT, uPx, uNight; varying vec2 vP; varying float vY; flat varying vec4 vI; flat varying float vW;
