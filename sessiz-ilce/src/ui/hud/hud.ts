@@ -37,7 +37,7 @@ export class Hud {
     this.words();
   }
   // ---- dış arayüz ----
-  setVisible(b: boolean): void { this.visible = b; this.el.hidden = !b; if (!b) this.context.close(); }
+  setVisible(b: boolean): void { this.a3 = this.a10 = 9; this.visible = b; this.el.hidden = !b; if (!b) this.context.close(); }
   setCursor(x: number, y: number): void { this.cursor.set(x, y); }
   /** Kamera azimutu (kamera = odak + (cos, sin)·uzaklık) ve 1 m'nin piksel karşılığı: hasar yönü, kroki yönü ve nişan açıklığı buna göre. */
   setView(camYaw: number, pxPerMeter?: number): void { this.cursor.yaw = this.noise.yaw = camYaw; if (pxPerMeter) this.cursor.ppm = pxPerMeter; }

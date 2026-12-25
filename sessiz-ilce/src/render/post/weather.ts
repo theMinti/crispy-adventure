@@ -18,7 +18,7 @@ export class Weather implements RenderModule {
     // parçalı bulutta gölge belirgin; tam kapalıda düz ışık (gölge deseni silinir)
     const cl = s.cloud; env.uCloud.value.set(.012, .014, .22 + .56 * cl, .40 * smooth(.04, .3, cl) * (1 - .8 * smooth(.62, .95, cl)));
     const n = c(env.uNight.value), sky = env.uSkyColor.value, sun = env.uSunColor.value, b = 1 - .80 * n; env.uHazeColor.value.setRGB((sky.r * .72 + sun.r * .20) * b, (sky.g * .74 + sun.g * .20) * b, (sky.b * .76 + sun.b * .20) * b);
-    env.uHaze.value.set(.0012 + .0075 * s.fog + .0035 * s.rain + .0060 * s.snow, .10);
+    env.uHaze.value.set(.0004 + .0075 * s.fog + .0035 * s.rain + .0060 * s.snow, .10);
     this.field?.update(ctx, s.rain, s.snow);
   }
   dispose(): void { this.field?.dispose(); this.field = null; }

@@ -8,7 +8,7 @@ import { K, PI, TAU, arm, cl, cos, fr, foot, gait, liftGround, mix, n1, reach, r
 export interface ZStyle { drag: number /*-1 sol, +1 sağ ayak sürür, 0..*/; dragK: number; lean: number; roll: number; hroll: number; hpt: number; hyw: number; af: [number, number]; ao: [number, number]; ae: [number, number]; reachK: [number, number]; twist: number; tw: number; jaw: number; wide: number; death: number; mir: number; k: number }
 export function zStyle(seed: number, kind: ZKind): ZStyle {
   const h = (i: number) => hash(seed, i, 7), sg = (i: number) => h(i) < 0.5 ? -1 : 1, sh = kind === 'shambler', br = kind === 'brute', sc = kind === 'screamer', sp = kind === 'sprinter', up = h(9) < 0.3 ? 1 : 0;
-  return { drag: sg(1), dragK: sp || br ? 0.1 : sh ? 0.75 + 0.25 * h(2) : 0.25 + 0.6 * h(2), lean: sp ? 0.34 : br ? 0.2 : sc ? 0.02 : 0.08 + 0.22 * h(3), roll: (sh ? 0.2 : 0.1) * (h(4) * 2 - 1), hroll: sc ? 0.12 * sg(5) : sg(5) * (0.12 + 0.42 * h(6)), hpt: sc ? 0.25 : sp ? 0.32 : -0.38 * h(7) + 0.05, hyw: 0.35 * (h(8) * 2 - 1),
+  return { drag: sg(1), dragK: sp || br ? 0.1 : sh ? 0.75 + 0.25 * h(2) : 0.25 + 0.6 * h(2), lean: sp ? 0.2 : br ? 0.2 : sc ? 0.02 : 0.08 + 0.22 * h(3), roll: (sh ? 0.2 : 0.1) * (h(4) * 2 - 1), hroll: sc ? 0.12 * sg(5) : sg(5) * (0.12 + 0.42 * h(6)), hpt: sc ? 0.25 : sp ? 0.32 : -0.38 * h(7) + 0.05, hyw: 0.35 * (h(8) * 2 - 1),
     af: [0.1 + (up ? 0.95 * h(10) : 0.25 * h(10)), 0.08 + 0.3 * h(11)], ao: [0.08 + 0.2 * h(12), 0.08 + 0.18 * h(13)], ae: [0.2 + 0.9 * h(14), 0.15 + 0.6 * h(15)], reachK: [0.75 + 0.35 * h(16), h(17) < 0.35 ? 0.25 : 0.7 + 0.35 * h(17)], twist: 0.3 * (h(18) * 2 - 1), tw: 0.5 + h(19), jaw: sc ? 0.5 : 0.08 + 0.2 * h(20), wide: br ? 0.06 : 0.025 * h(21), death: Math.floor(h(22) * 4), mir: sg(23), k: h(24) };
 }
 export const Z = { state: 'idle' as ZState, kind: 'walker' as ZKind, st: null as unknown as ZStyle, t: 0 /*durum süresi, sn*/, actT: 0, act: false, climb: false, ph: 0, v: 0, mv: 0, time: 0, seed: 0, hit: 9, hx: 0, hz: 0, scream: 9, legs: true, gore: 0, y: 0, food: 0.6 };
@@ -41,7 +41,7 @@ export function evalZombie(): void {
       walkLegs(0); const w = Z.state === 'idle' ? 1 : 0.4, sx = n1(T * 0.42 * z.tw, z.k * 3), sz = n1(T * 0.36 * z.tw, z.k * 8); s.px += 0.03 * sx * w; s.pz += 0.035 * sz * w; s.prl += 0.05 * sz * w; torsoLean(z.lean + 0.06 * sx * w); const inv = Z.state === 'investigate' ? 0.55 : 0; head(inv); stagger(hitK); solveBody(); if (k === 'screamer') { dangle(1); dangle(-1); } else if (inv && z.k > 0.4) reachArms(0.45); else { dangle(1); dangle(-1); } screamPose(); return;
     }
     case 'chase': {
-      const run = k === 'sprinter' ? ss(1.6, 3.2, Z.v) : ss(2.4, 3.4, Z.v) * 0.8; walkLegs(run); torsoLean(z.lean * 1.25 + 0.1 + 0.2 * run); head(1); stagger(hitK); solveBody();
+      const run = k === 'sprinter' ? ss(1.6, 3.2, Z.v) : ss(2.4, 3.4, Z.v) * 0.8; walkLegs(run); torsoLean(z.lean * 1.25 + 0.1 + 0.12 * run); head(1); stagger(hitK); solveBody();
       if (run > 0.4) for (const sd of [1, -1]) { const f = -cos(TAU * Z.ph + (sd > 0 ? 0 : PI)), i = sd * z.mir > 0 ? 0 : 1, n = n1(T * 3, i); if (i && z.k > 0.45) { arm(sd, 1.9 + 0.15 * n, 0.05, -0.2, 0.4 + 0.2 * n); } else arm(sd, -0.25 + f * 0.85 + 0.15 * n, 0.35 + 0.15 * n, -0.2, 0.75 + 0.35 * f); wrist(sd, 0.1, 0, 0.2, 0.5 + 0.3 * n); }
       else if (k === 'brute') for (const sd of [1, -1]) { const f = -cos(TAU * Z.ph + (sd > 0 ? 0 : PI)) * Z.mv; arm(sd, 0.45 + f * 0.4, 0.38, -0.3, 0.75 + 0.2 * f); wrist(sd, 0.3, 0, 0.2, 1.0); } else reachArms(k === 'screamer' ? 0.35 : 0.95); screamPose(); return;
     }

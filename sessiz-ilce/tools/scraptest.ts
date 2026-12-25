@@ -1,0 +1,5 @@
+// Başlangıç evindeki bütün etkileşimleri sırayla dener: donma/hata yakalar.
+import { generateWorld } from '../src/world'; import { defaults } from '../src/data/sandbox'; import { Sim, interacts } from '../src/sim/sim';
+const o = { ...defaults(), kit: 3 } as any, mkS = () => Sim.start(generateWorld(7, o), { seed: 7, name: '', look: {} as any, occ: 'gunsmith', traits: [], spawn: 0, opts: o });
+const L = interacts(mkS()); const flat = L.flatMap(i => [i, ...(i.more ?? [])]); console.log(flat.length, 'etkileşim'); let k = 0; const only = process.argv[2];
+for (const it of flat) { if (only !== undefined && k !== +only) { k++; continue; } const s = mkS(); s.zombies.length = 0; const l = interacts(s).flatMap(i => [i, ...(i.more ?? [])])[k] as any; process.stdout.write(`${k} ${l.id} ${l.label[0]} … `); if (l.id) s.cmd({ t: 'interact', it: l }); else s.cmd(l.cmd); let ms = 0; for (let i = 0; i < 500; i++) { const t = performance.now(); s.tick(); ms = Math.max(ms, performance.now() - t); } console.log('tamam', ms.toFixed(1), 'ms', s.events.length); k++; }

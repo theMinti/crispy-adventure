@@ -78,8 +78,8 @@ export class Torch {
     const front = occ.ray(x, z, cx, cz, 1.2), off = Math.min(0.62, front - 0.12), h = this.hand?.y ?? (P.crouch ? 1.0 : 1.42), A = this.lamp.set(this.hand?.x ?? x + cx * off, h, this.hand?.z ?? z + cz * off);
     this.range = def ? def.r * 1.35 : LEN; const D = this.cu.uD.value as THREE.Vector3; this.pit = lerp(-0.34, -0.155, smooth(2, 9, this.hitDist)) + pt; D.set(cx * Math.cos(this.pit), Math.sin(this.pit), cz * Math.cos(this.pit));
     // Spot: kapalıyken şiddet 0 ve gölge haritası güncellenmez; sahneden çıkmaz (gölgelendirici yeniden derlenmesin)
-    const s = this.spot; s.position.copy(A); s.target.position.copy(A).addScaledVector(D, 8); s.target.updateMatrixWorld(); s.color.copy(this.col); s.intensity = 62 * k * lerp(0.55, 1, night); s.distance = this.range * 1.5; s.shadow.autoUpdate = this.on > 0;
-    const vol = k * (0.05 + 0.5 * W.fog + 0.16 * W.rain + 0.1 * W.snow) * lerp(0.12, 1, night); this.cone.visible = vol > 0.004;
+    const s = this.spot; s.position.copy(A); s.target.position.copy(A).addScaledVector(D, 8); s.target.updateMatrixWorld(); s.color.copy(this.col); s.intensity = 150 * k * lerp(0.55, 1, night); s.distance = this.range * 1.5; s.shadow.autoUpdate = this.on > 0;
+    const vol = k * (0.11 + 0.5 * W.fog + 0.16 * W.rain + 0.1 * W.snow) * lerp(0.12, 1, night); this.cone.visible = vol > 0.004;
     const H = this.cu.uHit.value as number[], hy = (n: number) => { const a = yw + Math.atan((n / (HITS - 1) * 2 - 1) * Math.tan(ANG)); return occ.ray(A.x, A.z, Math.cos(a), Math.sin(a), LEN) * Math.cos(a - yw); };
     if (this.on > 0) { for (let i = 0; i < HITS; i++) H[i] = hy(i); this.hitDist = H[(HITS - 1) / 2]; }
     if (this.cone.visible) { (this.cu.uA.value as THREE.Vector3).copy(A); this.cu.uAmt.value = vol * 1.6; this.cone.position.copy(A); this.cone.rotation.set(0, -yw, this.pit, 'YXZ'); }

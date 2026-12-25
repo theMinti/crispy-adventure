@@ -16,7 +16,7 @@ float siCloud(vec3 p){
 }
 float siVis(vec3 p){ vec2 u = (p.xz - uVisRect.xy) / uVisRect.z; vec2 e = step(vec2(0.), u) * step(u, vec2(1.)); return mix(1., texture2D(uVis, u).r * e.x * e.y, uVisRect.w); }
 /* görülmeyen yer: soğuk, soluk, koyu; ama okunur */
-vec3 siFow(vec3 c, vec3 p){ float l = dot(c, vec3(.299, .587, .114)); vec3 h = mix(vec3(l), c, .4) * vec3(.36, .4, .47); return mix(h, c, siVis(p)); }
+vec3 siFow(vec3 c, vec3 p){ float l = dot(c, vec3(.299, .587, .114)); vec3 h = mix(vec3(l), c, .62) * vec3(.5, .54, .61); return mix(h, c, siVis(p)); }
 vec3 siHaze(vec3 c, vec3 p, vec3 cam){ float d = 1. - exp(-uHaze.x * max(0., distance(p, cam) - 20.)); d *= exp(-max(p.y, 0.) * uHaze.y); return mix(c, uHazeColor, clamp(d, 0., .9)); }
 /* Kamera kesiti: oyuncu ile kamera arasındaki, y0'dan yüksek parçalar için 0 (kalsın)..1 (at). Bayer benzeri eşikle at: if(siCut(p,1.1) > siDither(gl_FragCoord.xy)) discard; */
 float siCut(vec3 p, float y0){ vec2 d = p.xz - uPlayer.xz; float t = dot(d, uCut.xy), s = abs(dot(d, vec2(-uCut.y, uCut.x))); float up = max(p.y - 1., 0.); float w = uCut.z;

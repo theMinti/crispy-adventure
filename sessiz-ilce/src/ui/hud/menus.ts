@@ -96,7 +96,7 @@ export class Menus {
 
   // ---- künye ----
   private credits(): Node[] {
-    const T = (a: string, b: string) => this.t(a, b), body: Kid[] = [h('p', { class: 'hud-lead' }, T('Ticari olmayan bir demo. Kod, modeller, sesler ve arayüz Claude Opus 5.6 ile yapıldı. Aşağıdakiler başkalarının emeğidir.', 'A non-commercial demo. Code, models, sound and interface were made with Claude Opus 5.6. The work below belongs to others.')),
+    const T = (a: string, b: string) => this.t(a, b), body: Kid[] = [h('p', { class: 'hud-lead' }, T('Ticari olmayan bir demo. Kod, modeller, sesler ve arayüz Claude ile yapıldı. Aşağıdakiler başkalarının emeğidir.', 'A non-commercial demo. Code, models, sound and interface were made with Claude. The work below belongs to others.'), ' ', h('a', { href: 'licenses/third-party.txt', target: '_blank', rel: 'noopener' }, T('Lisans metinleri', 'Licence texts'))),
       h('h3', null, T('Altyapı', 'Foundations')), table([['three.js', 'https://threejs.org', 'three.js authors', 'MIT', ''], ['N8AO', 'https://github.com/N8python/n8ao', 'N8python', 'CC0', ''], ['postprocessing', 'https://github.com/pmndrs/postprocessing', 'Raoul van Rüschen', 'Zlib', ''], ['Archivo Narrow, Archivo Black', 'https://fonts.google.com/?query=Archivo', 'Omnibus-Type', 'OFL 1.1', ''], ['Courier Prime', 'https://fonts.google.com/specimen/Courier+Prime', 'Alan Dague-Greene', 'OFL 1.1', '']], T)];
     for (const path of Object.keys(CREDITS).sort()) { const id = path.split('/').pop()!.replace('.md', ''), rows = parseTable(CREDITS[path]); if (rows.length) body.push(h('h3', null, CREDIT_N[id] ? L(this.api, CREDIT_N[id]) : id), table(rows, T)); }
     return [this.sheet(T('Künye', 'Credits'), 'hud-credits', body)];

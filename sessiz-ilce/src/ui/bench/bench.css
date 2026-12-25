@@ -1,5 +1,5 @@
 /* Silah tezgâhı. Panel: karbon kopya form; seçim: Dymo; sahne ortada, tam genişlik. */
-.bn{position:absolute;inset:0;overflow:hidden;background:#0a0c0a;font-size:calc(14*var(--u));user-select:none;outline:0;--pw:calc(268*var(--u));--ic:calc(38*var(--u))}
+.bn{pointer-events:auto;position:absolute;inset:0;overflow:hidden;background:#0a0c0a;font-size:calc(14*var(--u));user-select:none;outline:0;--pw:calc(268*var(--u));--ic:calc(38*var(--u))}
 .bn *{margin:0}
 .bn b{font-weight:700}.bn i{font-style:normal}
 .bn [hidden]{display:none!important}
