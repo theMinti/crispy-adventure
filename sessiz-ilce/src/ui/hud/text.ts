@@ -24,6 +24,16 @@ export const MOOD_T: Record<MoodId, { n: [T2, T2, T2, T2]; d: T2; good?: boolean
 };
 export const MODE_N: Record<string, T2> = { semi: ['Yarı otomatik', 'Semi-auto'], auto: ['Tam otomatik', 'Full auto'], burst: ['Üçlü atış', 'Three-round burst'], bolt: ['Sürgülü', 'Bolt action'], pump: ['Pompalı', 'Pump action'] };
 /** Yardım ekranı (tuşları oyun döngüsü bağlar; değişirse burası güncellenir). */
+import { touch } from '../../core/touch';
+type KeyG = { g: T2; rows: [string[] | [T2], T2][] };
+/** Dokunmatik kumanda tablosu */
+const TOUCH_KEYS: KeyG[] = [
+  { g: ['Sol başparmak', 'Left thumb'], rows: [[[['Sürükle', 'Drag']], ['Yürü', 'Walk']], [[['Dışına it', 'Push past the rim']], ['Koş (gürültülü)', 'Run (loud)']], [[['Çömel', 'Crouch']], ['Sessiz yürü', 'Move quietly']]] },
+  { g: ['Sağ başparmak', 'Right thumb'], rows: [[[['Dokun', 'Tap']], ['En yakına vur, ateş et', 'Hit or shoot the nearest']], [[['Sürükle', 'Drag']], ['Nişan al', 'Aim']], [[['Kenara it', 'Push to the rim']], ['Nişanlıyken ateş et', 'Fire while aiming']], [[['İt', 'Shove']], ['Üstündekini uzaklaştır', 'Push them off you']], [[['Silah kartı', 'Weapon card']], ['Atış kipini değiştir', 'Change fire mode']]] },
+  { g: ['Çevre', 'Surroundings'], rows: [[[['Kırmızı düğme', 'Red button']], ['En yakınla etkileş', 'Use what is nearest']], [[['Eşyaya, kapıya dokun', 'Tap an object or door']], ['Tüm seçenekler', 'All options']], [[['İki parmak', 'Two fingers']], ['Yakınlaş, kamerayı çevir', 'Zoom, turn the camera']]] },
+  { g: ['Üst köşeler', 'Top corners'], rows: [[[['Çanta', 'Bag']], ['Envanter, üretim, sağlık, inşa, harita, tezgâh', 'Inventory, crafting, health, build, map, bench']], [[['Saat', 'Clock']], ['Zamanı hızlandır', 'Speed up time']], [[['Menü', 'Menu']], ['Duraklat, kaydet, ayarlar', 'Pause, save, settings']]] },
+];
+export const keyTable = (): KeyG[] => touch.on ? TOUCH_KEYS : KEYS;
 export const KEYS: { g: T2; rows: [string[] | [T2], T2][] }[] = [
   { g: ['Hareket', 'Movement'], rows: [[['W', 'A', 'S', 'D'], ['Yürü', 'Walk']], [['Shift'], ['Koş (gürültülü)', 'Run (loud)']], [['C'], ['Çömel, sessiz yürü', 'Crouch, move quietly']], [['Q', 'Z'], ['Kamerayı çevir', 'Turn the camera']], [[['Tekerlek', 'Wheel']], ['Yakınlaş, uzaklaş', 'Zoom']]] },
   { g: ['Dövüş', 'Combat'], rows: [[[['Sağ tık, basılı', 'Hold right click']], ['Nişan al', 'Aim']], [[['Sol tık', 'Left click']], ['Vur, ateş et', 'Swing, fire']], [[['Boşluk', 'Space']], ['İt', 'Shove']], [['R'], ['Doldur, tutukluğu gider', 'Reload, clear a jam']], [['X'], ['Atış kipini değiştir', 'Change fire mode']], [['1', '8'], ['Hızlı erişim', 'Quick slots']]] },

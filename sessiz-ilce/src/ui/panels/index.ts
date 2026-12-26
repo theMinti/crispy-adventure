@@ -21,7 +21,7 @@ const TABS: [PanelKey, T2, string][] = [['inv', ['Envanter', 'Inventory'], 'I'],
 const EVERY = .12; // sn, imza denetimi aralığı
 
 export class Panels {
-  current: PanelKey | null = null; onBench?: (uid: number) => void;
+  current: PanelKey | null = null; onBench?: (uid?: number) => void;
   private el: HTMLElement; private tabs = h('nav.pn-tabs', { role: 'tablist', hidden: true }); private stage = h('div.pn-stage'); private views: Record<PanelKey, View & { relabel?(): void }>; private ctx: Ctx; private lang: 0 | 1; private t = 0; private last = NaN;
   constructor(root: HTMLElement, private api: GameApi) {
     const layer = h('div.pn-layer'); this.el = h('div.pn.si', null, this.tabs, this.stage, layer); root.append(this.el); this.lang = api.lang; const self = this;
@@ -37,7 +37,7 @@ export class Panels {
     this.el.addEventListener('keydown', e => { if (field(e)) { if (e.key === 'Escape') (e.target as HTMLElement).blur(); else if (e.key !== 'Tab') { /* yazı */ } e.stopPropagation(); return; } if (e.key === ' ') e.preventDefault(); }); this.el.addEventListener('keyup', e => { if (field(e)) e.stopPropagation(); else if (e.key === ' ') e.preventDefault(); });
   }
   private scale(): void { applyScale(this.el, this.api.settings.uiScale || 1); this.t = 0; }
-  private relabel(): void { const L = this.ctx.L; fill(this.tabs, TABS.map(([k, n, key]) => h('button', { role: 'tab', 'data-k': k, 'aria-selected': String(k === this.current), class: k === this.current ? 'on' : '', onclick: () => this.open(k) }, L(n), h('kbd', null, key))), h('button.x', { onclick: () => this.close(), 'aria-label': L(['Kapat', 'Close']), title: L(['Kapat', 'Close']) }, '×', h('kbd', null, 'Esc'))); for (const k in this.views) this.views[k as PanelKey].relabel?.(); this.last = NaN; }
+  private relabel(): void { const L = this.ctx.L; fill(this.tabs, TABS.map(([k, n, key]) => h('button', { role: 'tab', 'data-k': k, 'aria-selected': String(k === this.current), class: k === this.current ? 'on' : '', onclick: () => this.open(k) }, L(n), h('kbd', null, key))), h('button.bench', { onclick: () => { this.close(); this.onBench?.(); } }, L(['Tezgâh', 'Bench'])), h('button.x', { onclick: () => this.close(), 'aria-label': L(['Kapat', 'Close']), title: L(['Kapat', 'Close']) }, '×', h('kbd', null, 'Esc'))); for (const k in this.views) this.views[k as PanelKey].relabel?.(); this.last = NaN; }
 
   toggle(k: PanelKey): void { if (this.current === k) this.close(); else this.open(k); }
   open(k: PanelKey): void {

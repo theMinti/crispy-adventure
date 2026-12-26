@@ -1,6 +1,6 @@
 // Yardım: tuşlar (ortak tablo hud/text) ve kısa hayatta kalma notları.
 import type { T2 } from '../../core/types';
-import { KEYS } from '../hud/text';
+import { keyTable } from '../hud/text'; import { touch } from '../../core/touch';
 import { fill, h, head, type Ctx, type View } from './util';
 const NOTES: [T2, T2][] = [
   [['Ses', 'Sound'], ['Koşmak, cam kırmak ve ateş etmek ölüleri çeker. Pencereden bakıp kapıyı yavaş aç; susturucusuz tek atış bütün sokağı uyandırır.', 'Running, breaking glass and shooting draw the dead. Look through the window, open doors slowly; one unsuppressed shot wakes the street.']],
@@ -13,11 +13,11 @@ const NOTES: [T2, T2][] = [
 export class HelpView implements View {
   els: HTMLElement[]; private box = h('div.pn-help'); private hd = h('div');
   constructor(private ctx: Ctx) { this.els = [h('section.pn-panel.pn-l.pn-wide.paper', null, this.hd, this.box)]; }
-  sig(): number { return this.ctx.lang; }
+  sig(): number { return this.ctx.lang + (touch.on ? 2 : 0); }
   render(): void {
     const L = this.ctx.L; fill(this.hd, head(L(['Yardım', 'Help']), L(['Paneller açıkken oyun durmaz', 'The game keeps running while panels are open'])));
-    fill(this.box, h('div.pn-keyg', null, KEYS.map(g => h('div', null, h('h4', null, L(g.g)), h('dl', null, g.rows.map(([k, t]) => h('div', null, h('dt', null, (k as (string | T2)[]).map(x => h('kbd', null, typeof x === 'string' ? x : L(x)))), h('dd', null, L(t)))))))),
-      h('h4', null, L(['Envanterde', 'In the inventory'])), h('p.pn-hp', null, L(['Çift tık karşıya aktarır, Shift+tık aynı türün hepsini, Ctrl+tık yarısını. Sağ tık seçenekleri açar. Panel dışına sürüklenen eşya yere düşer. Ok tuşları ve Enter ile de gezilir.', 'Double-click moves an item across, Shift+click moves all of that kind, Ctrl+click half. Right-click for options. Dragging outside the panels drops it. Arrow keys and Enter work too.'])),
+    fill(this.box, h('div.pn-keyg', null, keyTable().map(g => h('div', null, h('h4', null, L(g.g)), h('dl', null, g.rows.map(([k, t]) => h('div', null, h('dt', null, (k as (string | T2)[]).map(x => h('kbd', null, typeof x === 'string' ? x : L(x)))), h('dd', null, L(t)))))))),
+      h('h4', null, L(['Envanterde', 'In the inventory'])), h('p.pn-hp', null, L(touch.on ? ['Satırdaki oka dokun: eşya karşıya geçer. Eşyaya dokun: bilgisi ve seçenekleri açılır. Basılı tut: sürüklersin; panel dışına bırakılan yere düşer.', 'Tap the arrow on a row to move the item across. Tap an item for its details and options. Hold to drag; dropped outside the panels, it lands on the ground.'] : ['Çift tık karşıya aktarır, Shift+tık aynı türün hepsini, Ctrl+tık yarısını. Sağ tık seçenekleri açar. Panel dışına sürüklenen eşya yere düşer. Ok tuşları ve Enter ile de gezilir.', 'Double-click moves an item across, Shift+click moves all of that kind, Ctrl+click half. Right-click for options. Dragging outside the panels drops it. Arrow keys and Enter work too.'])),
       h('h4', null, L(['Hayatta kalma notları', 'Survival notes'])), h('dl.pn-notesl', null, NOTES.map(([a, b]) => h('div', null, h('dt', null, L(a)), h('dd', null, L(b))))));
   }
 }

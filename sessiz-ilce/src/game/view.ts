@@ -1,9 +1,9 @@
 // Çizim: renderer, kamera, modüller, son işlem.
-import * as THREE from 'three';
+import { touch } from '../core/touch'; import * as THREE from 'three';
 import type { SimEvent, SimView } from '../core/types'; import { angDiff, clamp, lerp } from '../core/math';
 import { env, type FrameCtx, type Quality, type RenderModule } from '../render/shared/env';
 import { Terrain } from '../render/terrain'; import { Buildings } from '../render/buildings'; import { Interior } from '../render/interior'; import { Street } from '../render/street'; import { Foliage } from '../render/foliage'; import { Characters, muzzleWorld } from '../render/characters'; import { Items } from '../render/weapons'; import { Fx } from '../render/fx'; import { Light } from '../render/light'; import { Post, Weather } from '../render/post';
-const DPR: Record<Quality, [number, number]> = { low: [.75, .75], medium: [1, 1], high: [1, 1.5], ultra: [1, 2] };
+const DPR: Record<Quality, [number, number]> = { low: [.75, .75], medium: [1, 1], high: [1, 1.5], ultra: [1, 2] }, DPRT: Record<Quality, [number, number]> = { low: [1, 1], medium: [1, 1.5], high: [1, 2], ultra: [1, 2.5] }; // telefonda ekran küçük, piksel sık
 interface Slot { n: string; m: RenderModule; err: number }
 export class View {
   readonly renderer: THREE.WebGLRenderer; readonly cam = new THREE.PerspectiveCamera(28, 1, 1, 320);
@@ -22,8 +22,8 @@ export class View {
     if (this.fx) { (this.fx as { muzzleOverride?: unknown }).muzzleOverride = muzzleWorld; } this.post = new Post(this.renderer, this.scene, this.cam); this.setQuality(this.q); this.fx?.prewarm?.(this.renderer); this.light?.snap(); (this.mods.find(m => m.n === 'weather')?.m as Weather | undefined)?.snap(); this.post.snap(); this.light && (this.light.fow = !this.demo); this.snap = true; this.quarter = 0; this.yaw = Math.PI / 4; say('Sokaklar boşalıyor', 'The streets empty out', 1); await new Promise(r => setTimeout(r)); this.ready = true;
   }
   setQuality(q: Quality): void { this.q = q; this.ctx.quality = q; this.scale = 1; for (const s of this.mods) try { s.m.setQuality?.(q); } catch (e) { console.warn(s.n, e); } this.post?.setQuality(q); this.resize(); }
-  resize(): void { const [lo, hi] = DPR[this.q], r = clamp(devicePixelRatio, lo, hi) * this.scale; this.renderer.setPixelRatio(this.q === 'low' ? .75 * this.scale : r); this.renderer.setSize(innerWidth, innerHeight, false); this.cam.aspect = innerWidth / innerHeight; this.cam.updateProjectionMatrix(); this.post?.setSize(innerWidth, innerHeight); }
-  rotate(d: number): void { this.quarter += d; } zoom(d: number): void { this.distT = clamp(this.distT * (1 + d * .1), 17, 56); }
+  resize(): void { const [lo, hi] = (touch.on ? DPRT : DPR)[this.q]; this.renderer.setPixelRatio(clamp(devicePixelRatio, lo, hi) * this.scale); this.renderer.setSize(innerWidth, innerHeight, false); this.cam.aspect = innerWidth / innerHeight; this.cam.updateProjectionMatrix(); this.post?.setSize(innerWidth, innerHeight); }
+  rotate(d: number): void { this.quarter += d; } zoom(d: number): void { this.zoomBy(1 + d * .1); } zoomBy(k: number): void { this.distT = clamp(this.distT * k, touch.on ? 12 : 17, 56); }
   get timeScale(): number { return this.demo ? 1 : this.post?.timeScale ?? 1; } grain(v: number): void { this.post?.setSettings({ grain: v }); }
   event(e: SimEvent): void { this.post?.onEvent(e, this.ctx); for (const s of this.mods) if (s.m.onEvent) try { s.m.onEvent(e, this.ctx); } catch (x) { this.fail(s, x); } }
   private fail(s: Slot, e: unknown): void { if (s.err++ < 3) console.error('modül hatası:', s.n, e); }
@@ -37,6 +37,6 @@ export class View {
     env.uTime.value = c.time; env.uPlayer.value.set(c.plx, 0, c.plz); env.uCut.value.set(Math.cos(this.yaw), Math.sin(this.yaw), 3.2, 1); env.uInBld.value = p.inBld; if (this.fx) (this.fx as { gore?: number }).gore = this.gore;
     const wasDead = p.dead; if (this.demo) { p.dead = false; for (const z of c.sim.zombies) z.seen = 1; } for (const s of this.mods) if (s.err < 60) try { s.m.update(c); } catch (e) { this.fail(s, e); } if (this.demo) { const b = (this.mods.find(m => m.n === 'characters')?.m as unknown as { body?: THREE.Object3D } | undefined)?.body; if (b) b.visible = false; } if (draw && this.post) { this.renderer.info.reset(); this.post.render(c); } p.dead = wasDead; this.adapt(dt);
   }
-  /** Kare süresi uzarsa çözünürlüğü kademeli düşür */ private adapt(dt: number): void { if (document.hidden || dt > .2) return; if (dt > .03) { this.slowT += dt; this.fastT = 0; } else { this.slowT = Math.max(0, this.slowT - dt * .7); if (dt < .0175) this.fastT += dt; } if (this.slowT > 2.5 && this.scale > .55) { this.scale = Math.max(.55, this.scale - .12); this.slowT = 0; this.resize(); } else if (this.fastT > 20 && this.scale < 1) { this.scale = Math.min(1, this.scale + .08); this.fastT = 0; this.resize(); } }
+  /** Kare süresi uzarsa çözünürlüğü kademeli düşür */ private adapt(dt: number): void { if (document.hidden || dt > .2) return; if (dt > (touch.on ? .038 : .03)) { this.slowT += dt; this.fastT = 0; } else { this.slowT = Math.max(0, this.slowT - dt * .7); if (dt < .0175) this.fastT += dt; } if (this.slowT > 2.5 && this.scale > .55) { this.scale = Math.max(.55, this.scale - .12); this.slowT = 0; this.resize(); } else if (this.slowT > 4 && touch.on && this.q !== 'low') { this.slowT = 0; this.setQuality('low'); } else if (this.fastT > 20 && this.scale < 1) { this.scale = Math.min(1, this.scale + .08); this.fastT = 0; this.resize(); } }
 }
 export const times: Record<string, number> = {};

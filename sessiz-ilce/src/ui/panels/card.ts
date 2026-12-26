@@ -62,7 +62,7 @@ export function card(ctx: Ctx, it: ItemInst): HTMLElement {
     const g = it.gun!, s = gunStat(g), o = isGun(p.right) && p.right.uid !== it.uid ? gunStat(p.right.gun) : null; if (o) cmp = p.right;
     rows.push([['Kalibre', 'Calibre'], CALS[s.cal].n[l]], [['Dolu', 'Loaded'], `${g.rounds}${g.chambered ? '+1' : ''} / ${s.cap}`], [['Atış', 'Fire'], s.modes.map(m => L(MODE_N[m] ?? [m, m])).join(', ')]);
     for (const [n, f, dir, dp, u] of GUN_ROWS) { const v = f(s); rows.push([n, (n[1] === 'Damage' && s.pellets > 1 ? `${num(s.dmg, 0, l)}×${s.pellets}` : (n[1] === 'Reliability' && !l ? '%' : '') + num(v, dp, l)) + u[l], o ? v - f(o) : undefined, dir, dp]); }
-    if (s.bay) rows.push([['Süngü', 'Bayonet'], num(s.bay, 0, l)]); for (const b of issues(g)) note(b, 'bad'); if (g.jam) note(['Tutukluk yapmış. R ile gider.', 'Jammed. Press R to clear.'], 'bad'); if (g.dirt > .35) note(['Kirli; daha sık tutukluk yapar.', 'Dirty. It will jam more often.'], 'warn');
+    if (s.bay) rows.push([['Süngü', 'Bayonet'], num(s.bay, 0, l)]); for (const b of issues(g)) note(b, 'bad'); if (g.jam) note(['Tutukluk yapmış. Doldurunca gider.', 'Jammed. Reloading clears it.'], 'bad'); if (g.dirt > .35) note(['Kirli; daha sık tutukluk yapar.', 'Dirty. It will jam more often.'], 'warn');
   }
   function meleeRows(): void {
     const m = meleeOf(it)!, o = p.right && p.right.uid !== it.uid ? meleeOf(p.right) : null; if (o) cmp = p.right; const av = (x: { dmg: [number, number] }) => (x.dmg[0] + x.dmg[1]) / 2;

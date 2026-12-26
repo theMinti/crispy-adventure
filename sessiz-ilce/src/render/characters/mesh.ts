@@ -12,6 +12,8 @@ export interface MatO { cls?: number; c?: number /*sRGB çarpan ya da ham renk*/
 /** Halka: merkez, iki yarıçap, ağırlık. Eksen y ise r = (x, z); eksen x ise r = (y, z). */
 export interface Ring { p: P3; r: [number, number]; w?: W; sq?: number }
 
+/** Çukurda kalan kumaş koyulur, tepe hafif açılır */
+export const shadeOf = (d: number): number => 1 + Math.max(-.42, Math.min(.12, d * (d < 0 ? 62 : 16)));
 const _c = new THREE.Color(), RIGID: W = [0, 0, 0];
 export class Mb {
   private pos: number[] = []; private col: number[] = []; private mat: number[] = []; private sk: number[] = []; private grp: number[] = []; private crs: number[] = [];
@@ -21,29 +23,29 @@ export class Mb {
   on(w: number | W | ((x: number, y: number, z: number) => W)): this { this.bone = typeof w === 'number' ? [w, 0, 0] : w; return this; }
   mask(m = 0): this { this.def.mask = m; return this; }
   get tris(): number { return this.grp.length; }
-  private corner(p: P3, o: MatO, w: W): void {
-    const k = (o.k ?? 1) * (o.col ? o.col(p[0], p[1], p[2]) : 1); _c.set(o.c ?? 0xffffff); this.pos.push(p[0], p[1], p[2]); this.col.push(_c.r * k, _c.g * k, _c.b * k);
+  private corner(p: P3, o: MatO, w: W, kv = 1): void {
+    const k = kv * (o.k ?? 1) * (o.col ? o.col(p[0], p[1], p[2]) : 1); _c.set(o.c ?? 0xffffff); this.pos.push(p[0], p[1], p[2]); this.col.push(_c.r * k, _c.g * k, _c.b * k);
     this.mat.push(o.rough ?? 0.9, o.metal ?? 0, o.emis ?? 0, (o.cls ?? 0) * 20 / 255); this.sk.push(w[0], w[1], w[2], o.mask ?? 0);
   }
   private wOf(p: P3, o: MatO, w?: W): W { if (w) return w; const f = o.w ?? this.bone; return typeof f === 'function' ? f(p[0], p[1], p[2]) : f; }
-  tri(a: P3, b: P3, c: P3, o: MatO, wa?: W, wb?: W, wc?: W): void { this.corner(a, o, this.wOf(a, o, wa)); this.corner(b, o, this.wOf(b, o, wb)); this.corner(c, o, this.wOf(c, o, wc)); this.grp.push(this.g); this.crs.push(Math.cos((o.crease ?? 62) * Math.PI / 180)); }
+  tri(a: P3, b: P3, c: P3, o: MatO, wa?: W, wb?: W, wc?: W, ka = 1, kb = 1, kc = 1): void { this.corner(a, o, this.wOf(a, o, wa), ka); this.corner(b, o, this.wOf(b, o, wb), kb); this.corner(c, o, this.wOf(c, o, wc), kc); this.grp.push(this.g); this.crs.push(Math.cos((o.crease ?? 62) * Math.PI / 180)); }
   /** nu×nv ızgara. fn(i,j) köşe verir. wrap: u kapalı. out: dışa bakan yönü belirleyen iç nokta. */
-  grid(nu: number, nv: number, fn: (i: number, j: number) => P3, o: MatO & { wrap?: boolean; inner?: (p: P3) => P3; flip?: boolean; wf?: (i: number, j: number, p: P3) => W } = {}): this {
-    const m = { ...this.def, ...o }; this.g++; const pts: P3[][] = [], ws: (W | undefined)[][] = [];
+  grid(nu: number, nv: number, fn: (i: number, j: number) => P3, o: MatO & { wrap?: boolean; inner?: (p: P3) => P3; flip?: boolean; wf?: (i: number, j: number, p: P3) => W; kf?: (i: number, j: number) => number /*köşe parlaklığı: kıvrım içi gölgesi*/ } = {}): this {
+    const m = { ...this.def, ...o }, K = (i: number, j: number) => o.kf ? o.kf(o.wrap && i === nu ? 0 : i, j) : 1; this.g++; const pts: P3[][] = [], ws: (W | undefined)[][] = [];
     for (let j = 0; j <= nv; j++) { pts.push([]); ws.push([]); for (let i = 0; i <= nu; i++) { const p = o.wrap && i === nu ? pts[j][0] : fn(i, j); pts[j].push(p); ws[j].push(o.wf ? o.wf(o.wrap && i === nu ? 0 : i, j, p) : undefined); } }
-    const T = (a: P3, b: P3, c: P3, wa?: W, wb?: W, wc?: W) => {
+    const T = (a: P3, b: P3, c: P3, wa: W | undefined, wb: W | undefined, wc: W | undefined, ka: number, kb: number, kc: number) => {
       const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2], nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; if (nx * nx + ny * ny + nz * nz < 1e-14) return;
       let f = !!o.flip; if (o.inner) { const q: P3 = [(a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3, (a[2] + b[2] + c[2]) / 3], r = o.inner(q); f = f !== (nx * (q[0] - r[0]) + ny * (q[1] - r[1]) + nz * (q[2] - r[2]) < 0); }
-      if (f) this.tri(a, c, b, m, wa, wc, wb); else this.tri(a, b, c, m, wa, wb, wc);
+      if (f) this.tri(a, c, b, m, wa, wc, wb, ka, kc, kb); else this.tri(a, b, c, m, wa, wb, wc, ka, kb, kc);
     };
-    for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = pts[j][i], b = pts[j][i + 1], c = pts[j + 1][i + 1], d = pts[j + 1][i], A = ws[j][i], Bq = ws[j][i + 1], C = ws[j + 1][i + 1], Dq = ws[j + 1][i]; if ((i + j) & 1) { T(a, b, c, A, Bq, C); T(a, c, d, A, C, Dq); } else { T(a, b, d, A, Bq, Dq); T(b, c, d, Bq, C, Dq); } }
+    for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = pts[j][i], b = pts[j][i + 1], c = pts[j + 1][i + 1], d = pts[j + 1][i], A = ws[j][i], Bq = ws[j][i + 1], C = ws[j + 1][i + 1], Dq = ws[j + 1][i], k0 = K(i, j), k1 = K(i + 1, j), k2 = K(i + 1, j + 1), k3 = K(i, j + 1); if ((i + j) & 1) { T(a, b, c, A, Bq, C, k0, k1, k2); T(a, c, d, A, C, Dq, k0, k2, k3); } else { T(a, b, d, A, Bq, Dq, k0, k1, k3); T(b, c, d, Bq, C, Dq, k1, k2, k3); } }
     return this;
   }
   /** Süper elips kesitli halkalar. axis 'y': gövde/uzuv; 'x': ayakkabı gibi. */
-  loft(R: Ring[], seg: number, o: MatO & { axis?: 'x' | 'y'; sq?: number; capA?: boolean; capB?: boolean; jit?: number; tw?: number; fold?: number } = {}): this {
-    const ax = o.axis ?? 'y', row = (r: Ring, first: boolean): P3[] => { const e = 2 / (r.sq ?? o.sq ?? 2.2), a: P3[] = []; for (let k = 0; k < seg; k++) { const t = (k + (o.tw ?? 0)) / seg * Math.PI * 2, c = Math.cos(t), s = Math.sin(t), f = 1 + (o.jit ? (this.rnd() - 0.5) * 2 * o.jit : 0), u = Math.sign(c) * Math.abs(c) ** e * r.r[0] * f, v = Math.sign(s) * Math.abs(s) ** e * r.r[1] * f; a.push(ax === 'y' ? [r.p[0] + u, r.p[1] + (o.fold && !first ? (this.rnd() - 0.5) * o.fold : 0), r.p[2] + v] : [r.p[0], r.p[1] + u, r.p[2] + v]); } return a; };
+  loft(R: Ring[], seg: number, o: MatO & { axis?: 'x' | 'y'; sq?: number; capA?: boolean; capB?: boolean; jit?: number; tw?: number; fold?: number; disp?: (a: number, y: number) => number /*yüzey kayması (m): kumaş kıvrımı*/ } = {}): this {
+    const ax = o.axis ?? 'y', dk: number[][] = [], row = (r: Ring, first: boolean): P3[] => { const e = 2 / (r.sq ?? o.sq ?? 2.2), a: P3[] = [], dr: number[] = []; dk.push(dr); for (let k = 0; k < seg; k++) { const t = (k + (o.tw ?? 0)) / seg * Math.PI * 2, c = Math.cos(t), s = Math.sin(t), f = 1 + (o.jit ? (this.rnd() - 0.5) * 2 * o.jit : 0), d = o.disp ? o.disp(t, r.p[1]) : 0, u = Math.sign(c) * Math.abs(c) ** e * r.r[0] * f + c * d, v = Math.sign(s) * Math.abs(s) ** e * r.r[1] * f + s * d; dr.push(shadeOf(d)); a.push(ax === 'y' ? [r.p[0] + u, r.p[1] + (o.fold && !first ? (this.rnd() - 0.5) * o.fold : 0), r.p[2] + v] : [r.p[0], r.p[1] + u, r.p[2] + v]); } return a; };
     const pts = R.map((r, i) => row(r, i === 0 || i === R.length - 1)), cen = (q: P3): P3 => { const k = ax === 'y' ? 1 : 0; let bi = 0, bd = 1e9; for (let i = 0; i < R.length - 1; i++) { const a = R[i].p[k], b = R[i + 1].p[k], lo = Math.min(a, b), hi = Math.max(a, b), d = q[k] < lo ? lo - q[k] : q[k] > hi ? q[k] - hi : 0; if (d < bd) { bd = d; bi = i; } } const a = R[bi].p, b = R[bi + 1].p, t = Math.abs(b[k] - a[k]) < 1e-6 ? 0 : Math.min(1, Math.max(0, (q[k] - a[k]) / (b[k] - a[k]))); return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; };
-    const has = R.some(r => r.w); this.grid(seg, R.length - 1, (i, j) => pts[j][i % seg], { ...o, wrap: true, inner: cen, wf: has ? (_i, j, p) => R[j].w ?? this.wOf(p, { ...this.def, ...o }) : undefined });
+    const has = R.some(r => r.w); this.grid(seg, R.length - 1, (i, j) => pts[j][i % seg], { ...o, wrap: true, inner: cen, kf: o.disp ? (i, j) => dk[j][i % seg] : undefined, wf: has ? (_i, j, p) => R[j].w ?? this.wOf(p, { ...this.def, ...o }) : undefined });
     const m = { ...this.def, ...o }, cap = (j: number, k: number) => { const n = R[k].p, r = R[j], c: P3 = [r.p[0], r.p[1], r.p[2]]; this.g++; for (let i = 0; i < seg; i++) { const a = pts[j][i], b = pts[j][(i + 1) % seg], d = ax === 'y' ? 1 : 0; const nx = [(a[1] - c[1]) * (b[2] - c[2]) - (a[2] - c[2]) * (b[1] - c[1]), (a[2] - c[2]) * (b[0] - c[0]) - (a[0] - c[0]) * (b[2] - c[2])][d]; if (nx * (c[d] - n[d]) > 0) this.tri(c, a, b, m, r.w, r.w, r.w); else this.tri(c, b, a, m, r.w, r.w, r.w); } };
     if (o.capA) cap(0, 1); if (o.capB) cap(R.length - 1, R.length - 2); return this;
   }

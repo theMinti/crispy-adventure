@@ -3,6 +3,8 @@ import type { ItemInst } from '../../core/types';
 import { ITEMS, hasTag, isGun, meleeOf } from '../../data/items';
 import { PARTS } from '../../data/weapons';
 import { SALVAGE } from '../../data/recipes';
+import { touch } from '../../core/touch';
+import { card } from './card';
 import type { MenuItem } from './menu';
 import { bring, carried, drinkable, holdable, transfer, twoHanded, wearable } from './loc';
 import { h, name, type Ctx } from './util';
@@ -33,7 +35,7 @@ export function itemMenu(ctx: Ctx, it: ItemInst, at: string, other: { key: strin
   if (it.n > 1 && !hand && !worn) m.push({ label: '', custom: splitter(ctx, it, at, other) }); if (at !== 'ground') add(['Yere bırak', 'Drop'], go('ground')); else if (other?.key === 'ground') add(['Al', 'Take'], go('inv'));
   if (SALVAGE[it.id] && !worn) add(['Sök', 'Salvage'], use(0), { hint: SALVAGE[it.id].map(([i, n]) => `${n} ${ITEMS[i].n[ctx.lang].toLocaleLowerCase(ctx.lang ? 'en' : 'tr')}`).join(', ') });
   if (m.length > g1 && g1) m[g1].sep = true; if (holdable(it) || d.food || d.med) m.push({ label: '', custom: hotbar(ctx, it, at), sep: true });
-  ctx.menu.show(x, y, name(it, ctx.lang), m, kb);
+  ctx.menu.show(x, y, name(it, ctx.lang), m, kb, touch.on ? card(ctx, it) : undefined);
 }
 function hotbar(ctx: Ctx, it: ItemInst, at: string): HTMLElement {
   const hb = ctx.api.sim.player.hotbar; return h('div.pn-hbpick', null, h('small', null, ctx.L(['Hızlı erişim', 'Quick slot'])), h('div', null, [0, 1, 2, 3, 4, 5, 6, 7].map(i => h('button', { class: hb[i] === it.uid ? 'on' : hb[i] ? 'used' : '', title: hb[i] === it.uid ? ctx.L(['Çıkar', 'Clear']) : '', onclick: () => { ctx.menu.hide(); if (hb[i] === it.uid) ctx.api.cmd({ t: 'hotbar', slot: i, uid: 0 }); else transfer(ctx.api, it, at, 'hb:' + i); ctx.soon(); } }, String(i + 1)))));

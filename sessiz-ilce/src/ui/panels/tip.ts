@@ -1,11 +1,12 @@
 // İpucu kartı: panelin dünyaya bakan kenarına yaslanır, listeyi örtmez.
+import { touch } from '../../core/touch';
 import { h } from './util';
 export class Tip {
   private el: HTMLElement; private timer = 0; private key: unknown = null;
   constructor(layer: HTMLElement) { this.el = h('div.pn-tip', { hidden: true }); layer.append(this.el); }
   /** anchor: satır; make: içerik (gecikmeyle bir kez çağrılır) */
   show(key: unknown, anchor: HTMLElement, make: () => HTMLElement, delay = 90): void {
-    if (this.key === key) return; this.key = key; clearTimeout(this.timer); const open = !this.el.hidden;
+    if (touch.on || this.key === key) return; this.key = key; clearTimeout(this.timer); const open = !this.el.hidden;
     this.timer = window.setTimeout(() => { if (!anchor.isConnected) { this.hide(); return; } this.el.textContent = ''; this.el.append(make()); this.el.hidden = false; this.place(anchor); }, open ? 25 : delay);
   }
   private place(a: HTMLElement): void {

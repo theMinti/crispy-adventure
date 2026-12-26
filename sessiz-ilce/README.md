@@ -45,6 +45,21 @@ Dağıtım için iki seçenek var: `npm run build` çıktıyı `dist/` klasörü
 | V | Silah tezgâhı |
 | F1 / Esc | Yardım / kapat, duraklat |
 
+### Telefonda
+
+Dokunmatik ekranda arayüz kendiliğinden değişir (`<html class="touch">`); yatay da dikey de oynanır. Bilgisayarda denemek için adrese `?dokunmatik` ekle.
+
+| Hareket | İş |
+|---|---|
+| Sol başparmak, sürükle | Yürü; çemberin dışına itince koş |
+| Kırmızı saldırı çubuğu, dokun | En yakındakine vur ya da ateş et |
+| Kırmızı saldırı çubuğu, sürükle | Nişan al; kenara itince ateş et |
+| Eşyaya, kapıya dokun | Etkileş ya da seçenekleri aç |
+| İki parmak | Yakınlaş, kamerayı çevir |
+| Envanterde ok | Eşyayı karşıya aktar; basılı tutunca sürükle |
+
+Kod: `src/core/touch.ts` (kip), `src/game/touch.ts` (kumanda), `src/ui/mobile.css` (yerleşim). Deneme: `DOKUN=1 SIZE=844x390 node tools/play.mjs <senaryo>`.
+
 ## Kod düzeni
 
 | Klasör | İçerik |

@@ -9,6 +9,7 @@ import { MODE_N, MOOD_T } from './text';
 import { NoiseGauge } from './noise';
 import { Cursor } from './cursor';
 import { ContextMenu } from './context';
+import { touch } from '../../core/touch';
 const ICONS = import.meta.glob('../icons/index.ts');
 const MOODS = Object.keys(MOOD_ICON) as MoodId[];
 interface Slip { el: HTMLElement; t: number; key: string; n: number }
@@ -29,7 +30,7 @@ export class Hud {
     for (const v of [1, 2, 5]) this.ck.sp.push(h('button', { type: 'button', 'data-v': v, onclick: () => { api.setPaused(false); api.cmd({ t: 'speed', v }); } }, v + '×')); this.ck.pause.onclick = () => api.setPaused(!api.paused);
     put(this.ck.el, this.ck.fps, this.ck.wx, this.ck.wxt, this.ck.temp, this.ck.day, this.ck.time, this.ck.note, h('span', { class: 'hud-speed' }, this.ck.pause, ...this.ck.sp));
     put(this.wp.el, this.wp.warn, h('div', { class: 'hud-w-top' }, this.wp.name, this.wp.count), this.wp.rounds, h('div', { class: 'hud-w-mid' }, this.wp.sub, this.wp.res), this.wp.cond.el, this.wp.left);
-    put(this.hint.el, this.hint.k, this.hint.t, this.hint.more); put(this.task.el, h('div', null, this.task.n, this.task.r, this.task.b), h('div', { class: 'hud-taskbar' }, this.task.bar)); this.task.b.onclick = () => api.cmd({ t: 'cancel' });
+    this.wp.el.onclick = () => { if (touch.on) api.cmd({ t: 'firemode' }); }; put(this.hint.el, this.hint.k, this.hint.t, this.hint.more); this.hint.el.onclick = e => { const l = api.interacts(); if (!touch.on || !l[0]) return; if (e.target === this.hint.more) { const r = this.hint.el.getBoundingClientRect(); this.context.open(l, r.left, r.top - 60); } else api.cmd({ t: 'interact', it: l[0] }); }; put(this.task.el, h('div', null, this.task.n, this.task.r, this.task.b), h('div', { class: 'hud-taskbar' }, this.task.bar)); this.task.b.onclick = () => api.cmd({ t: 'cancel' });
     const hot = h('div', { class: 'hud-hotbar' }); for (let i = 0; i < 8; i++) { const img = h('img', { alt: '', draggable: 'false' }), n = h('small'), ph = h('em'), b = h('button', { class: 'hud-slot', type: 'button', onclick: () => this.useHotbar(i), oncontextmenu: (e: Event) => { e.preventDefault(); e.stopPropagation(); if (api.sim.player.hotbar[i]) api.cmd({ t: 'hotbar', slot: i, uid: 0 }); } }, h('i', null, i + 1), img, ph, n); hot.append(b); this.bar10.push({ el: b, img, n, ph, key: '?' }); }
     put(this.el, this.veil, this.ck.el, this.msgEl, this.sayEl, h('div', { class: 'hud-bl' }, this.noise.el, h('div', { class: 'hud-vitals' }, this.moodEl, h('div', { class: 'hud-plate hud-bars' }, this.hp.el, this.en.el, this.ld.el))), h('div', { class: 'hud-bc' }, this.task.el, this.hint.el, hot), h('div', { class: 'hud-br' }, this.gainEl, this.wp.el));
     this.cursor = new Cursor(this.el, api); this.context = new ContextMenu(this.el, api);
@@ -43,6 +44,7 @@ export class Hud {
   setView(camYaw: number, pxPerMeter?: number): void { this.cursor.yaw = this.noise.yaw = camYaw; if (pxPerMeter) this.cursor.ppm = pxPerMeter; }
   /** Oyuncunun başının ekrandaki yeri: iç ses ve hasar halkası burada çıkar. */
   setAnchor(x: number, y: number): void { this.cursor.anchor = [x, y]; if (this.sayT > 0) { sty(this.sayEl, 'left', Math.round(x) + 'px'); sty(this.sayEl, 'top', Math.round(y) + 'px'); } }
+  get menuOpen(): boolean { return this.context.isOpen; }
   openContext(list: Interact[], x: number, y: number): void { this.context.open(list, x, y); }
   /** 1–8 tuşları ve tıklama: silah/aleti eline alır (elindeyse bırakır), yiyecek, ilaç ve kitabı kullanır. */
   useHotbar(i: number): void {
@@ -76,7 +78,7 @@ export class Hud {
   private moods(): void {
     const { api } = this, m = api.sim.player.moods; for (const id of MOODS) {
       const lv = Math.max(0, Math.min(4, Math.round(m[id] ?? 0))); let e = this.mood.get(id); if (!lv) { if (e) { e.el.remove(); this.mood.delete(id); } continue; }
-      if (!e) { const tip = h('div', { class: 'paper hud-tip', role: 'tooltip' }), n = h('span', { class: 'hud-lv' }); e = { el: h('div', { class: 'hud-mood' + (MOOD_T[id].good ? ' good' : ''), tabindex: -1, 'data-id': id }, svg(MOOD_ICON[id]), n, tip), tip, n, lv: 0 }; this.mood.set(id, e); this.moodEl.append(e.el); }
+      if (!e) { const tip = h('div', { class: 'paper hud-tip', role: 'tooltip' }), n = h('span', { class: 'hud-lv' }); e = { el: h('div', { class: 'hud-mood' + (MOOD_T[id].good ? ' good' : ''), tabindex: -1, 'data-id': id }, svg(MOOD_ICON[id]), n, tip), tip, n, lv: 0 }; { const el = e.el; el.onclick = () => { const on = !el.classList.contains('tip'); for (const m of this.mood.values()) m.el.classList.remove('tip'); el.classList.toggle('tip', on && touch.on); if (on) setTimeout(() => el.classList.remove('tip'), 6000); }; } this.mood.set(id, e); this.moodEl.append(e.el); }
       if (e.lv === lv) continue; const up = lv > e.lv && e.lv > 0; e.lv = lv; e.el.dataset.lv = String(lv); e.el.style.order = String(MOOD_T[id].good ? 9 : 4 - lv); const T = MOOD_T[id]; e.tip.replaceChildren(h('b', null, L(api, T.n[lv - 1])), h('p', null, L(api, T.d))); e.el.setAttribute('aria-label', L(api, T.n[lv - 1])); if (up) { e.el.classList.remove('up'); void e.el.offsetWidth; e.el.classList.add('up'); }
     }
   }
@@ -93,7 +95,7 @@ export class Hud {
     if (isGun(it)) {
       const g = it.gun, s = gunStat(g), bad = issues(g)[0], cs = ['barrel', 'bolt', 'slide', 'trigger', 'mag', 'cylinder'].flatMap(k => g.parts[k] ? [g.parts[k].cond] : []); c = cs.length ? cs.reduce((a, b) => a + b, 0) / cs.length : it.cond;
       let loose = 0, mags = 0; const bag = [p.inv, ...Object.values(p.worn).map(x => x?.items ?? [])]; for (const l of bag) for (const x of l) { const d = ITEMS[x.id]; if (d?.ammo?.cal === s.cal) loose += x.n; else if (d?.mag?.cal === s.cal && x.fill && fits(g, x.id)) { mags++; loose += x.fill; } }
-      warn = bad ? L(api, bad) : g.jam ? this.t('Tutukluk! R ile gider', 'Jammed! Clear with R') : !g.rounds && !g.chambered ? loose ? this.t('Boş. R ile doldur', 'Empty. Reload with R') : this.t('Boş, yedek fişek yok', 'Empty, no spare rounds') : '';
+      warn = bad ? L(api, bad) : g.jam ? touch.on ? this.t('Tutukluk! Doldur’a bas', 'Jammed! Tap Reload') : this.t('Tutukluk! R ile gider', 'Jammed! Clear with R') : !g.rounds && !g.chambered ? loose ? touch.on ? this.t('Boş. Doldur’a bas', 'Empty. Tap Reload') : this.t('Boş. R ile doldur', 'Empty. Reload with R') : this.t('Boş, yedek fişek yok', 'Empty, no spare rounds') : '';
       show(W.count, true); show(W.rounds, true); this.count(W.count, g.rounds, g.chambered ? 1 : 0, s.cap); cls(W.count, 'low', g.rounds + (g.chambered ? 1 : 0) <= Math.max(1, s.cap * .2)); sty(W.rounds, '--cap', String(Math.max(1, Math.min(60, s.cap)))); sty(W.rounds, '--n', String(Math.round(g.rounds / Math.max(1, s.cap) * Math.min(60, Math.max(1, s.cap))))); cls(W.rounds, 'ch', g.chambered);
       txt(W.sub, `${L(api, MODE_N[s.modes[g.mode] ?? s.modes[0]] ?? ['Tek atış', 'Single shot'])}, ${L(api, CALS[s.cal]?.n)}`); txt(W.res, `${this.t('Yedek', 'Spare')} ${loose}${mags ? this.t(`, ${mags} şarjör`, `, ${mags} mag${mags > 1 ? 's' : ''}`) : ''}`);
     } else { const m = meleeOf(it), d = ITEMS[it.id]; show(W.count, false); show(W.rounds, false); const left = m ? Math.round(m.dur * it.cond) : 0; txt(W.sub, m ? { blade: this.t('Kesici', 'Blade'), blunt: this.t('Künt', 'Blunt'), axe: this.t('Balta', 'Axe'), spear: this.t('Mızrak', 'Spear') }[m.type] + (m.two ? this.t(', çift el', ', two-handed') : '') : it.n > 1 ? `×${it.n}` : L(api, d?.d)); txt(W.res, m ? this.t(`Yaklaşık ${left} vuruş dayanır`, `About ${left} hits left`) : ''); if (m && it.cond < .15) warn = this.t('Kırılmak üzere', 'About to break'); }
@@ -107,13 +109,13 @@ export class Hud {
       show(S.img, !!url); if (url) S.img.src = url; txt(S.ph, it && !url ? nm.split(/[ ,]/).map(x => x[0]).join('').slice(0, 3).toLocaleUpperCase(api.lang ? 'en' : 'tr') : '');
     }
   }
-  private hints(busy: boolean): void { const l = busy || this.context.isOpen ? [] : this.api.interacts(), it = l[0]; show(this.hint.el, !!it && !this.api.paused); if (!it) return; txt(this.hint.k, it.key ?? 'E'); txt(this.hint.t, L(this.api, it.label)); const n = l.length - 1 + (it.more?.length ?? 0); txt(this.hint.more, n > 0 ? this.t(`sağ tık: ${n} seçenek daha`, `right click: ${n} more`) : ''); }
+  private hints(busy: boolean): void { const l = busy || this.context.isOpen ? [] : this.api.interacts(), it = l[0]; show(this.hint.el, !!it && !this.api.paused); if (!it) return; txt(this.hint.k, it.key ?? 'E'); txt(this.hint.t, L(this.api, it.label)); const n = l.length - 1 + (it.more?.length ?? 0); txt(this.hint.more, n > 0 ? touch.on ? this.t(`+${n} seçenek`, `+${n} more`) : this.t(`sağ tık: ${n} seçenek daha`, `right click: ${n} more`) : ''); }
   private learn(): void { // beceri artışı: olay yok, deneyimin farkına bak
     const p = this.api.sim.player, first = !this.skills.size; for (const s of SKILLS) { const c = p.skills[s.id]; if (!c) continue; const o = this.skills.get(s.id); this.skills.set(s.id, [c.lvl, c.xp]); if (first || !o || (o[0] === c.lvl && o[1] === c.xp)) continue; if (c.lvl < o[0]) continue; const up = c.lvl > o[0]; let add = up ? c.xp + Math.max(0, xpNeed(o[0]) - o[1]) : c.xp - o[1]; if (add <= 0) add = 0; this.gain(s.id, add, up); }
   }
   private gain(id: SkillId, xp: number, up: boolean): void {
     let g = this.gains.find(x => x.id === id); if (!g) { if (!up && this.gains.length >= 3) return; const name = h('span'), add = h('small'), bar = h('i'); g = { id, xp: 0, t: 0, up: false, name, add, bar, el: h('div', { class: 'hud-gain' }, name, add, h('div', { class: 'hud-track' }, bar)) }; this.gains.push(g); this.gainEl.append(g.el); }
-    const s = this.api.sim.player.skills[id], n = SKILLS.find(x => x.id === id)!; g.xp += xp; g.t = up || g.up ? 5 : 2.6; if (up) g.up = true; cls(g.el, 'up', g.up); txt(g.name, g.up ? this.t(`${n.n[0]} ${s.lvl}. seviye`, `${n.n[1]} level ${s.lvl}`) : `${L(this.api, n.n)} ${s.lvl}`); txt(g.add, g.up ? s.pts > 0 ? this.t('Yetenek seçebilirsin (K)', 'Pick a perk (K)') : '' : `+${num(g.xp, this.api.lang, g.xp < 10 ? 1 : 0)}`); sty(g.bar, 'transform', `scaleX(${Math.min(1, s.xp / xpNeed(s.lvl)).toFixed(3)})`);
+    const s = this.api.sim.player.skills[id], n = SKILLS.find(x => x.id === id)!; g.xp += xp; g.t = up || g.up ? 5 : 2.6; if (up) g.up = true; cls(g.el, 'up', g.up); txt(g.name, g.up ? this.t(`${n.n[0]} ${s.lvl}. seviye`, `${n.n[1]} level ${s.lvl}`) : `${L(this.api, n.n)} ${s.lvl}`); txt(g.add, g.up ? s.pts > 0 ? this.t(touch.on ? 'Çantada Beceriler' : 'Yetenek seçebilirsin (K)', touch.on ? 'See Skills in your bag' : 'Pick a perk (K)') : '' : `+${num(g.xp, this.api.lang, g.xp < 10 ? 1 : 0)}`); sty(g.bar, 'transform', `scaleX(${Math.min(1, s.xp / xpNeed(s.lvl)).toFixed(3)})`);
   }
 
   // ---- olaylar ----

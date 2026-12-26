@@ -1,6 +1,7 @@
 // Eşya listesi: sekmeler, arama, süzgeç, sıralama ve uid anahtarlı satırlar (yalnız değişen satır güncellenir).
 import type { ItemInst, T2 } from '../../core/types';
 import { ITEMS, itemName, weight } from '../../data/items';
+import { touch } from '../../core/touch';
 import { card, tone } from './card';
 import { setIcon } from './icons';
 import { itemsAt } from './loc';
@@ -29,9 +30,9 @@ export class ItemList {
   private wire(): void {
     const b = this.body, D = () => this.ctx.drag;
     b.onpointerdown = e => { const r = this.rowOf(e); if (r) { D().start(e, r.it, this.at); this.focus(r, false); } };
-    b.onclick = e => { const r = this.rowOf(e); if (!r || D().justEnded) return; if (e.shiftKey) this.ev.move(r.it, this.at, 'same'); else if (e.ctrlKey || e.metaKey) this.ev.move(r.it, this.at, 'half'); };
-    b.ondblclick = e => { const r = this.rowOf(e); if (r && !e.shiftKey && !e.ctrlKey && !e.metaKey) this.ev.move(r.it, this.at, 'one'); };
-    b.oncontextmenu = e => { e.preventDefault(); const r = this.rowOf(e); if (r) { this.ctx.tip.hide(); this.ev.menu(r.it, this.at, e.clientX, e.clientY, false); } };
+    b.onclick = e => { const r = this.rowOf(e); if (!r || D().justEnded) return; if (touch.on) { if (e.clientX > r.el.getBoundingClientRect().right - 46) this.ev.move(r.it, this.at, 'one'); else this.ev.menu(r.it, this.at, e.clientX, e.clientY, false); return; } if (e.shiftKey) this.ev.move(r.it, this.at, 'same'); else if (e.ctrlKey || e.metaKey) this.ev.move(r.it, this.at, 'half'); };
+    b.ondblclick = e => { const r = this.rowOf(e); if (r && !touch.on && !e.shiftKey && !e.ctrlKey && !e.metaKey) this.ev.move(r.it, this.at, 'one'); };
+    b.oncontextmenu = e => { e.preventDefault(); if (touch.on) return; const r = this.rowOf(e); if (r) { this.ctx.tip.hide(); this.ev.menu(r.it, this.at, e.clientX, e.clientY, false); } };
     b.onpointerover = e => { if (D().active || this.ctx.menu.isOpen) return; const r = this.rowOf(e); if (r) this.tip(r); }; b.onpointerleave = () => this.ctx.tip.hide(); b.onscroll = () => this.ctx.tip.hide();
     b.onkeydown = e => {
       const i = this.shown.findIndex(x => x.uid === this.cur), go = (n: number) => { const it = this.shown[Math.max(0, Math.min(this.shown.length - 1, n))]; const r = it && this.rows.get(it.uid); if (r) { this.focus(r, true); this.tip(r); } }, r = this.rows.get(this.cur);

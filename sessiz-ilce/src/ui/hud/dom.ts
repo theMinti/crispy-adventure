@@ -1,5 +1,5 @@
 // Küçük DOM yardımcıları: öğe kurma, "yalnız değişince yaz" önbelleği, biçimleme, ölçek.
-import type { GameApi, T2 } from '../../core/types';
+import type { GameApi, T2 } from '../../core/types'; import { touch } from '../../core/touch';
 export type Kid = Node | string | number | null | false | undefined;
 type Props = Record<string, unknown> | null;
 export function h<K extends keyof HTMLElementTagNameMap>(tag: K, props?: Props, ...kids: Kid[]): HTMLElementTagNameMap[K] {
@@ -35,6 +35,6 @@ export const clock = (hour: number, lang: 0 | 1): string => { const m = Math.flo
 /** Arama için: küçük harf + Türkçe işaretleri sadeleştir. */
 export const fold = (s: string): string => s.toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ı/g, 'i');
 /** Ekrana göre önerilen arayüz ölçeği (1280×720 → 1, 1920×1080 → ~1.32) × kullanıcı ayarı. Oyun döngüsü bunu :root'taki --ui'ye yazabilir. */
-export function autoUi(user = 1): number { const k = Math.min(innerWidth / 1280, innerHeight / 720); return +(user * Math.min(2.4, k <= 1 ? Math.max(.8, k) : k ** .7)).toFixed(3); }
+export function autoUi(user = 1): number { if (touch.on) return +(user * Math.max(.86, Math.min(1.5, Math.min(innerWidth, innerHeight) / 410))).toFixed(3); const k = Math.min(innerWidth / 1280, innerHeight / 720); return +(user * Math.min(2.4, k <= 1 ? Math.max(.8, k) : k ** .7)).toFixed(3); }
 /** --ui dışarıdan ayarlanmışsa ona uy; yoksa kendi köklerimizde --u'yu kur. */
 export function applyScale(e: HTMLElement, user: number): void { const ext = document.documentElement.style.getPropertyValue('--ui'); sty(e, '--u', ext ? `calc(1px*${ext})` : `${autoUi(user)}px`); }

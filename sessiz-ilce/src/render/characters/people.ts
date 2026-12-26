@@ -11,7 +11,7 @@ import { BIND, D, NB, P, Q, V, rot } from './rig';
 export const ROW = TEX_W * 4;
 export interface Shape { fem: number; gt: number; gl: number; belly: number; scale: number; neck: number }
 /** Ölçüleri pozlayıcıya bildir (omuz/kalça noktaları kabukla aynı yerde kalsın) */
-export function useShape(h: Shape): void { D.sho = h.gt * (1 - 0.11 * h.fem); D.hip = h.gt * (1 + 0.06 * h.fem); D.neck = h.neck; }
+export function useShape(h: Shape): void { D.sho = h.gt * (1 - 0.15 * h.fem); D.hip = h.gt * (1 + 0.09 * h.fem); D.neck = h.neck; }
 export function playerShape(l: Look): Shape { const f = l.male ? 0 : 1, b = l.build; return { fem: f, gt: 1 + b * 0.09, gl: 1 + b * 0.13, belly: Math.max(0, b - 0.35) * 0.5, scale: f ? 0.945 : 1, neck: 0 }; }
 /** Q,P → satır (dördey + bağlama ötelemesi) */
 export function writeBones(a: Float32Array): void { for (let b = 0; b < NB; b++) { const i = b * 4, j = b * 3, o = b * 8; rot(b, BIND[j], BIND[j + 1], BIND[j + 2]); a[o] = Q[i]; a[o + 1] = Q[i + 1]; a[o + 2] = Q[i + 2]; a[o + 3] = Q[i + 3]; a[o + 4] = P[j] - V[0]; a[o + 5] = P[j + 1] - V[1]; a[o + 6] = P[j + 2] - V[2]; } }
@@ -57,5 +57,5 @@ export function setGore(a: Float32Array, bits: number, burn: number): void { con
 export function zombieShape(z: Zombie): { shape: Shape; bits: number } {
   const h = (i: number) => hash(z.seed, i, 57), k = z.kind, f = z.look.male || k === 'brute' ? 0 : 1, b = z.look.build; const s: Shape = { fem: f, gt: 0.95 + b * 0.08, gl: 0.92 + b * 0.1, belly: Math.max(0, b - 0.2) * 0.75, scale: (f ? 0.93 : 0.985) + (h(1) - 0.5) * 0.09, neck: 0 };
   if (k === 'brute') { s.gt = 1.34; s.gl = 1.48; s.belly = 0.5; s.scale = 1.17 + 0.06 * h(2); } else if (k === 'sprinter') { s.gt = 0.88; s.gl = 0.8; s.belly = 0; } else if (k === 'screamer') { s.gt = 0.84; s.gl = 0.72; s.neck = 0.075; s.belly = 0; s.scale *= 1.06; } else if (k === 'shambler') s.gl *= 0.94;
-  return { shape: s, bits: k === 'crawler' ? h(3) < 0.4 ? GORE.rShin | GORE.lShin : h(3) < 0.7 ? GORE.rShin : h(3) < 0.9 ? GORE.lShin : 0 : 0 };
+  return { shape: s, bits: k === 'crawler' ? h(3) < 0.4 ? GORE.rShin | GORE.lShin : h(3) < 0.7 ? GORE.rShin : h(3) < 0.9 ? GORE.lShin : 0 : k !== 'brute' && h(4) < 0.1 ? h(5) < 0.5 ? GORE.lArm : GORE.rArm : 0 };
 }

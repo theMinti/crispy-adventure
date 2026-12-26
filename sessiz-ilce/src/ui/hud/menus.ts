@@ -4,7 +4,8 @@ import { OCCS, SKILLS } from '../../data/skills';
 import { L, applyScale, clock, h, num, pct, put, type Kid } from './dom';
 import { NewGameForm } from './newgame';
 import { SIGN_H, SIGN_W, drawSign } from './sign';
-import { KEYS } from './text';
+import { keyTable } from './text';
+import { touch } from '../../core/touch';
 export type MenuKind = 'main' | 'new' | 'pause' | 'settings' | 'dead' | 'credits' | 'load' | 'help';
 const CREDITS = import.meta.glob('../../../docs/credits/*.md', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
 const CREDIT_N: Record<string, T2> = { terrain: ['Zemin', 'Terrain'], buildings: ['Binalar', 'Buildings'], interior: ['İç mekân', 'Interiors'], street: ['Sokak', 'Street'], foliage: ['Bitki örtüsü', 'Foliage'], characters: ['Karakterler', 'Characters'], weapons: ['Silahlar', 'Weapons'], fx: ['Efektler', 'Effects'], light: ['Işık', 'Light'], post: ['Son işlem ve hava', 'Post and weather'], audio: ['Ses ve müzik', 'Sound and music'], hud: ['Menüler', 'Menus'], panels: ['Paneller', 'Panels'], bench: ['Silah tezgâhı', 'Weapon bench'], icons: ['Simgeler', 'Icons'], world: ['İlçe haritası', 'District map'] };
@@ -41,6 +42,10 @@ export class Menus {
   private row(label: string, on: () => void, o: { first?: boolean; dis?: boolean; note?: string } = {}): HTMLElement { return h('button', { class: 'hud-row', type: 'button', disabled: o.dis, 'data-first': o.first, onclick: on }, h('span', null, label), o.note && h('small', null, o.note)); }
   private sheet(title: string, cls: string, body: Kid[], foot: Kid[] = []): HTMLElement { return h('section', { class: `paper hud-sheet ${cls}`, role: 'dialog', 'aria-label': title }, h('header', { class: 'hud-sheet-h' }, h('h2', null, title)), h('div', { class: 'hud-sheet-b' }, ...body), h('footer', { class: 'hud-sheet-f' }, ...foot, h('button', { class: 'btn', type: 'button', 'data-first': true, onclick: () => this.goBack() }, this.t('Geri dön', 'Go back')))); }
 
+  private keysN(): string { return touch.on ? this.t('Kumanda', 'Controls') : this.t('Tuşlar', 'Controls'); }
+  /** Telefonda tam ekran (tarayıcı izin veriyorsa); ekranı yatay kilitlemeyi de dener */
+  private full(): Kid { return touch.on && document.fullscreenEnabled && this.row(document.fullscreenElement ? this.t('Tam ekrandan çık', 'Leave full screen') : this.t('Tam ekran', 'Full screen'), () => { const d = document, on = !d.fullscreenElement; (on ? d.documentElement.requestFullscreen({ navigationUI: 'hide' }) : d.exitFullscreen()).then(() => { if (on) (screen.orientation as unknown as { lock?: (o: string) => Promise<void> }).lock?.('landscape').catch(() => { }); this.render(); }).catch(() => { }); }); }
+
   // ---- ana menü ----
   private main(): Node[] {
     const { api } = this, save = api.hasSave(), lang = (l: 0 | 1, s: string, full: string) => h('button', { class: 'btn' + (api.lang === l ? ' on' : ''), type: 'button', 'aria-pressed': api.lang === l ? 'true' : 'false', title: full, onclick: () => { api.setSettings({ lang: l }); this.onUi?.('click'); this.render(); } }, s);
@@ -51,7 +56,7 @@ export class Menus {
         h('p', { class: 'hud-lead' }, this.t('Ses ölüleri çeker. Sessiz kal.', 'Sound draws the dead. Stay quiet.')),
         save && this.row(this.t('Devam et', 'Continue'), () => this.cont(), { first: true }),
         this.row(this.t('Yeni oyun', 'New game'), () => this.go('new'), { first: !save }),
-        this.row(this.t('Ayarlar', 'Settings'), () => this.go('settings')), this.row(this.t('Tuşlar', 'Controls'), () => this.go('help')), this.row(this.t('Künye', 'Credits'), () => this.go('credits')),
+        this.row(this.t('Ayarlar', 'Settings'), () => this.go('settings')), this.row(this.keysN(), () => this.go('help')), this.full(), this.row(this.t('Künye', 'Credits'), () => this.go('credits')),
         h('div', { class: 'hud-lang' }, lang(0, 'Türkçe', 'Türkçe'), lang(1, 'English', 'English'))))];
   }
   private sign(): void { const c = this.el.querySelector<HTMLCanvasElement>('.hud-sign canvas'); if (!c) return; const run = ++this.signRun; const s = c.getBoundingClientRect().width / SIGN_W || 1; c.style.aspectRatio = `${SIGN_W}/${SIGN_H}`; const tmp = document.createElement('canvas'); void drawSign(tmp, s, this.api.lang, this.api.hasSave() ? 1 : 0).then(() => { if (run !== this.signRun || !c.isConnected) return; c.width = tmp.width; c.height = tmp.height; c.getContext('2d')!.drawImage(tmp, 0, 0); c.classList.add('in'); this.el.dataset.sign = '1'; }); }
@@ -66,7 +71,7 @@ export class Menus {
   private pause(): Node[] {
     const { api } = this, p = api.sim.player, save = this.row(this.t('Kaydet', 'Save'), () => { api.save(); this.onUi?.('click'); save.querySelector('small')?.remove(); save.append(h('small', null, this.t('Kaydedildi', 'Saved'))); });
     return [h('nav', { class: 'paper hud-notice hud-pause' }, h('h2', null, this.t('Duraklatıldı', 'Paused')), h('p', { class: 'hud-lead' }, `${p.name}, ${this.t(`${api.sim.time.day}. gün`, `day ${api.sim.time.day}`)} ${clock(api.sim.time.hour, api.lang)}`),
-      this.row(this.t('Oyuna dön', 'Resume'), () => this.resume(), { first: true, note: 'Esc' }), save, this.row(this.t('Ayarlar', 'Settings'), () => this.go('settings')), this.row(this.t('Tuşlar', 'Controls'), () => this.go('help')),
+      this.row(this.t('Oyuna dön', 'Resume'), () => this.resume(), { first: true, note: touch.on ? '' : 'Esc' }), save, this.row(this.t('Ayarlar', 'Settings'), () => this.go('settings')), this.row(this.keysN(), () => this.go('help')), this.full(),
       this.row(this.t('Kaydet ve ana menüye dön', 'Save and quit to menu'), () => { api.save(); api.quit(); if (this.current === 'pause') this.go('main'); }))];
   }
 
@@ -78,7 +83,7 @@ export class Menus {
     const yn = (k: 'fps' | 'edgePan', name: string) => seg(name, s[k], [[true, T('Açık', 'On')], [false, T('Kapalı', 'Off')]], v => set({ [k]: v }));
     return [this.sheet(T('Ayarlar', 'Settings'), 'hud-settings', [
       h('div', { class: 'hud-col' }, h('h3', null, T('Görüntü', 'Display')), seg(T('Kalite', 'Quality'), s.quality, [['low', T('Düşük', 'Low')], ['medium', T('Orta', 'Medium')], ['high', T('Yüksek', 'High')], ['ultra', T('Azami', 'Ultra')]], v => set({ quality: v })), slider('uiScale', T('Arayüz boyutu', 'Interface size'), .8, 1.4, .05, true), slider('grain', T('Film greni', 'Film grain')), slider('shake', T('Kamera sarsıntısı', 'Camera shake')), slider('gore', T('Kan miktarı', 'Blood')), yn('fps', T('Kare hızını göster', 'Show frame rate'))),
-      h('div', { class: 'hud-col' }, h('h3', null, T('Ses', 'Sound')), slider('master', T('Ana ses', 'Master')), slider('sfx', T('Efektler', 'Effects')), slider('ambience', T('Ortam', 'Ambience')), slider('music', T('Müzik', 'Music')), h('h3', null, T('Oynanış', 'Play')), yn('edgePan', T('Kenara gelince kamerayı kaydır', 'Pan at screen edges')), seg(T('Dil', 'Language'), api.lang, [[0, 'Türkçe'], [1, 'English']], v => { set({ lang: v }); this.render(); }))])];
+      h('div', { class: 'hud-col' }, h('h3', null, T('Ses', 'Sound')), slider('master', T('Ana ses', 'Master')), slider('sfx', T('Efektler', 'Effects')), slider('ambience', T('Ortam', 'Ambience')), slider('music', T('Müzik', 'Music')), h('h3', null, T('Oynanış', 'Play')), !touch.on && yn('edgePan', T('Kenara gelince kamerayı kaydır', 'Pan at screen edges')), seg(T('Dil', 'Language'), api.lang, [[0, 'Türkçe'], [1, 'English']], v => { set({ lang: v }); this.render(); }))])];
   }
 
   // ---- ölüm tutanağı ----
@@ -104,7 +109,7 @@ export class Menus {
 
   // ---- tuşlar ----
   private help(): Node[] {
-    const { api } = this; return [this.sheet(this.t('Tuşlar', 'Controls'), 'hud-help', KEYS.map(g => h('div', { class: 'hud-col' }, h('h3', null, L(api, g.g)), ...g.rows.map(([k, n]) => h('div', { class: 'hud-key' }, h('span', null, ...k.map((x, i) => [i && k[0] === '1' ? h('i', null, '–') : null, h('kbd', null, typeof x === 'string' ? x : L(api, x))]).flat().filter(Boolean) as Node[]), h('em', null, L(api, n)))))))];
+    const { api } = this; return [this.sheet(this.keysN(), 'hud-help', keyTable().map(g => h('div', { class: 'hud-col' }, h('h3', null, L(api, g.g)), ...g.rows.map(([k, n]) => h('div', { class: 'hud-key' }, h('span', null, ...k.map((x, i) => [i && k[0] === '1' ? h('i', null, '–') : null, h('kbd', null, typeof x === 'string' ? x : L(api, x))]).flat().filter(Boolean) as Node[]), h('em', null, L(api, n)))))))];
   }
   private load(): Node[] { return [h('div', { class: 'hud-load', role: 'status' }, h('span', { class: 'tape' }, this.t('Karaçam hazırlanıyor', 'Preparing Karaçam')), h('p', null, this.t('Kapıları kapalı tut. Koşma.', 'Keep doors shut. Do not run.')))]; }
 }

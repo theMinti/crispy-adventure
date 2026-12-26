@@ -1,13 +1,21 @@
 // Gövde ve giysi parçaları. Hepsi aynı gövde yüzeyinden (torsoR / kol / bacak profili) kalınlık vererek türetilir; katlar üst üste oturur.
 import { B, ELBOW_Y, KNEE_Y, SHO_Z, HIP_Z, WRIST_Y } from './rig';
-import { CL, Mb, type MatO, type P3, type Ring, type W } from './mesh';
+import { CL, Mb, shadeOf, type MatO, type P3, type Ring, type W } from './mesh';
 
 const PI = Math.PI, cl = (x: number, a = 0, b = 1) => x < a ? a : x > b ? b : x, ss = (a: number, b: number, x: number) => { const t = cl((x - a) / (b - a)); return t * t * (3 - 2 * t); }, mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const both = (f: (s: number) => void) => { f(1); f(-1); };
 /** y, merkez x, x yarıçapı, z yarıçapı */
-const TOR = [[0.855, -0.004, 0.092, 0.128], [0.90, -0.006, 0.106, 0.160], [0.95, -0.006, 0.109, 0.166], [1.0, -0.002, 0.102, 0.158], [1.08, 0.004, 0.094, 0.143], [1.17, 0.002, 0.101, 0.152], [1.26, -0.002, 0.113, 0.168], [1.33, -0.004, 0.115, 0.176], [1.385, -0.008, 0.106, 0.176], [1.425, -0.012, 0.088, 0.155], [1.452, -0.013, 0.072, 0.112], [1.478, -0.013, 0.061, 0.068]];
+const TOR = [[0.855, -0.004, 0.092, 0.128], [0.90, -0.006, 0.106, 0.160], [0.95, -0.006, 0.109, 0.166], [1.0, -0.002, 0.102, 0.158], [1.08, 0.004, 0.094, 0.143], [1.17, 0.002, 0.101, 0.152], [1.26, -0.002, 0.113, 0.168], [1.33, -0.004, 0.115, 0.172], [1.385, -0.008, 0.105, 0.176], [1.42, -0.012, 0.087, 0.171], [1.442, -0.013, 0.074, 0.146], [1.46, -0.013, 0.066, 0.112], [1.478, -0.013, 0.061, 0.074]];
 export function torsoR(y: number): [number, number, number] { let i = 0; while (i < TOR.length - 2 && y > TOR[i + 1][0]) i++; const a = TOR[i], b = TOR[i + 1], t = cl((y - a[0]) / (b[0] - a[0])); return [mix(a[1], b[1], t), mix(a[2], b[2], t), mix(a[3], b[3], t)]; }
-const SQ = 2.35, E = 2 / SQ;
+const SQ = 2.35, E = 2 / SQ, bell = (x: number, c: number, w: number) => Math.exp(-(((x - c) / w) ** 2)), S1 = Math.sin;
+/* ---- kumaş: kıvrımlar vücudun kumaşı sıktığı ya da çektiği yerde toplanır; eşit halka yok. a=0 ön, s: taraf, k: genlik (m) ---- */
+const legFold = (s: number, k: number, q: number) => (a: number, y: number): number => { const f = q ? 1 : .55, fr = Math.cos(a), out = S1(a) * s, bk = .5 - .5 * fr; return k * (
+  1.15 * S1(y * 74 * f + 1.5 * fr + 1.1 * out + s * 1.3) * ss(.33, .1, y) + 1.25 * bk * S1(y * 86 * f + out * 1.7 + s) * bell(y, .5, .075) + .9 * (.35 + .65 * Math.max(0, fr)) * S1(y * 44 * f - out * 2.6 + s * .7) * ss(.68, .83, y) * ss(.965, .88, y)
+  + .75 * Math.max(0, fr) * bell(y, .512, .05) - .5 * bk * bell(y, .5, .05) + .55 * S1(a * 2 + y * 9 + s * 2) + .3 * S1(a * 5 - y * 21 * f + s)); };
+const armFold = (s: number, k: number, q: number) => (a: number, y: number): number => { const f = q ? 1 : .55, fr = Math.cos(a), out = S1(a) * s; return k * (
+  1.35 * (.25 + .75 * Math.max(0, fr)) * S1(y * 92 * f + out * 1.8 + s) * bell(y, 1.145, .07) + .9 * S1(y * 88 * f + fr * 1.4 + s * 2) * ss(1.01, .92, y) + .7 * S1(a * 3 + y * 30 * f + s) * ss(1.27, 1.35, y) * ss(1.45, 1.4, y) - .5 * Math.max(0, fr) * bell(y, 1.14, .03) + .5 * S1(a * 2 - y * 13 + s) + .25 * S1(a * 5 + y * 27 * f)); };
+const torFold = (k: number, q: number) => (a: number, y: number): number => { const f = q ? 1 : .6, z = S1(a), az = Math.abs(z), sg = z < 0 ? 1.9 : 0, fr = Math.cos(a); return k * (
+  1.05 * S1(y * 40 * f - 6.5 * az + sg) * bell(y, 1.19, .13) * (.45 + .55 * az) + .8 * S1(y * 78 * f + fr * 1.6 + sg) * bell(y, 1.03, .05) + .6 * S1((y - 1.44) * 46 * f + az * 5) * bell(y, 1.37, .05) * Math.max(0, .2 + az) + .45 * S1(a * 4 + y * 12) * ss(1.44, 1.3, y) + .75 * S1(a * 7 + 1.1 * S1(a * 3)) * ss(.98, .78, y)); };
 /** Gövde yüzeyi: a=0 ön, +π/2 sağ */
 export function surf(y: number, a: number, t: number): { p: P3; n: P3 } { const [c, rx, rz] = torsoR(y), co = Math.cos(a), si = Math.sin(a), u = Math.sign(co) * Math.abs(co) ** E, v = Math.sign(si) * Math.abs(si) ** E, X = rx + t, Z = rz + t; let nx = u / X, nz = v / Z; const l = Math.hypot(nx, nz) || 1; nx /= l; nz /= l; return { p: [c + u * X, y, v * Z], n: [nx, 0, nz] }; }
 export function torsoW(_x: number, y: number, z = 0): W {
@@ -19,24 +27,25 @@ export interface Tor extends MatO { t: number; y0?: number; y1?: number; q: numb
 export function skirtW(x: number, y: number, z: number): W { if (y >= 0.95) return torsoW(x, y, z); const k = ss(0.93, 0.62, y) * 0.75 * ss(-0.02, 0.09, Math.abs(z)); return [B.pelvis, z > 0 ? B.rThigh : B.lThigh, k]; }
 export function torso(b: Mb, o: Tor): void {
   const y0 = o.y0 ?? 0.87, y1 = o.y1 ?? 1.478, base = o.q ? [0.6, 0.66, 0.72, 0.78, 0.83, 0.88, 0.925, 0.965, 1.0, 1.04, 1.085, 1.13, 1.18, 1.23, 1.28, 1.33, 1.375, 1.41, 1.437, 1.458, 1.478] : [0.6, 0.72, 0.83, 0.95, 1.08, 1.2, 1.31, 1.385, 1.437, 1.478];
-  const ys = [y0, ...base.filter(y => y > y0 + 0.012 && y < y1 - 0.008), y1], nu = o.q ? 28 : 13, fold = o.fold ?? 0.004, J: number[] = []; for (let i = 0; i < 700; i++) J.push(b.rnd() - 0.5);
+  if (o.q) for (let y = 0.6; y < 1.4; y += 0.021) base.push(y); base.sort((x, y) => x - y);
+  const ys = [y0, ...base.filter((y, i) => y > y0 + 0.012 && y < y1 - 0.008 && (!i || y - base[i - 1] > 0.006)), y1], nu = o.q ? 34 : 20, fold = torFold(o.fold ?? 0.004, o.q), ang = (i: number) => o.open ? o.open + (2 * PI - 2 * o.open) * i / nu : (i % nu) / nu * 2 * PI;
   const S = (i: number, j: number, ins = 0): P3 => {
-    const y = ys[j], n = o.open ? nu : nu, a = o.open ? o.open + (2 * PI - 2 * o.open) * i / n : (i % nu) / nu * 2 * PI, below = Math.max(0, 0.95 - y), t = o.t + (o.flare ?? 0) * below + fold * (Math.sin(a * 5 + y * 31) * 0.6 + J[(i % nu * 31 + j * 7) % 700]) * (y < 1.4 ? 1 : 0.3) - ins;
+    const y = ys[j], a = ang(i), below = Math.max(0, 0.95 - y), t = o.t + (o.flare ?? 0) * below + fold(a, y) - ins;
     if (y < 0.86) { const s = surf(0.9, a, t); return [s.p[0], y, s.p[2]]; } const s = surf(y, a, t); return s.p;
   };
-  const wf = (_i: number, _j: number, p: P3): W => o.hem ? skirtW(...p) : torsoW(...p);
-  b.grid(nu, ys.length - 1, (i, j) => S(i, j), { crease: 75, ...o, wrap: !o.open, inner: p => [0, p[1], 0], wf });
+  const kf = (i: number, j: number) => shadeOf(fold(ang(i), ys[j])) * (o.k === undefined ? 1 : 1); const wf = (_i: number, _j: number, p: P3): W => o.hem ? skirtW(...p) : torsoW(...p);
+  b.grid(nu, ys.length - 1, (i, j) => S(i, j), { crease: 80, ...o, wrap: !o.open, inner: p => [0, p[1], 0], wf, kf });
   if (o.open || o.hem) b.grid(nu, ys.length - 1, (i, j) => S(i, j, 0.006), { crease: 75, ...o, k: (o.k ?? 1) * 0.4, wrap: !o.open, inner: p => [0, p[1], 0], flip: true, wf });
   if (o.capA) { const c: P3 = [0, ys[0] - 0.01, 0]; for (let i = 0; i < nu; i++) { b.tri(c, S(i, 0), S((i + 1) % nu, 0), { ...b.def, ...o }, wf(0, 0, c), wf(0, 0, S(i, 0)), wf(0, 0, S((i + 1) % nu, 0))); } }
 }
-const ARM = [[1.462, 0.136, 0.026, 0.022], [1.446, 0.153, 0.041, 0.036], [1.42, 0.170, 0.051, 0.047], [1.375, 0.180, 0.0535, 0.047], [1.31, 0.182, 0.0515, 0.045], [1.24, 0.179, 0.047, 0.043], [1.185, 0.178, 0.0445, 0.041], [ELBOW_Y, 0.178, 0.044, 0.041], [1.095, 0.178, 0.0435, 0.0405], [1.03, 0.178, 0.0415, 0.037], [0.965, 0.178, 0.0355, 0.030], [0.915, 0.178, 0.0305, 0.0235], [0.875, 0.178, 0.0285, 0.020]];
+const ARM = [[1.458, 0.092, 0.040, 0.024], [1.446, 0.112, 0.045, 0.034], [1.432, 0.138, 0.048, 0.043], [1.412, 0.160, 0.050, 0.046], [1.375, 0.175, 0.050, 0.045], [1.31, 0.180, 0.0485, 0.0425], [1.24, 0.179, 0.0445, 0.0405], [1.185, 0.178, 0.042, 0.0385], [ELBOW_Y, 0.178, 0.041, 0.038], [1.095, 0.178, 0.042, 0.039], [1.03, 0.178, 0.0405, 0.036], [0.965, 0.178, 0.0355, 0.030], [0.915, 0.178, 0.0305, 0.0235], [0.875, 0.178, 0.0285, 0.020]];
 const armW = (s: number, y: number): W => { const A = s > 0 ? B.rArm : B.lArm, F = A + 1; if (y > 1.44) return [B.chest, A, 0.45 * ss(1.475, 1.44, y)]; if (y > 1.385) return [B.chest, A, mix(0.45, 1, ss(1.44, 1.385, y))]; if (y > 1.205) return [A, 0, 0]; if (y > 1.075) return [A, F, ss(1.205, 1.075, y)]; if (y > 0.92) return [F, 0, 0]; return [F, A + 2, 0.5 * ss(0.92, WRIST_Y, y)]; };
 const armR = (y: number): number[] => { let i = 0; while (i < ARM.length - 2 && y < ARM[i + 1][0]) i++; const a = ARM[i], b = ARM[i + 1], t = cl((y - a[0]) / (b[0] - a[0])); return [mix(a[1], b[1], t), mix(a[2], b[2], t), mix(a[3], b[3], t)]; };
 /** Kol: t kalınlık, yEnd bitiş, bulk: kol ucu bolluğu */
 export function arm(b: Mb, s: number, t: number, yEnd: number, q: number, o: MatO & { yTop?: number; fold?: number; cuff?: number } = {}): void {
-  const top = o.yTop ?? 1.462, base = q ? ARM.map(r => r[0]).concat([1.345, 1.275, 1.16, 1.12, 1.06, 0.995, 0.94]).sort((x, y) => y - x) : [1.462, 1.44, 1.385, 1.27, 1.185, ELBOW_Y, 1.095, 0.965, 0.875], ys = [top, ...base.filter(y => y < top - 0.008 && y > yEnd + 0.012), yEnd];
-  const R: Ring[] = ys.map((y, i) => { const [z, rx, rz] = armR(y), f = (o.fold ?? 0.0025) * (i % 2 ? 1 : -1) * (y < 1.38 ? 1 : 0), e = o.cuff && i >= ys.length - 1 ? o.cuff : 0, tt = y > 1.43 ? t * 0.55 : t; return { p: [y < 1.2 && y > 1.06 ? -0.003 : 0, y, z * s], r: [rx + tt + f + e, rz + tt + f + e], w: armW(s, y) }; });
-  b.loft(R, q ? 12 : 7, { crease: 75, ...o, jit: 0.025, capB: true });
+  const top = o.yTop ?? 1.458, base = q ? ARM.map(r => r[0]).concat([1.43, 1.4, 1.35, 1.33, 1.29, 1.27, 1.22, 1.2, 1.165, 1.15, 1.125, 1.11, 1.078, 1.06, 1.045, 1.012, 0.995, 0.978, 0.96, 0.945, 0.93, 0.915]).sort((x, y) => y - x) : [1.458, 1.438, 1.412, 1.365, 1.27, 1.185, ELBOW_Y, 1.095, 0.965, 0.875], ys = [top, ...base.filter(y => y < top - 0.008 && y > yEnd + 0.012), yEnd];
+  const R: Ring[] = ys.map((y, i) => { const [z, rx, rz] = armR(y), f = 0, e = o.cuff && i >= ys.length - 1 ? o.cuff : 0, tt = t * mix(1, 0.5, ss(1.33, 1.44, y)); return { p: [y < 1.2 && y > 1.06 ? -0.003 : 0, y, z * s], r: [rx + tt + f + e, rz + tt + f + e], w: armW(s, y) }; });
+  b.loft(R, q ? 16 : 10, { crease: 80, ...o, fold: 0, jit: 0, disp: o.fold === 0 ? undefined : armFold(s, (o.fold ?? 0.0025) * 1.15, q), capB: true });
 }
 /** Kol üstüne bant (manşet, reflektör) */
 export function armBand(b: Mb, s: number, y: number, h: number, t: number, q: number, o: MatO): void { const f = (yy: number, e: number): Ring => { const [z, rx, rz] = armR(yy); return { p: [0, yy, z * s], r: [rx + t - e, rz + t - e], w: armW(s, yy) }; }; b.loft([f(y + h / 2, 0.006), f(y + h / 2 - 0.002, 0), f(y - h / 2 + 0.002, 0), f(y - h / 2, 0.006)], q ? 12 : 7, { crease: 40, ...o }); }
@@ -44,10 +53,10 @@ const LEG = [[0.985, 0.060, -0.004, 0.100, 0.072], [0.93, 0.082, -0.005, 0.103, 
 export const legW = (s: number, y: number): W => { const T = s > 0 ? B.rThigh : B.lThigh; if (y > 0.965) return [B.pelvis, T, 0.15]; if (y > 0.84) return [B.pelvis, T, mix(0.15, 1, ss(0.965, 0.84, y))]; if (y > 0.565) return [T, 0, 0]; if (y > 0.44) return [T, T + 1, ss(0.565, 0.44, y)]; if (y > 0.17) return [T + 1, 0, 0]; return [T + 1, T + 2, 0.4 * ss(0.17, 0.09, y)]; };
 const legR = (y: number): number[] => { let i = 0; while (i < LEG.length - 2 && y < LEG[i + 1][0]) i++; const a = LEG[i], b = LEG[i + 1], t = cl((y - a[0]) / (b[0] - a[0])); return [mix(a[1], b[1], t), mix(a[2], b[2], t), mix(a[3], b[3], t), mix(a[4], b[4], t)]; };
 export function leg(b: Mb, s: number, t: number | ((y: number) => number), yEnd: number, q: number, o: MatO & { yTop?: number; fold?: number } = {}): void {
-  const tf = typeof t === 'number' ? () => t : t, top = o.yTop ?? 0.985, base = q ? LEG.map(r => r[0]).concat([0.76, 0.675, 0.595, 0.53, 0.475, 0.415, 0.345, 0.27, 0.19, 0.12]).sort((x, y) => y - x) : [0.985, 0.9, 0.8, 0.64, 0.55, 0.49, 0.43, 0.32, 0.17, 0.095], ys = [top, ...base.filter(y => y < top - 0.01 && y > yEnd + 0.012), yEnd];
-  b.loft(ys.map((y, i) => { const [z, x, rx, rz] = legR(y), k = (o.fold ?? 0.003) * (i % 2 ? 1 : -1) * (1 + 1.6 * ss(0.3, 0.14, y) + 0.8 * Math.exp(-(((y - 0.49) / 0.06) ** 2))) * ss(0.93, 0.85, y), T = tf(y); return { p: [x, y, z * s] as P3, r: [rx + T + k, rz + T * (y > 0.86 ? 0.8 : 1) + k] as [number, number], w: legW(s, y) }; }), q ? 13 : 7, { crease: 75, ...o, jit: 0.022, capB: true });
+  const tf = typeof t === 'number' ? () => t : t, top = o.yTop ?? 0.985, base = q ? LEG.map(r => r[0]).concat(Array.from({ length: 44 }, (_, i) => 0.955 - i * 0.0205)).sort((x, y) => y - x).filter((y, i, A) => !i || A[i - 1] - y > 0.007) : [0.985, 0.9, 0.8, 0.64, 0.55, 0.49, 0.43, 0.32, 0.17, 0.095], ys = [top, ...base.filter(y => y < top - 0.01 && y > yEnd + 0.012), yEnd];
+  b.loft(ys.map(y => { const [z, x, rx, rz] = legR(y), T = tf(y); return { p: [x, y, z * s] as P3, r: [rx + T, rz + T * (y > 0.86 ? 0.8 : 1)] as [number, number], w: legW(s, y) }; }), q ? 18 : 10, { crease: 80, ...o, fold: 0, jit: 0, disp: o.fold === 0 ? undefined : legFold(s, (o.fold ?? 0.003) * 1.1, q), capB: true });
 }
-export function legBand(b: Mb, s: number, y: number, h: number, t: number, q: number, o: MatO): void { const f = (yy: number, e: number): Ring => { const [z, x, rx, rz] = legR(yy); return { p: [x, yy, z * s], r: [rx + t - e, rz + t - e], w: legW(s, yy) }; }; b.loft([f(y + h / 2, 0.006), f(y + h / 2 - 0.002, 0), f(y - h / 2 + 0.002, 0), f(y - h / 2, 0.006)], q ? 13 : 7, { crease: 40, ...o }); }
+export function legBand(b: Mb, s: number, y: number, h: number, t: number, q: number, o: MatO): void { const f = (yy: number, e: number): Ring => { const [z, x, rx, rz] = legR(yy); return { p: [x, yy, z * s], r: [rx + t - e, rz + t - e], w: legW(s, yy) }; }; b.loft([f(y + h / 2, 0.006), f(y + h / 2 - 0.002, 0), ...(h > 0.08 ? [0.3, 0.15, 0, -0.15, -0.3].map(k => f(y + h * k, 0)) : []), f(y - h / 2 + 0.002, 0), f(y - h / 2, 0.006)], q ? 13 : 7, { crease: 40, ...o }); }
 
 export function hand(b: Mb, s: number, q: number, o: MatO & { t?: number; cuffY?: number } = {}): void {
   const z = SHO_Z * s, H = s > 0 ? B.rHand : B.lHand, F = H + 1, t = o.t ?? 0, y = (d: number) => WRIST_Y - d, m: MatO = { crease: 70, rough: 0.6, ...o }; delete (m as any).t; delete (m as any).cuffY;
@@ -82,7 +91,7 @@ export function collar(b: Mb, kind: 'shirt' | 'lapel' | 'stand' | 'round' | 'hoo
   if (kind === 'shirt') both(s => b.box(0.006, 0.05, 0.04, surf(1.45, 0.45 * s, t).p[0] - 0.004, 1.462, 0.042 * s, { ...o, rx: s * 0.5, rz: 0.55, w }));
   if (kind === 'lapel') both(s => { b.ribbon([[1.47, 0.62], [1.42, 0.46], [1.35, 0.32], [1.27, 0.16]].map(([y, a]) => surf(y, a * s, t + 0.002)), 0.05, 0.004, { ...o, k: (o.k ?? 1) * 1.12, w: torsoW }); });
 }
-export function belt(b: Mb, y: number, h: number, t: number, q: number, o: MatO, buckle = 0x8a8478): void { const N = q ? 26 : 12, f = (yy: number, e: number): Ring => { const [c, rx, rz] = torsoR(yy); return { p: [c, yy, 0], r: [rx + t + e, rz + t + e], w: torsoW(0, yy), sq: SQ }; }; b.loft([f(y - h / 2, -0.006), f(y - h / 2 + 0.001, 0.004), f(y + h / 2 - 0.001, 0.004), f(y + h / 2, -0.006)], N, { crease: 40, ...o }); const s = surf(y, 0, t + 0.006); b.box(0.008, h * 1.05, 0.05, s.p[0], y, 0, { c: buckle, metal: 0.8, rough: 0.4, w: torsoW }); }
+export function belt(b: Mb, y: number, h: number, t: number, q: number, o: MatO, buckle = 0x8a8478): void { const N = q ? 26 : 12, f = (yy: number, e: number): Ring => { const [c, rx, rz] = torsoR(yy); return { p: [c, yy, 0], r: [rx + t + e, rz + t + e], w: torsoW(0, yy), sq: SQ }; }; b.loft([f(y - h / 2, -0.006), f(y - h / 2 + 0.001, 0.004), f(y + h / 2 - 0.001, 0.004), f(y + h / 2, -0.006)], N, { crease: 40, ...o }); const s = surf(y, 0, t + 0.006); b.box(0.008, h * 1.05, 0.05, s.p[0], y, 0, { c: buckle, metal: 0.25, rough: 0.35, w: torsoW }); }
 
 export function pack(b: Mb, id: string, q: number, t: number, bag: Mb['bone'] = [B.chest, 0, 0]): void {
   const c = surf(1.25, PI, t).p[0], m: MatO = { cls: CL.pack, rough: 0.88 }, web: MatO = { cls: CL.pack, k: 0.42, rough: 0.9 }; b.on(bag);

@@ -1,4 +1,5 @@
 // Silah tezgâhı ekranı. Bench: open(uid) / close() / update(dt). Oyunla yalnız GameApi üstünden konuşur; durumu her komuttan sonra yeniden okur.
+import { onPinch, touch } from '../../core/touch';
 import '../theme.css';
 import './bench.css';
 import type { GameApi, GunState, ItemInst, T2 } from '../../core/types';
@@ -47,7 +48,8 @@ export class Bench {
   private box = { x0: 0, x1: 1, y0: 0, y1: 1 };
   private layout(): void {
     if (!this.el) return; const r = this.el.getBoundingClientRect(), a = this.q('.bn-left').getBoundingClientRect(), b = this.q('.bn-right').getBoundingClientRect(), t = this.q('.bn-top').getBoundingClientRect(), f = this.q('.bn-bar').getBoundingClientRect();
-    this.box = { x0: a.right - r.left + 12, x1: b.left - r.left - 12, y0: t.bottom - r.top + 10, y1: f.top - r.top - 10 }; this.stage?.setSize(r.width, r.height, (this.box.x1 - this.box.x0) / r.width);
+    const low = a.top - r.top > r.height * .4, s = this.q('.bn-stage').getBoundingClientRect(); /* dikey telefon: paneller altta, silah üstte */
+    this.box = { x0: low ? 10 : a.right - r.left + 12, x1: low ? r.width - 10 : b.left - r.left - 12, y0: t.bottom - r.top + 10, y1: f.top - r.top - 10 }; this.stage?.setSize(s.width, s.height, (this.box.x1 - this.box.x0) / r.width);
   }
 
   // ---------- durum ----------
@@ -116,7 +118,7 @@ export class Bench {
     const parts = this.q('.bn-parts'), row = (e: Event) => (e.target as HTMLElement).closest<HTMLElement>('[data-rid]')?.dataset.rid ?? null;
     parts.addEventListener('pointerover', e => { const r = row(e); if (r !== this.hover && !this.drag?.on) { this.hover = r; this.preview(); } }); parts.addEventListener('pointerleave', () => { if (!this.drag?.on) { this.hover = null; this.preview(); } });
     parts.addEventListener('dblclick', e => { const r = row(e); if (r) this.attach(this.cand(r)); });
-    parts.addEventListener('pointerdown', e => { if ((e.target as HTMLElement).closest('button')) return; const c = this.cand(row(e)); if (c && e.button === 0) { this.drag = { c, x: e.clientX, y: e.clientY, on: false, el: null }; if (this.rid !== c.rid) { this.rid = c.rid; this.plan = null; this.markRows(); this.preview(); } } });
+    parts.addEventListener('pointerdown', e => { if ((e.target as HTMLElement).closest('button')) return; const c = this.cand(row(e)); if (c && e.button === 0) { if (e.pointerType !== 'touch') this.drag = { c, x: e.clientX, y: e.clientY, on: false, el: null }; if (this.rid !== c.rid) { this.rid = c.rid; this.plan = null; this.markRows(); this.preview(); } } });
     el.addEventListener('pointermove', e => {
       const d = this.drag; if (!d) return; if (!d.on && Math.hypot(e.clientX - d.x, e.clientY - d.y) > 7) { d.on = true; const g = d.el = document.createElement('div'); g.className = 'bn-drag' + (d.c.key && (this.cat || !d.c.lack.length) ? '' : ' no'); g.innerHTML = icon(d.c.it ?? d.c.id, 40) + `<span>${esc(this.t(PARTS[d.c.id].n))}</span>`; el.append(g); el.classList.add('bn-dragging'); }
       if (d.on) { d.el!.style.transform = `translate(${e.clientX - el.getBoundingClientRect().left + 10}px,${e.clientY - el.getBoundingClientRect().top + 8}px)`; e.preventDefault(); }
@@ -126,7 +128,7 @@ export class Bench {
     const left = this.q('.bn-slot'); left.addEventListener('pointerover', e => { const p = !!(e.target as HTMLElement).closest('[data-act=detach]'); if (p !== this.pull) { this.pull = p; this.preview(); } }); left.addEventListener('pointerleave', () => { if (this.pull) { this.pull = false; this.preview(); } });
     // sahne: sürükle döndür, tekerlek yaklaş, tık yuva seç
     const st = this.q('.bn-stage'); let sx = 0, sy = 0, moved = 0, down = false; st.addEventListener('pointerdown', e => { down = true; moved = 0; sx = e.clientX; sy = e.clientY; st.setPointerCapture(e.pointerId); }); st.addEventListener('pointermove', e => { if (!down) { return; } const dx = e.clientX - sx, dy = e.clientY - sy; sx = e.clientX; sy = e.clientY; moved += Math.abs(dx) + Math.abs(dy); if (moved > 4) this.stage?.rotate(dx, dy); });
-    st.addEventListener('pointerup', e => { down = false; if (moved > 4 || !this.stage) return; const r = st.getBoundingClientRect(), k = this.stage.pick(e.clientX - r.left, e.clientY - r.top); this.setKey(k && k !== 'body' ? k : null); }); st.addEventListener('pointercancel', () => { down = false; }); st.addEventListener('dblclick', () => this.stage?.resetView()); st.addEventListener('wheel', e => { e.preventDefault(); this.stage?.dolly(Math.exp(e.deltaY * .0011)); }, { passive: false });
+    st.addEventListener('pointerup', e => { down = false; if (moved > 4 || !this.stage) return; const r = st.getBoundingClientRect(), k = this.stage.pick(e.clientX - r.left, e.clientY - r.top); this.setKey(k && k !== 'body' ? k : null); }); st.addEventListener('pointercancel', () => { down = false; }); onPinch(st, k => this.stage?.dolly(1 / k)); st.addEventListener('dblclick', () => this.stage?.resetView()); st.addEventListener('wheel', e => { e.preventDefault(); this.stage?.dolly(Math.exp(e.deltaY * .0011)); }, { passive: false });
     this.q('.bn-right').addEventListener('change', e => { const i = e.target as HTMLInputElement; if (i.name === 'gunname') this.rename(i.value); });
   }
   private rename(v: string): void { const it = this.gunItem; if (!it) return; const n = v.trim().slice(0, 40); if (n === this.t(itemName(it))) return; this.api.cmd({ t: 'rename', uid: it.uid, name: n === this.t(gunName(it.gun)) ? '' : n }); this.sync(); }
@@ -149,7 +151,7 @@ export class Bench {
     this.drawTop(g); this.drawGuns(); this.drawSlot(g); this.drawParts(g); this.drawBar(); this.drawPlan(g); this.layout(); this.preview();
   }
   private drawTop(g: GunState): void {
-    const n = countBuilds(g.plat); this.q('.bn-top').innerHTML = `<h1 class="tape">${this.t(['Silah tezgâhı', 'Weapon bench'])}</h1><div class="bn-mode" role="group"><button type="button" class="btn${this.cat ? '' : ' on'}" data-act="inv"${this.guns.length ? '' : ' disabled'} title="K">${this.t(['Elimdekiler', 'My parts'])}</button><button type="button" class="btn${this.cat ? ' on' : ''}" data-act="cat" title="K">${this.t(['Atölye kataloğu', 'Workshop catalogue'])}</button></div><p class="bn-count"><b>${num(n, 0, this.L)}</b> ${this.t([`farklı kurulum: ${PLATFORMS[g.plat].n[0].replace(/ gövdesi$/, '')}`, `working builds: ${PLATFORMS[g.plat].n[1].replace(/ (receiver|frame)$/, '')}`])}</p><button type="button" class="btn bn-x" data-act="close">${this.t(['Tezgâhtan kalk (Esc)', 'Leave bench (Esc)'])}</button>`;
+    const n = countBuilds(g.plat); this.q('.bn-top').innerHTML = `<h1 class="tape">${this.t(['Silah tezgâhı', 'Weapon bench'])}</h1><div class="bn-mode" role="group"><button type="button" class="btn${this.cat ? '' : ' on'}" data-act="inv"${this.guns.length ? '' : ' disabled'} title="K">${this.t(['Elimdekiler', 'My parts'])}</button><button type="button" class="btn${this.cat ? ' on' : ''}" data-act="cat" title="K">${this.t(['Atölye kataloğu', 'Workshop catalogue'])}</button></div><p class="bn-count"><b>${num(n, 0, this.L)}</b> ${this.t([`farklı kurulum: ${PLATFORMS[g.plat].n[0].replace(/ gövdesi$/, '')}`, `working builds: ${PLATFORMS[g.plat].n[1].replace(/ (receiver|frame)$/, '')}`])}</p><button type="button" class="btn bn-x" data-act="close">${this.t(touch.on ? ['Tezgâhtan kalk', 'Leave bench'] : ['Tezgâhtan kalk (Esc)', 'Leave bench (Esc)'])}</button>`;
   }
   private drawGuns(): void {
     const box = this.q('.bn-guns'), y = box.scrollTop, p = this.api.sim.player;
@@ -158,7 +160,7 @@ export class Bench {
     const s = box.querySelector<HTMLElement>('.sel'); if (s && (s.offsetTop < box.scrollTop || s.offsetTop + s.offsetHeight > box.scrollTop + box.clientHeight)) box.scrollTop = s.offsetTop - 30;
   }
   private drawSlot(g: GunState): void {
-    const b = this.q('.bn-slot'), k = this.key; if (!k) { b.innerHTML = `<h2>${this.t(['Uyan bütün parçalar', 'Every part that fits'])}</h2><p class="bn-note">${this.t(['Bir yuva seç: etikete ya da silahın üstüne tıkla.', 'Pick a slot: click a tag or the weapon itself.'])}</p>`; return; }
+    const b = this.q('.bn-slot'), k = this.key; if (!k) { b.innerHTML = `<h2>${this.t(['Uyan bütün parçalar', 'Every part that fits'])}</h2><p class="bn-note">${this.t(['Bir yuva seç: etikete ya da silahın üstüne dokun.', 'Pick a slot: click a tag or the weapon itself.'])}</p>`; return; }
     const s = g.parts[k], d = s && PARTS[s.id], l = d && !this.cat ? lacks(d, this.own, 99, true) : [], dr = d ? swapped(g, k, null).drops : []; b.innerHTML = `<h2>${esc(this.t(keyName(k)))}</h2>${d ? `<div class="bn-inst"><span><b>${esc(this.t(d.n))}</b><small>${this.cat ? this.stars(d.tier) : `${this.t(['takılı', 'fitted'])} · ${this.pct(s.cond * 100)}`}</small></span><button type="button" class="btn" data-act="detach"${l.length ? ' disabled' : ''} title="Delete">${this.t(['Sök', 'Remove'])}</button></div>${l.map(x => `<p class="bn-lack">${esc(this.t(x))}</p>`).join('')}${dr.length ? `<p class="bn-note bn-fall">${this.t(['Sökersen birlikte düşer: ', 'Removing it also drops: '])}${esc(dr.map(x => this.t(PARTS[g.parts[x].id].n)).join(', '))}</p>` : ''}` : `<p class="bn-note${reqMissing(g, k) ? ' bn-lack' : ''}">${reqMissing(g, k) ? this.t(['Boş. Bu parça olmadan çalışmaz.', 'Empty. It will not work without this.']) : this.t(['Boş yuva', 'Empty slot'])}</p>`}`;
   }
   private stars(t: number): string { return this.t([['', 'yaygın', 'seyrek', 'nadir', 'çok nadir'][t], ['', 'common', 'uncommon', 'rare', 'very rare'][t]] as unknown as T2); }
