@@ -13,6 +13,8 @@ const CFG: Record<SectionId, SecCfg> = {
 const LOW = new Set<SectionId>(['vc', 'cb', 'bn', 'tb', 'tu', 'timp']), HIGH = new Set<SectionId>(['vln1', 'vln2', 'fl', 'ob', 'tp', 'perc']);
 const PERC: Record<string, [string, number]> = { snare: ['snare', 0], snaredrum: ['snare', 0], bassdrum: ['bassdrum', 3], cymbal: ['cymbal', 1], cymbals: ['cymbal', 1], crash: ['cymbal', -2], clash: ['cymbal', -2], suscymbal: ['suscymbal', -2], susp: ['suscymbal', -2], triangle: ['triangle', -2], tambourine: ['tambourine', -4], tamb: ['tambourine', -4] };
 const STRINGS = new Set(['vln', 'vla', 'vc', 'cb', 'svl']);
+/** ölçülen algısal gecikmenin telafisi (sn): [uzun, kısa] — kalın çalgılar geç konuşur */
+const EARLY: Partial<Record<SectionId, [number, number]>> = { vln1: [.016, 0], vln2: [.016, 0], vla: [.024, 0], vc: [.026, .01], cb: [.026, .022], cl: [.01, 0], hn: [.02, .01], tb: [.014, 0], tu: [.02, .008] };
 const MAXV = 96, LOOK = .19, DSP = .011;                 // DSP: ana hattaki sabit gecikme (wow hattı 5 ms + sıkıştırıcı 6 ms)
 const dB = (x: number) => 10 ** (x / 20), clamp = (x: number, a: number, b: number) => x < a ? a : x > b ? b : x;
 /** gürlük düzeyi 0..1 → dB */
@@ -189,7 +191,7 @@ export class Orchestra implements IOrchestra {
     }
   }
   private spawn(o: { s: Sample; bank: Bank; sec: SectionId; busK: 0 | 1; rate: number; on: number; g: number; leg: boolean; chase: boolean; x: number; midi: number; kind: Kind; qEnd: number; dur: number; art: Art; key: number }) {
-    const { s, rate, on, kind } = o, c = this.ctx, now = c.currentTime; if (this.voices.length >= MAXV - 2) this.steal(now, o.g); const loop = s.ls !== undefined, src = c.createBufferSource(), gain = c.createGain(), eff = rate * 2 ** (this.sag / 1200); src.buffer = o.bank.buf; src.playbackRate.value = eff; const base = o.bank.off + s.t; let off = 0, ts = on - s.a / eff, fin = 0;
+    const { s, rate, on, kind } = o, c = this.ctx, now = c.currentTime; if (this.voices.length >= MAXV - 2) this.steal(now, o.g); const loop = s.ls !== undefined, src = c.createBufferSource(), gain = c.createGain(), eff = rate * 2 ** (this.sag / 1200); src.buffer = o.bank.buf; src.playbackRate.value = eff; const base = o.bank.off + s.t; let off = 0, ts = on - s.a / eff - (kind === 'pizz' ? 0 : EARLY[o.sec]?.[loop ? 0 : 1] ?? 0), fin = 0;
     if (loop && (o.leg || o.chase)) { off = o.chase ? Math.max(0, s.ls! - s.t) : s.a + .012; ts = on - .018; fin = o.chase ? .12 : .045; }                  // bağlı nota: atağı atla, çapraz geç
     if (ts < now + .002) { off += (now + .002 - ts) * eff; ts = now + .002; fin = Math.max(fin, .006); } if (!loop && off >= s.d - .02) return;
     let node: AudioNode = src; const hi = s.l > 0 || o.bank.kinds.get(kindKey(kind, s.i))!.length === 1, b = hi ? clamp((o.x - .45) / .5, 0, 1) : clamp(o.x / .5, 0, 1); let fc = (hi ? 4600 : 2300) * 2 ** (b * 2.1); fc = Math.max(fc, 440 * 2 ** ((o.midi - 69) / 12) * 3); if (fc < 13500 && o.sec !== 'perc') { const f = c.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = .1; f.frequency.value = fc; src.connect(f); node = f; }

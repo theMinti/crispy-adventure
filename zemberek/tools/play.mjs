@@ -8,6 +8,6 @@ const t0 = Date.now(); await p.goto(`${process.env.BASE ?? 'http://127.0.0.1:520
 const st = () => p.evaluate('JSON.stringify({...__game.state,stats:__stats,q:+__game.state.q.toFixed(2)})');
 await p.screenshot({ path: `shots/${pre}-acilis.png` }); await p.evaluate('__audio.resume();__game.toTitle()'); await p.waitForTimeout(3500); await p.screenshot({ path: `shots/${pre}-baslik.png` });
 await p.evaluate(`__game.toProgram('${id}');__game.preview('${id}')`); await p.waitForTimeout(3000); await p.screenshot({ path: `shots/${pre}-program.png` });
-await p.evaluate(`__game.start('${id}',${d},'${mode}')`); const t1 = Date.now();
+await p.evaluate(`__game.start('${id}',${d},'${mode}')`); const t1 = Date.now(); if (process.env.JS) { await p.waitForFunction('__game.ctx.piece'); await p.evaluate(process.env.JS); }
 for (const s of shots.split(',').map(Number)) { await p.waitForTimeout(Math.max(0, s * 1000 - (Date.now() - t1))); await p.screenshot({ path: `shots/${pre}-${s}.png` }); console.log(s + ' sn', await st()); }
 await b.close();

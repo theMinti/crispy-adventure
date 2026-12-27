@@ -18,7 +18,7 @@ const GI: Record<Grade, number> = { parlak: 0, iyi: 1, daginik: 2, kacti: 3 };
 export interface Parts { orch: Orchestra; sfx: Sfx; ui: UI; input: Input; cues: Cues; scenery: Scenery; audience: Audience; musicians: { setParts(p: PieceData['parts'] | null): void }; modules: RenderModule[]; camera: THREE.PerspectiveCamera; }
 
 export class Game {
-  ctx: FrameCtx; dir = new Director(); paused = false; bot = false; botSkill = 1; nofail = false;
+  ctx: FrameCtx; dir = new Director(); paused = false; bot = false; nofail = false;
   private piece: PieceData | null = null; private map!: TimeMap; private chart: ChartEvent[] = []; private beats: BeatEvent[] = []; private judge: Judge | null = null; private mode: Mode = 'konser'; private diff: Difficulty = 0; private cache = new Map<PieceId, PieceData>();
   private score = 0; private raw = 0; private maxRaw = 1; private combo = 0; private maxCombo = 0; private counts: Record<Grade, number> = rec(['parlak', 'iyi', 'daginik', 'kacti'] as const, 0); private stat = { t: 0, tn: 0, cue: 0, cueN: 0, nu: 0, nuN: 0, bias: 0, biasN: 0 }; private bias = 0;
   private level = rec(SECTIONS, 1); private dullUntil = rec(SECTIONS, 0); private slop = 0; private lift = 0; private rawLift = 0; private windA = 0; private lastAng = 0; private windTick = 0; private windIdle = 0; private started = false; private endAt = 0; private markI = -1; private steps: ReturnType<typeof buildLesson>['steps'] = []; private stepI = 0; private token = 0; private countIn = -1; private prevStars: Record<string, { s: [number, number, number]; b: [number, number, number] }> = {}; private roses = 0; private brokenQ = 0; private lastIctus = 0; private freeScale = 1; private botCues = new Set<ChartEvent>(); private hud: HudState = { spring: 0.6, score: 0, combo: 0, mult: 1, progress: 0, mark: '', bpm: 0, targetBpm: 0, dyn: 0, lift: 0, mode: 'konser' };
@@ -51,7 +51,7 @@ export class Game {
   }
   private wind() { this.p.sfx.loop('tuning', false); this.dir.go('podium', 1.8); this.setPhase('wind'); this.p.ui.banner('Zembereği kur', this.ctx.input.source === 'fare' ? 'Fareyi daire çizerek çevir' : 'Sağ elinle daireler çiz', 3); }
   private play() {
-    const pd = this.piece!; const { orch, ui, cues, sfx } = this.p; const [q0, n, bl] = this.map.meter(0); sfx.play('wind-full'); this.ctx.spring = 0.62; orch.setSpring(1); orch.setTempoScale(this.mode === 'ders' ? 0.82 : 1); orch.setDynamics(1); orch.setSlop(0); for (const s of SECTIONS) orch.setSection(s, 1, 0.01); this.setPhase('play'); ui.hint(null);
+    const pd = this.piece!; const { orch, ui, cues, sfx } = this.p; const [q0, n, bl] = this.map.meter(0); sfx.play('wind-full'); this.ctx.spring = 0.62; orch.setSpring(1); orch.setTempoScale(this.mode === 'ders' ? 0.82 : 1); orch.setDynamics(1); orch.setSlop(0); for (const s of SECTIONS) orch.setSection(s, 1, 0.01); this.setPhase('play'); ui.banner(''); ui.hint(null); this.botT = now();
     const bs = 60 * bl / this.map.qpm(0) / (this.mode === 'ders' ? 0.82 : 1); let bars = 1; while (bars * n * bs < 2.4) bars++; const lead = Math.max(2.6, bars * n * bs + 0.35);
     this.judge = new Judge(this.chart, orch, v => this.verdict(v), this.diff, on => { this.dir.punch(on ? 1 : 0.5); }); if (this.ctx.input.source !== 'fare') { this.judge.scale *= 1.2; this.judge.radius *= 1.2; } this.judge.latency = this.p.ui.settings.latency / 1000;
     cues.setChart(this.chart, Math.max(2 * this.map.qpm(0), 1.6 * Math.max(...this.piece!.tempos.map(t => t[1]))) / 60); orch.start(0, lead); this.started = true; this.countIn = q0 - bars * n * bl; this.pathHead = -1; if (this.mode === 'serbest') ui.hint('Serbest kürsü: tempo senin kolunda. Bölümlere tuşlarla ağırlık ver, boşlukla büyüt.', ['A', 'S', 'D', 'F']); this.lastIctus = 0;
@@ -98,8 +98,8 @@ export class Game {
     const f = this.p.input.frame, c = this.ctx.input; c.source = f.source; Object.assign(c.right, f.right); const L = c.left; L.active = f.left.active; L.x = f.left.x; L.y = f.left.y; L.vx = f.left.vx; L.vy = f.left.vy; L.fist = f.left.fist;
     let raw = f.left.lift; const sw = this.judge?.swell?.e; const se = sw && sw.k === 'swell' ? sw : null;
     if (this.bot && this.ctx.phase === 'play') { const q = this.ctx.q, T = now(), rate = this.ctx.bpm / 60 * this.map.meter(Math.max(0, q))[2]; const n = clamp(Math.ceil((T - this.botT) * 90), 1, 90), t0 = Math.max(this.botT, T - 1);
-      for (let j = 1; j <= n; j++) { const tj = t0 + (T - t0) * j / n; this.botPath(q - (this.judge?.hold ? 0 : (T - tj) * rate), c.right); this.judge?.sample(tj, c.right.x, c.right.y); } this.botT = T; c.right.active = true; raw = se ? se.v0 + (se.v1 - se.v0) * (q - se.q) / (se.q1 - se.q) : 0.2;
-      for (const e of this.chart) if ((e.k === 'cue' || e.k === 'cut') && !this.botCues.has(e) && this.p.orch.timeAt(e.q) <= now()) { this.botCues.add(e); if (this.botSkill > 0) this.act(e.k === 'cue' ? { k: 'cue', t: now(), zone: e.zone } : { k: 'cut', t: now() }); }
+      for (let j = 1; j <= n; j++) { const tj = t0 + (T - t0) * j / n; this.botPath(q - (this.judge?.hold ? 0 : (T - tj) * rate), c.right); if (this.nofail) this.judge?.sample(tj, c.right.x, c.right.y); } this.botT = T; c.right.active = true; raw = se ? se.v0 + (se.v1 - se.v0) * (q - se.q) / (se.q1 - se.q) : 0.2;
+      for (const e of this.chart) if ((e.k === 'cue' || e.k === 'cut') && !this.botCues.has(e) && this.p.orch.timeAt(e.q) <= now()) { this.botCues.add(e); if (this.nofail) this.act(e.k === 'cue' ? { k: 'cue', t: now(), zone: e.zone } : { k: 'cut', t: now() }); }
       if (this.judge?.hold && this.judge.hold.e.k === 'hold' && now() - this.judge.holdSince > this.judge.hold.e.min + 0.05) this.act({ k: 'cut', t: now() });
     } else if (f.source === 'fare') { // boşluk ikili bir tuş: şerit varken el hedefi izler
       const up = raw > this.rawLift + 1e-4 || raw > 0.985; this.rawLift = raw;
@@ -152,7 +152,7 @@ export class Game {
   dismissResults() { this.onEnd = null; }
   get state() { return { phase: this.ctx.phase, q: this.ctx.q, score: this.score, combo: this.combo, spring: this.ctx.spring, counts: this.counts, stat: this.stat, bias: this.bias, chart: this.chart.length, mode: this.mode, screen: this.p.ui.screen }; }
 }
-export const SECONDS: Partial<Record<PieceId, number>> = {};
+export const SECONDS: Partial<Record<PieceId, number>> = { mozart: 113, nese: 181, yedi: 185, carmen: 123, dvorak: 183, grieg: 131, bes: 135 };
 function curve(a: [number, number][], q: number): number { let i = a.length - 1; while (i > 0 && a[i][0] > q) i--; const n = a[i + 1]; return n && n[0] > a[i][0] ? a[i][1] + (n[1] - a[i][1]) * clamp((q - a[i][0]) / (n[0] - a[i][0]), 0, 1) : a[i]?.[1] ?? 0.5; }
 function critic(broken: boolean, stars: number, t: number, c: number, n: number, bias: number): string {
   if (broken) return t < 0.4 ? 'Orkestra bageti göremedi. Acele etme: boncuğa değil, halkaya bak.' : 'İyi gidiyordun; art arda kaçan girişler zembereği boşalttı.';
