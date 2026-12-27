@@ -32,7 +32,7 @@ export function buildChart(p: PieceData, d: Difficulty, map = new TimeMap(p)): C
       const bs = 60 * bl / map.qpm(q); let stride = 1;
       if (n === 4) stride = bs >= BEAT_GAP[d] ? 1 : bs * 2 >= BEAT_GAP[d] ? 2 : 4; else if (n === 2) stride = bs >= BEAT_GAP[d] ? 1 : 2; else if (n === 3) stride = bs >= BEAT_GAP[d] ? 1 : 3;
       if (prev && stride !== prev && Math.abs(Math.log2(bs * Math.min(stride, prev) / BEAT_GAP[d])) < 0.08) stride = Math.max(stride, prev); prev = stride;
-      if (n === 1 && bs < BEAT_GAP[d]) { if (bar % 2 === 0) beat(q, 0, 2, true); else beat(q, 1, 2, false); continue; }
+      if (n === 1 && bs < BEAT_GAP[d]) { if (d === 0 && bs < 0.68) { if (bar % 2 === 0) beat(q, 0, 1, true); continue; } if (bar % 2 === 0) beat(q, 0, 2, true); else beat(q, 1, 2, false); continue; }
       const of = n / stride; for (let i = 0; i < of; i++) if (q + i * stride * bl < q1 - 1e-3) beat(q + i * stride * bl, i, of, i === 0);
     }
   }

@@ -36,6 +36,8 @@ export interface PieceData {
   holds: { q: number; min: number; max: number }[];
   /** kesişler: tutti susuşu / son akor bitişi. */
   cuts: number[];
+  /** aynı bölüm birden çok kayıt olabilir (ör. fl + piccolo) */
+  parts: PartData[];
   /** bölüm başlıkları (arayüz, dekor sahne değişimi): kısa Türkçe ad */
   marks: { q: number; name: string }[];
 }
