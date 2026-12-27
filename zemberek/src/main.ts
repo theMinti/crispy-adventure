@@ -7,7 +7,10 @@ const q = new URLSearchParams(location.search);
 async function boot() {
   const canvas = document.getElementById('sahne') as HTMLCanvasElement, root = document.getElementById('arayuz')!;
   const audio = new AudioContext({ latencyHint: 'interactive' }); const master = audio.createGain(); const lim = audio.createDynamicsCompressor(); lim.threshold.value = -3; lim.ratio.value = 12; lim.attack.value = 0.003; lim.release.value = 0.15; master.connect(lim).connect(audio.destination);
-  const orch = new Orchestra(audio), sfx = new Sfx(audio); orch.out.connect(master); sfx.out.connect(master);
+  const orch = new Orchestra(audio), sfx = new Sfx(audio); 
+  // sakin yerler dizüstü hoparlöründe de duyulsun: atağı bozmayan yavaş, yumuşak kompresör (nüans farkı korunur)
+  const glue = audio.createDynamicsCompressor(); glue.threshold.value = -40; glue.knee.value = 20; glue.ratio.value = 1.9; glue.attack.value = 0.04; glue.release.value = 0.6; orch.out.connect(glue).connect(master);
+  sfx.out.connect(master);
   let game: Game | null = null; let input!: Input;
   const ui = new UI(root, {
     onEnter: () => { void audio.resume(); game!.toTitle(); },
