@@ -1,5 +1,6 @@
 // Oyuncu pozları: hareket tabanı (dur/yürü/koş/eğil, her yöne) + silaha göre duruş + bütün Act türleri.
 import type { Act } from '../../core/types';
+import type { Feet } from './motion';
 import { ANK, B, P, V, at, eulRel, fk, setP } from './rig';
 import { G, K, PI, TAU, arm, carry, cl, cos, fingers, foot, frameAt, fr, gait, grip, haftGrip, hold, mix, n1, onChest, placeW, reach, reset, restHands, s, sin, solveBody, ss, wrist } from './pose';
 
@@ -8,6 +9,7 @@ export const enum Hp { none, mag, shell, can, bottle, book, roll, hammer, needle
 export const I = {
   act: 'none' as Act, t: 0, dur: 1, seed: 0, time: 0, held: 'none' as Held, pump: false, single: false, lx: 0.25, ly: 0, lz: 0, magx: 0.09, magy: -0.12, len: 0.8, leftItem: false,
   phase: 0, speed: 0, mdx: 1, mdz: 0, mv: 0, run: 0, crouch: 0, aim: 0, tw: 0 /*bakış - kök*/, limp: 0, tired: 0, shot: 9, seat: 0, bed: 0, still: false, hurt: 0, turn: 0,
+  /** ivmeden yatma: öne, sağa; dönüşte gövde gecikmesi */ lf: 0, ls: 0, lag: 0, dt: 0, feet: null as Feet | null,
 };
 /** Çıktı: aksesuar, el eşyası gizli mi, sırtta mı */
 export const O = { prop: Hp.none as Hp, propHand: -1, hide: false, y: 0, hem: 0 };
@@ -19,21 +21,24 @@ function legs(): void {
   // durağan duruş: silahla sol ayak önde, ağırlık yavaşça yer değiştirir
   const gun = I.held === 'rifle' || I.held === 'pistol' || I.held === 'spear' || I.held === 'two', st = gun ? mix(0.09, 0.16, Math.max(I.aim, c)) : 0.035, sway = n1(I.time * 0.45, 1.3) * 0.016 * (1 - mv) * (1 - I.aim * 0.6), y0 = mix(0.905, 0.6, c);
   const L = stride(I.speed, run, c), ph = I.phase, duty = mix(mix(0.63, 0.37, run), 0.68, c); gait(ph, L, duty, mix(mix(0.075, 0.2, run), 0.07, c), mix(0.75, 1.0, run) * (1 - 0.5 * c), mix(0.32, 0.12, run), mix(0.0, -0.06, run), mix(0.085, 0.055, run) + 0.04 * c + side * 0.03, run, mdx, mdz, I.limp);
-  // yerinde dönerken ayaklar sırayla kalkar
-  const tn = cl(Math.abs(I.turn) * 0.35) * (1 - mv), tl = Math.max(0, sin(I.time * 13)) * 0.05 * tn, tr = Math.max(0, -sin(I.time * 13)) * 0.05 * tn;
-  s.rx = mix(-st, foot.rx, mv); s.ry = mix(ANK + tr, foot.ry, mv); s.rz = mix(0.13 + 0.03 * c, foot.rz, mv); s.rpt = foot.rpt * mv; s.lx = mix(st, foot.lx, mv); s.ly = mix(ANK + tl, foot.ly, mv); s.lz = mix(-0.12 - 0.03 * c, foot.lz, mv); s.lpt = foot.lpt * mv; s.ryw = mix(0.38, 0.1, mv) + 0.1 * c; s.lyw = mix(-0.12, -0.1, mv) - 0.1 * c;
-  if (c > 0.02) { const h = c * (1 - mv); s.rx -= 0.16 * h; s.rpt = mix(s.rpt, -0.6, h); s.ry += 0.075 * h; s.lx += 0.08 * h; }
+  // dururken ayaklar yere çivili; gövde dönünce ya da itilince adım atıp toparlanırlar
+  const F = I.feet; let rx = -st - 0.16 * c, rz = 0.13 + 0.03 * c, rw = 0.38 + 0.1 * c, ry = 0, lx = st + 0.08 * c, lz = -0.12 - 0.03 * c, lw = -0.12 - 0.1 * c, ly = 0; if (F) { if (mv < 0.98) { F.stand(rx, rz, rw, lx, lz, lw, mv > 0.6 ? 0 : I.dt, cl(Math.abs(I.turn) * 0.3)); const a = F.out[0], b = F.out[1]; rx = a.x; rz = a.z; ry = a.y; rw = a.w; lx = b.x; lz = b.z; ly = b.y; lw = b.w; s.pz -= F.shift * 0.03 * (1 - mv); } }
+  s.rx = mix(rx, foot.rx, mv); s.ry = mix(ANK + ry, foot.ry, mv); s.rz = mix(rz, foot.rz, mv); s.rpt = foot.rpt * mv; s.lx = mix(lx, foot.lx, mv); s.ly = mix(ANK + ly, foot.ly, mv); s.lz = mix(lz, foot.lz, mv); s.lpt = foot.lpt * mv; s.ryw = mix(rw, 0.1, mv); s.lyw = mix(lw, -0.1, mv);
+  if (F && mv > 0.6) { F.capture(0, s.rx, s.rz, s.ry - ANK, s.ryw); F.capture(1, s.lx, s.lz, s.ly - ANK, s.lyw); }
+  if (c > 0.02) { const h = c * (1 - mv); s.rpt = mix(s.rpt, -0.6, h); s.ry += 0.075 * h; }
   s.rkz = 0.2 + 0.35 * c; s.lkz = -0.2 - 0.35 * c;
   const bob = mix(-cos(2 * TAU * ph) * 0.017, cos(2 * TAU * (ph - 0.43)) * 0.036, run) * mv, lame = I.limp ? Math.max(0, cos(TAU * (ph - (I.limp > 0 ? 0.28 : 0.78)))) * Math.abs(I.limp) : 0;
-  s.py = y0 - 0.028 * mv * (1 - run) - mix(0, 0.05, run) * mv + bob + br * 0.4 - lame * 0.045 * mv; s.pz = sway + sin(TAU * ph) * mix(0.02, 0.01, run) * mv; s.px = mix(-0.01, 0.0, mv) - 0.07 * c;
+  s.py = y0 - 0.028 * mv * (1 - run) - mix(0, 0.05, run) * mv + bob + br * 0.4 - lame * 0.045 * mv; s.pz += sway + sin(TAU * ph) * mix(0.02, 0.01, run) * mv; s.px = mix(-0.01, 0.0, mv) - 0.07 * c;
   const hip = cos(TAU * ph) * mix(0.12, 0.2, run) * mv * mdx; s.pyw = -hip; s.prl = sin(TAU * ph) * 0.035 * mv + sway * 0.8 + lame * 0.09 * Math.sign(I.limp) * mv; s.ppt = -0.04 * mv - 0.1 * run - 0.16 * c;
   s.syw = hip * 0.7; s.cyw = hip * 0.9; s.spt = -0.02 - 0.09 * run * mdx - 0.16 * c - 0.09 * I.tired; s.cpt = -0.02 - 0.1 * run - 0.15 * c - 0.1 * I.tired + br * 1.6; s.crl = -s.prl * 0.7; s.srl = -s.prl * 0.4;
   // bakış yönü: burulma omurgaya dağılır
   const tw = I.tw; s.pyw += tw * 0.22; s.syw += tw * 0.3; s.cyw += tw * 0.48; s.habs = true; s.hyw = tw + (1 - I.aim) * (1 - run) * n1(I.time * 0.33, 4.1) * 0.16 * (1 - mv * 0.6); s.hpt = -0.03 - 0.06 * run + br - 0.12 * I.tired; s.hrl = 0; s.hemx = 0.12 * run * mv + 0.05 * mv; s.hemz = sin(TAU * ph) * 0.05 * mv;
+  // ağırlık: kalkarken öne, fren yaparken geriye, dönüşte içe yatar; üst gövde dönüşü bir an geriden izler
+  const lf = I.lf, ls = I.ls, lg = I.lag * (1 - I.aim * 0.8); s.px += lf * 0.3; s.py -= Math.abs(lf) * 0.12 + Math.abs(ls) * 0.06; s.ppt -= lf * 0.45; s.spt -= lf * 0.3; s.cpt -= lf * 0.25 * (1 - I.aim * 0.7); s.pz += ls * 0.3; s.prl += ls * 0.55; s.srl += ls * 0.2; s.crl += ls * 0.15; s.syw -= lg * 0.4; s.cyw -= lg * 0.6; s.hemx -= lf * 0.9; s.hemz -= ls * 0.9 + lg * 0.4;
 }
 const sw = (o = 0) => cos(TAU * (I.phase + o)) * I.mv;
 /** Serbest kol sallanışı */
-function swing(sd: number, k = 1): void { const f = -sw(sd > 0 ? 0 : 0.5) * k * Math.max(0.35, Math.abs(I.mdx)), r = I.run * I.mv; arm(sd, mix(0.06 + f * 0.42, 0.05 + f * 0.85, r) + 0.12 * I.crouch, mix(0.1, 0.17, r), -0.12 - 0.25 * r, mix(0.24 + Math.max(0, f) * 0.35, 1.55 + f * 0.3, r) + 0.3 * I.crouch); wrist(sd, 0.05, 0, 0.1, mix(0.45, 1.25, r)); }
+function swing(sd: number, k = 1): void { const f = -sw(sd > 0 ? 0 : 0.5) * k * Math.max(0.35, Math.abs(I.mdx)), r = I.run * I.mv; arm(sd, mix(0.06 + f * 0.42, 0.05 + f * 0.85, r) + 0.12 * I.crouch - I.lf * 0.7, mix(0.1, 0.17, r) + Math.abs(I.ls) * 0.35 + Math.abs(I.lf) * 0.25, -0.12 - 0.25 * r, mix(0.24 + Math.max(0, f) * 0.35, 1.55 + f * 0.3, r) + 0.3 * I.crouch); wrist(sd, 0.05, 0, 0.1, mix(0.45, 1.25, r)); }
 const kick = () => I.shot < 0.7 ? Math.exp(-I.shot * 13) : 0;
 const el = () => I.t * Math.max(0.05, I.dur);
 /** Uzun namlu tutuşu. a: nişan ağırlığı */

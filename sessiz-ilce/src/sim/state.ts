@@ -4,12 +4,13 @@ import { Rng } from '../core/rng'; import { clamp } from '../core/math'; import 
 import { SKILLS, OCCS, TRAITS, xpNeed, PERK_LVLS, type StatKey, type Mods } from '../data/skills'; import { ITEMS } from '../data/items'; import { PROPS } from '../data/props';
 
 /** Sim'e özel zombi alanları */
-export interface Zed extends Zombie { cd: number; mem: number; sense: number; stuck: number; cx0: number; cz0: number; cx1: number; cz1: number; group: number; hitDone: boolean; turn: number; far: number; snd: number }
+export interface Zed extends Zombie { cd: number; mem: number; sense: number; stuck: number; cx0: number; cz0: number; cx1: number; cz1: number; group: number; hitDone: boolean; turn: number; far: number; snd: number; bumpT?: number }
 export interface Task { name: T2; t: number; dur: number; act: Player['act']; done: () => void; tick?: (dt: number) => void; move?: boolean; noise?: number; snd?: SimEvent; sndEvery?: number }
 export interface Field { key: number; rev: number; x0: number; z0: number; n: number; d: Float32Array; used: number }
 export const FR = 44; // akış alanı yarıçapı, karo
 
 export class Core implements SimView {
+  /** gövdesine yapışan zombi sayısı: oyuncuyu yavaşlatır */ grabs = 0;
   world: World; opts: SandboxOpts; time: GameTime; weather: Weather = { rain: 0, snow: 0, fog: 0, wind: .3, windDir: .6, cloud: .3, temp: 12, thunder: 0, wetGround: 0, snowCover: 0 };
   player!: Player; zombies: Zed[] = []; ground: GroundItem[] = []; lights: LightSrc[] = []; crops: Crop[] = []; fires: { x: number; z: number; r: number; t: number }[] = [];
   power = true; grid = true; water = true; explored: Uint8Array; vis: Uint8Array; rev = { edges: 1, props: 1, trees: 1, block: 1 }; dirtyEdges: number[] = []; dirtyProps: number[] = []; dirtyTrees: number[] = []; noise: { x: number; z: number; r: number; t: number }[] = [];

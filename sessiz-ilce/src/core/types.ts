@@ -59,7 +59,7 @@ export type MoodId = 'hungry' | 'thirsty' | 'tired' | 'winded' | 'pain' | 'panic
 /** Vücut anim eylemi. actT: 0..1 ilerleme. */
 export type Act = 'none' | 'swing' | 'stab' | 'shove' | 'stomp' | 'shoot' | 'reload' | 'rack' | 'search' | 'craft' | 'eat' | 'drink' | 'bandage' | 'read' | 'vault' | 'climb' | 'chop' | 'build' | 'throw' | 'sleep' | 'sit' | 'hit' | 'fall' | 'dead' | 'pickup';
 export interface Look { male: boolean; skin: number; hair: number /*stil 0..7*/; hairCol: number; beard: number; build: number /*-1..1*/ }
-export interface Actor { x: number; z: number; px: number; pz: number; yaw: number; pyaw: number; vx: number; vz: number; act: Act; actT: number; actDur: number; actSeed: number; phase: number /*yürüme fazı, metre*/ }
+export interface Actor { x: number; z: number; px: number; pz: number; yaw: number; pyaw: number; vx: number; vz: number; act: Act; actT: number; actDur: number; actSeed: number; phase: number /*yürüme fazı, metre*/; kx?: number; kz?: number /*darbe itkisi, m/sn*/; gait?: number /*adım çevrimi; her .5'te bir ayak basar*/ }
 export interface SkillState { lvl: number; xp: number; mul: number /*kitap çarpanı*/; perks: string[]; pts: number /*harcanmamış yetenek puanı*/ }
 export interface Player extends Actor {
   name: string; look: Look; occ: string; traits: string[]; skills: Record<SkillId, SkillState>;
@@ -130,4 +130,4 @@ export interface GameApi {
   newGame(g: NewGame): void; save(): void; load(): boolean; hasSave(): boolean; quit(): void; setPaused(p: boolean): void; setSettings(s: Partial<Settings>): void;
   /** inşa hayaleti: null kapatır */ setBuildGhost(id: string | null): void; stat(k: string): number;
 }
-export interface Settings { quality: 'low' | 'medium' | 'high' | 'ultra'; lang: 0 | 1; master: number; sfx: number; ambience: number; music: number; shake: number; gore: number; fps: boolean; uiScale: number; edgePan: boolean; grain: number }
+export interface Settings { quality: 'low' | 'medium' | 'high' | 'ultra'; lang: 0 | 1; master: number; sfx: number; ambience: number; music: number; shake: number; gore: number; fps: boolean; uiScale: number; edgePan: boolean; grain: number; lefty?: boolean /*telefonda kumandalar ayna*/ }

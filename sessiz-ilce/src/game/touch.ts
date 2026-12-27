@@ -2,7 +2,7 @@
 // (dokun = en yakına vur, sürükle = nişan, kenara it = ateş). Boş yere dokun = etkileş, iki parmak = yakınlaş/çevir.
 import type { Input, Interact, Zombie } from '../core/types'; import { angDiff, clamp } from '../core/math'; import { isGun } from '../data/items'; import { h, cls, show, sty, svg, txt } from '../ui/hud/dom'; import { touch } from '../core/touch'; import './touch.css';
 export interface TouchHost {
-  readonly player: { x: number; z: number; yaw: number; aiming: boolean; crouch: boolean; right?: import('../core/types').ItemInst; left?: import('../core/types').ItemInst; dead: boolean }; readonly zombies: Zombie[]; readonly yaw: number; readonly lang: 0 | 1; readonly active: boolean /*dünya girdisi açık*/; readonly placing: boolean; readonly crouch: boolean; readonly vibrate: boolean;
+  readonly player: { x: number; z: number; yaw: number; aiming: boolean; crouch: boolean; right?: import('../core/types').ItemInst; left?: import('../core/types').ItemInst; dead: boolean }; readonly zombies: Zombie[]; readonly yaw: number; readonly lang: 0 | 1; readonly active: boolean /*dünya girdisi açık*/; readonly placing: boolean; readonly crouch: boolean; readonly vibrate: boolean; readonly lefty: boolean;
   screen(x: number, y: number, z: number): [number, number]; interacts(): Interact[]; interact(i: Interact): void; menu(l: Interact[], x: number, y: number): void; zoom(k: number): void; rotate(d: number): void;
   act(a: 'shove' | 'reload' | 'crouch' | 'light' | 'bag' | 'pause' | 'place' | 'turn' | 'cancel' | 'uncrouch'): void; ghostAt(x: number, y: number): void;
 }
@@ -29,7 +29,7 @@ export class Touch {
   private press(k: string): void { if (!this.g.active) return; this.buzz(8); this.g.act(k as Parameters<TouchHost['act']>[0]); }
   private buzz(ms: number): void { if (this.g.vibrate) try { navigator.vibrate?.(ms); } catch { /* yok */ } }
   private down(e: PointerEvent): void {
-    if (e.pointerType === 'mouse' || !this.g.active) return; const left = e.clientX < innerWidth * .45 && e.clientY > innerHeight * .3; (document.activeElement as HTMLElement | null)?.blur?.();
+    if (e.pointerType === 'mouse' || !this.g.active) return; const ex = this.g.lefty ? innerWidth - e.clientX : e.clientX, left = ex < innerWidth * .45 && e.clientY > innerHeight * .3; (document.activeElement as HTMLElement | null)?.blur?.();
     if (left && this.mv.id < 0 && !this.W.size) { this.mv = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: 0, y: 0, t: performance.now() }; sty(this.stick, 'left', e.clientX + 'px'); sty(this.stick, 'top', e.clientY + 'px'); return; }
     // çubuk yeni ve oynamamışsa ikinci parmakla birlikte yakınlaştırma hareketidir
     const m = this.mv; if (m.id >= 0 && performance.now() - m.t < 220 && Math.hypot(m.x, m.y) < 10) { this.W.set(m.id, { x: m.x0 + m.x, y: m.y0 + m.y, x0: m.x0, y0: m.y0, t: m.t, m: 99 }); m.id = -1; show(this.stick, false); }
@@ -70,7 +70,7 @@ export class Touch {
   /** Oyuncu yönünü bilgiyle eşitle (yükleme, uyanma) */
   face(yaw: number): void { this.dir = yaw; this.reset(); }
   update(): void {
-    const on = touch.on && this.g.active, p = this.g.player; if (this.el.hidden === on) { this.el.hidden = !on; if (!on) this.reset(); } document.documentElement.classList.toggle('aiming', on && this.aiming); if (!on) return; const L = this.g.lang; if (L !== this.lang) { this.lang = L; for (const k in this.B) { txt(this.B[k].cap, this.B[k].t[L]); this.B[k].el.setAttribute('aria-label', this.B[k].t[L]); } this.fire.setAttribute('aria-label', L ? 'Attack and aim' : 'Saldır ve nişan al'); }
+    const on = touch.on && this.g.active, p = this.g.player; if (this.el.hidden === on) { this.el.hidden = !on; if (!on) this.reset(); } document.documentElement.classList.toggle('aiming', on && this.aiming); document.documentElement.classList.toggle('lefty', this.g.lefty); if (!on) return; const L = this.g.lang; if (L !== this.lang) { this.lang = L; for (const k in this.B) { txt(this.B[k].cap, this.B[k].t[L]); this.B[k].el.setAttribute('aria-label', this.B[k].t[L]); } this.fire.setAttribute('aria-label', L ? 'Attack and aim' : 'Saldır ve nişan al'); }
     const pl = this.g.placing; show(this.bar, pl); show(this.pad, !pl); show(this.B.reload.el, isGun(p.right)); cls(this.B.crouch.el, 'on', this.g.crouch); const lit = [p.left, p.right].find(i => i && i.id.includes('flash')) ?? null; void lit;
   }
 }

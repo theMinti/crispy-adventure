@@ -58,7 +58,9 @@ Dokunmatik ekranda arayüz kendiliğinden değişir (`<html class="touch">`); ya
 | İki parmak | Yakınlaş, kamerayı çevir |
 | Envanterde ok | Eşyayı karşıya aktar; basılı tutunca sürükle |
 
-Kod: `src/core/touch.ts` (kip), `src/game/touch.ts` (kumanda), `src/ui/mobile.css` (yerleşim). Deneme: `DOKUN=1 SIZE=844x390 node tools/play.mjs <senaryo>`.
+Hızlı erişim en alt kenarda, etkileşim düğmesi sağ başparmağın üstünde durur; ekranın ortası boş kalır. Ayarlar → Kumanda düzeni ile kumandalar sol ele geçer.
+
+Kod: `src/core/touch.ts` (kip), `src/game/touch.ts` (kumanda), `src/ui/mobile.css` (yerleşim). Beden fiziği: `src/sim/body.ts` (ivme, itki, çarpma), `src/render/characters/motion.ts` (yatma, yere basan ayak). Deneme: `DOKUN=1 SIZE=844x390 node tools/play.mjs <senaryo>`.
 
 ## Kod düzeni
 
