@@ -9,12 +9,24 @@ npm run replay                 # real past prices played back on the dashboard
 npm run paper                  # follows live quotes and trades paper money
 npm run explore                # sort, group and chart every backtest trade
 npm run backtest               # the bot on real prices since 2017, or --from=2007-01-01
+                               # -- --save also refreshes the dashboard's track record
 npm run validate               # every strategy on two periods, double costs, random picks
 npm run universe               # refresh the share lists, each January and July
 npm test
 ```
 
 The pages open at http://localhost:4600. Prices come from Yahoo Finance's free, unofficial feed, which is meant for personal use and can change without notice. BIST prices on it run about 15 minutes late.
+
+## The dashboard
+
+The screen is a strait seen from above, with Istanbul on the left shore and New York on the right.
+
+- **Boats are shares.** The more a share rose over the past year, the further out it sails. Orange ones are held by the bot. Select a boat for its chart.
+- **Buoys** mark where the bot starts buying and where it sells.
+- **The lighthouse** shows the safety light in its colour.
+- **Rain** means the whole market is below its 200-day average, so the bot holds cash.
+
+All shares, trades and the track record open from the top right.
 
 ## How it trades
 

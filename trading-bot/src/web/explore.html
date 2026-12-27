@@ -6,15 +6,13 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="./style.css">
 <style>
-body.tool { padding: 0; height: 100dvh; display: grid; grid-template-rows: auto minmax(0, 1fr); }
-.field { padding-bottom: 14px; } #views { max-width: 1320px; margin-inline: auto; padding-inline: clamp(16px, 3vw, 40px); display: flex; flex-wrap: wrap; gap: 8px; }
-#views button[aria-pressed=true] { background: #fff; color: #0e1c4f; } header a { margin-left: auto; color: #fff; }
-.stage { position: relative; } perspective-viewer { position: absolute; inset: 0; } #note { padding: 24px clamp(16px, 3vw, 40px); margin: 0; }
+body.tool { padding: 0; height: 100dvh; background: var(--paper); } #views { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 20px; background: var(--land); }
+.stage { position: relative; flex: 1; } perspective-viewer { position: absolute; inset: 0; } #note { padding: 24px 20px; margin: 0; }
 </style>
 </head>
 <body class="tool">
-<div class="field"><header><h1>Trade explorer</h1><p id="mode">Loading</p><a href="./" id="back" hidden>Back to the dashboard</a></header>
-<div id="views" role="group" aria-label="View"></div></div>
+<header><h1>Trade explorer</h1><p id="mode">Loading</p><a href="./" id="back" hidden>Back to the dashboard</a></header>
+<div id="views" role="group" aria-label="View"></div>
 <div class="stage"><p id="note" role="status">Loading trades.</p><perspective-viewer hidden></perspective-viewer></div>
 <script type="module" src="./explore.ts"></script>
 </body>

@@ -1,5 +1,5 @@
 import type { MarketId, BotEvent } from '../core/types.ts';
-import type { MarketView } from '../core/snapshot.ts';
+import type { MarketView, Row } from '../core/snapshot.ts';
 import { nameOf } from '../core/universe.ts';
 import { day, esc, money, move } from './format.ts';
 
@@ -23,30 +23,30 @@ export function stateHtml(v: MarketView) {
   const say = [`${LIGHT[v.level]}.`, v.open === false ? 'The exchange is closed.' : v.open ? 'The exchange is open.' : '',
     v.locked ? 'It stays locked until you press Resume buying.' : v.blocked ? `Not buying: ${esc(v.blocked)}.` : '',
     v.pending.length ? `At the next open: ${[buys && `${buys} to buy`, sells && `${sells} to sell`].filter(Boolean).join(', ')}.` : '',
-    !v.rising ? 'The market as a whole is below its 200-day average, so the bot moves to cash at its monthly check.' : '', next && `Next check at the start of ${next}.`];
-  return `<i class="lamp ${v.level}"></i><span>${say.filter(Boolean).join(' ')}</span>`;
+    !v.rising ? 'Rain: the market as a whole is below its 200-day average, so the bot moves to cash at its monthly check.' : '', next && `Next check at the start of ${next}.`];
+  return say.filter(Boolean).join(' ');
 }
 export const factsHtml = (v: MarketView) => { const s = v.stats; return `<div><dt>Holding</dt><dd>${v.positions.length} of ${v.slots}</dd></div><div><dt>Cash</dt><dd>${money(v.id, v.cash)}</dd></div>
   <div><dt>Worst fall</dt><dd>${(s.maxDd * 100).toFixed(1)}%</dd></div><div><dt>Trades won</dt><dd>${s.trades ? `${Math.round(s.winRate * s.trades)} of ${s.trades}` : 'None yet'}</dd></div>`; };
 
 export function feedHtml(events: BotEvent[], trades: boolean) {
-  const list = events.filter(e => !trades || e.kind === 'buy' || e.kind === 'sell').slice(-14).reverse();
-  if (!list.length) return `<li class="none"><span>${trades ? 'No trades yet. The bot buys at its monthly check.' : 'Nothing yet.'}</span></li>`;
+  const list = events.filter(e => !trades || e.kind === 'buy' || e.kind === 'sell').slice(-40).reverse();
+  if (!list.length) return `<li>${trades ? 'No trades yet. The bot buys at its monthly check.' : 'Nothing yet.'}</li>`;
   return list.map(e => {
     const verb = e.kind === 'buy' ? 'Bought' : e.kind === 'sell' ? 'Sold' : '', why = verb && e.sym ? e.text.slice(e.sym.length + 1) : e.text;
-    return `<li style="--c:var(--${e.market})"><time>${e.day ? day(e.day, true) : ''}</time><span class="mk">${CITY[e.market]}</span>
-      <span class="tx">${verb ? `${verb} ${e.qty?.toLocaleString('en-US')} <b>${esc(nameOf(e.market, e.sym!))}</b> at ${money(e.market, e.price!, 2)}. It ${esc(why)}.${e.trade ? ` <small>${esc(e.trade.verdict[0].toUpperCase() + e.trade.verdict.slice(1))}.</small>` : ''}` : esc(why)}</span>
+    return `<li><span class="meta">${CITY[e.market]}${e.day ? `, ${day(e.day, true)}` : ''}</span>
+      <span>${verb ? `${verb} ${e.qty?.toLocaleString('en-US')} <b>${esc(nameOf(e.market, e.sym!))}</b> at ${money(e.market, e.price!, 2)}. It ${esc(why)}.${e.trade ? ` <small>${esc(e.trade.verdict[0].toUpperCase() + e.trade.verdict.slice(1))}.</small>` : ''}` : esc(why)}</span>
       <span class="pl">${e.pnl != null ? `<span class="${e.pnl < 0 ? 'down' : ''}">${e.pnl < 0 ? '▼' : '▲'} ${money(e.market, e.pnl)}</span>` : ''}</span></li>`;
   }).join('');
 }
 
-/** From `npm run backtest` on 27 December 2026. Return and worst fall, in percent. */
-const PROOF: Record<MarketId, [string, number, number][]> = {
-  BIST: [['The bot', 488, 26], ['Holding the list', 1433, 35], ['BIST 100', 1324, 32]],
-  US: [['The bot', 268, 24], ['Holding the list', 318, 32], ['S&P 500 fund', 229, 34]],
-};
-export const proofHtml = (id: MarketId) => { const top = Math.max(...PROOF[id].map(x => x[1])); return `<div class="proof" style="--c:var(--${id})"><h3>${CITY[id]}</h3><dl class="bars">${PROOF[id].map(([n, r, f], i) =>
-  `<dt>${esc(n)}</dt><dd><i class="${i ? '' : 'me'}" style="width:${(r / top) * 48}%"></i><span><b>+${r.toLocaleString('en-US')}%</b> <small>fell ${f}% at worst</small></span></dd>`).join('')}</dl></div>`; };
+export type Sort = 'name' | 'last' | 'chg' | 'strength' | 'gain';
+export const COLUMNS: [Sort, string][] = [['name', 'Share'], ['last', 'Price'], ['chg', 'Today'], ['strength', 'Past year'], ['gain', 'Bot’s result']];
+export function tableHtml(v: MarketView, by: Sort, down: boolean) {
+  const gain = new Map(v.positions.map(p => [p.sym, p.last / p.entry - 1])), key = (r: Row) => (by === 'gain' ? gain.get(r.sym) : r[by]) ?? null;
+  return [...v.rows].sort((a, b) => { const x = key(a), y = key(b); if (x == null || y == null) return x == null ? (y == null ? 0 : 1) : -1; return (typeof x === 'string' ? x.localeCompare(y as string, 'tr') : x - (y as number)) * (down ? -1 : 1); })
+    .map(r => `<tr class="${r.held ? 'held' : ''}"><td><b>${esc(r.sym)}</b><small>${esc(r.name)}</small></td><td>${money(v.id, r.last, 2)}</td><td>${move(r.chg)}</td><td>${r.strength == null ? 'Falling' : move(r.strength, 0)}</td><td>${gain.has(r.sym) ? move(gain.get(r.sym)!) : ''}</td></tr>`).join('');
+}
 
 export function shareHtml(v: MarketView, sym: string) {
   const r = v.rows.find(x => x.sym === sym), p = v.positions.find(x => x.sym === sym); if (!r) return null;

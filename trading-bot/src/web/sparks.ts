@@ -24,6 +24,11 @@ export class Sparks {
       const a = Math.random() * 7, s = 60 + Math.random() * 260;
       this.ps.push({ x, y, fx: x, fy: y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - (lost ? 0 : 120), g: lost ? 620 : 260, life: .7 + Math.random() * .6, age: 0, size: 1 + Math.random() * 2.4, color });
     }
+    // A sale at a profit sets off two fireworks above the boat.
+    if (!buy && !lost) for (const [dx, dy, wait] of [[-46, -70, .18], [52, -96, .34]]) for (let i = 0; i < 40; i++) {
+      const a = (i / 40) * Math.PI * 2, s = 110 + (i % 2) * 70;
+      this.ps.push({ x: x + dx, y: y + dy, fx: 0, fy: 0, vx: Math.cos(a) * s, vy: Math.sin(a) * s, g: 90, life: .95, age: -wait, size: 2.4, color: i % 3 ? color : '#fff' });
+    }
     const from = buy ? home : { x, y }, to = buy ? { x, y } : home;
     if (!lost) for (let i = 0; i < 34; i++)
       this.ps.push({ x: from.x, y: from.y, fx: from.x + (Math.random() - .5) * 40, fy: from.y + (Math.random() - .5) * 24, vx: (Math.random() - .5) * 260, vy: 0, g: 0, life: .75 + Math.random() * .5, age: -i * .012, size: 1.2 + Math.random() * 2, color, to });
@@ -56,7 +61,7 @@ export class Sparks {
     this.labels = this.labels.filter(l => (l.age += dt) < 1.7);
     for (const l of this.labels) {
       const k = l.age / 1.7; g.globalAlpha = Math.min(1, l.age * 8, (1 - k) * 3);
-      g.font = '750 16px "Archivo Variable", sans-serif';
+      g.font = '750 17px "Sofia Sans Semi Condensed Variable", sans-serif';
       const w = g.measureText(l.text).width + 20, x = Math.max(8, Math.min(innerWidth - w - 8, l.x - w)), y = Math.max(34, l.y - 26 * (1 - (1 - k) ** 3));
       g.fillStyle = l.color; g.beginPath(); g.roundRect(x, y - 26, w, 28, 6); g.fill();
       g.fillStyle = l.on; g.fillText(l.text, x + 10, y - 7);
