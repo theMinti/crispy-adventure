@@ -3,11 +3,10 @@ import type { MarketId } from '../core/types.ts';
 import type { MarketView, Snapshot } from '../core/snapshot.ts';
 import { ReplaySession, type Control } from '../core/session.ts';
 import { synthetic } from '../core/synthetic.ts';
-import { day, ink, money, move, pct } from './format.ts';
+import { day, money, pct } from './format.ts';
 import { Plot } from './plot.ts';
-import { Sparks } from './sparks.ts';
-import { Strait } from './strait.ts';
-import { CITY, COLUMNS, factsHtml, feedHtml, odometer, shareHtml, stateHtml, tableHtml, type Sort } from './panels.ts';
+import { Page } from './page.ts';
+import { CITY, COLUMNS, feedHtml, shareHtml, tableHtml, type Sort } from './panels.ts';
 import RECORD from './record.json';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -16,51 +15,45 @@ const put = (el: Element, s: string) => { if (cache.get(el) !== s) { cache.set(e
 const press = (sel: string, on: (b: HTMLElement) => boolean) => { for (const b of document.querySelectorAll<HTMLElement>(sel)) b.setAttribute('aria-pressed', String(on(b))); };
 const pickers = (name: string) => MARKET_IDS.map(id => `<button data-${name}="${id}">${CITY[id]}</button>`).join('');
 
-const stage = $('stage'), sheet = $<HTMLDialogElement>('sheet'), share = $<HTMLDialogElement>('share'), sure = $<HTMLDialogElement>('sure'); $('tabs').innerHTML = pickers('show');
-const sparks = new Sparks($<HTMLCanvasElement>('sparks'));
-const shore = (id: MarketId) => {
-  const a = document.createElement('section'); a.className = `shore of-${id}`; a.setAttribute('aria-label', `${CITY[id]} account`);
-  a.innerHTML = `<h2>${CITY[id]}</h2><div class="odo"></div><p class="vs"></p><div class="plot"><canvas></canvas><div class="tip" hidden></div></div><dl class="facts"></dl><p class="state" role="status"></p>
-    <div class="acts"><button data-act="pauseBuys" data-m="${id}" id="buy-${id}"></button><button data-act="sellAll" data-m="${id}" id="sell-${id}">Sell everything</button></div>`;
-  stage.append(a); const q = <T extends HTMLElement>(s: string) => a.querySelector(s) as T;
-  return { odo: q('.odo'), vs: q('.vs'), facts: q('.facts'), state: q('.state'), plot: new Plot(q<HTMLCanvasElement>('canvas'), q('.tip'), `${CITY[id]} account against holding every share on the list. Use the arrow keys to read values.`) };
-};
-// Built left to right, so the reading order is shore, water, water, shore.
-const left = shore('BIST'), strait = new Strait(stage, $<HTMLCanvasElement>('sea'), openShare), ui = { BIST: left, US: shore('US') };
+const sheet = $<HTMLDialogElement>('sheet'), share = $<HTMLDialogElement>('share'), sure = $<HTMLDialogElement>('sure'); $('tabs').innerHTML = pickers('show');
+const pages: Record<MarketId, Page> = { BIST: new Page('BIST', s => openShare('BIST', s)), US: new Page('US', s => openShare('US', s)) };
+$('spine').before(pages.BIST.el); $('spine').after(pages.US.el);
 
-let shown: Snapshot | null = null, seen = -1, picked: { id: MarketId; sym: string; plot: Plot } | null = null;
-let page: 'shares' | 'trades' | 'record' | '' = '', market: MarketId = 'BIST', log = 'trades', sort: Sort = 'strength', down = true;
+type Name = 'how' | 'shares' | 'trades' | 'record' | 'prints';
+let shown: Snapshot | null = null, picked: { id: MarketId; sym: string; plot: Plot } | null = null;
+let page: Name | '' = '', market: MarketId = 'BIST', log = 'trades', sort: Sort = 'strength', down = true;
+let prints: { id: MarketId; year: string; ret: number; src: string }[] = [];
 
-function account(v: MarketView) {
-  const u = ui[v.id], c = v.curve, ret = v.equity / v.start - 1, gap = ret - v.stats.hold;
-  odometer(u.odo, money(v.id, v.equity));
-  put(u.vs, `${move(ret)} since the start${c.length > 1 ? `, <b>${Math.abs(gap * 100).toLocaleString('en-US', { maximumFractionDigits: 1 })} points ${gap < 0 ? 'behind' : 'ahead of'}</b> holding every share` : ''}`);
-  put(document.querySelector(`#tabs [data-show=${v.id}]`)!, `${CITY[v.id]}<small>${move(ret)}</small>`);
-  u.plot.set({ days: c.map(p => p.d), lines: [{ name: 'Bot', color: '--ink', y: c.map(p => p.equity) }, { name: 'Holding', color: '--soft', dash: true, y: c.map(p => p.hold) }], show: x => money(v.id, x), end: x => pct(x / v.start - 1, 0) });
-  put(u.facts, factsHtml(v)); put(u.state, stateHtml(v));
-  const b = $(`buy-${v.id}`), stopped = v.paused || v.locked || v.blocked?.startsWith('sitting'); b.dataset.act = stopped ? 'resumeBuys' : 'pauseBuys'; put(b, stopped ? 'Resume buying' : 'Pause buying'); b.classList.toggle('strong', !!stopped);
-  $<HTMLButtonElement>(`sell-${v.id}`).disabled = !v.positions.length;
-  strait.set(v);
+/** At each year-end the paper is laid on the paint and lifted off as a print. */
+function lift(was: MarketView, now: MarketView) {
+  const y = was.day.slice(0, 4), p = pages[was.id]; if (!y || !now.day || now.day.slice(0, 4) <= y || !p.tray.ready) return;
+  const before = was.curve.filter(c => c.d < y).pop()?.equity ?? was.start, src = p.tray.print(), ret = was.equity / before - 1;
+  prints.push({ id: was.id, year: y, ret, src }); p.renew(); drawPage();
+  const r = p.el.getBoundingClientRect(), to = document.querySelector('nav [data-open=prints]')!.getBoundingClientRect(); if (!r.width || document.querySelector('dialog[open]') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const f = document.createElement('figure'); f.className = 'lift'; f.innerHTML = `<img alt="" src="${src}"><figcaption>${CITY[was.id]} ${y}, ${pct(ret, 0)}</figcaption>`; f.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px`; document.body.append(f);
+  const dx = to.left + to.width / 2 - r.left - r.width / 2, dy = to.top + to.height / 2 - r.top - r.height / 2;
+  f.animate([{ transform: 'none', opacity: 0 }, { transform: 'scale(.62) rotate(-3deg)', opacity: 1, offset: .12 }, { transform: 'scale(.6) rotate(-2deg)', opacity: 1, offset: .7 }, { transform: `translate(${dx}px, ${dy}px) scale(.05)`, opacity: .4 }], { duration: 2400, easing: 'ease-in-out' }).onfinish = () => f.remove();
 }
 function render(s: Snapshot) {
-  const first = !shown; shown = s;
-  put($('mode'), { demo: 'Paper money. Demo with real company names and invented prices', replay: 'Paper money. Replay of real past prices', paper: `Paper money on live quotes. ${s.source}` }[s.mode]);
+  const back = shown && s.mode !== 'paper' && (s.progress ?? 0) < (shown.progress ?? 0), first = !shown || !!back;
+  if (back) { prints = []; for (const id of MARKET_IDS) pages[id].clear(); } else if (shown) for (const id of MARKET_IDS) lift(shown.markets[id], s.markets[id]);
+  shown = s;
+  put($('mode'), { demo: 'Paper money. Real company names, invented prices.', replay: 'Paper money. Real past prices.', paper: `Paper money, live quotes. ${s.source}.` }[s.mode]);
   $('warn').hidden = !s.warning; $('warn').textContent = s.warning ?? '';
   $('dock').hidden = s.mode === 'paper'; put($('run'), s.running ? 'Pause' : 'Play'); press('[data-ms]', b => +b.dataset.ms! === s.stepMs);
-  const today = MARKET_IDS.map(id => s.markets[id].day).sort()[1] || s.markets.BIST.days.at(-1); $('date').textContent = today ? day(today, true) : ''; $('bar').style.width = `${(s.progress ?? 0) * 100}%`;
-  for (const id of MARKET_IDS) account(s.markets[id]);
+  const today = MARKET_IDS.map(id => s.markets[id].day).sort()[1] || s.markets.BIST.days.at(-1); $('date').textContent = today ? day(today, true) : ''; $('bar').style.setProperty('--at', `${(s.progress ?? 0) * 100}%`);
+  for (const id of MARKET_IDS) { const v = s.markets[id]; pages[id].set(v, first); put(document.querySelector(`#tabs [data-show=${id}]`)!, `${CITY[id]} ${pct(v.equity / v.start - 1)}`); }
   drawPage(); drawShare();
-  const fresh = first ? [] : s.events.filter(e => e.id > seen && (e.kind === 'buy' || e.kind === 'sell')); seen = Math.max(seen, ...s.events.map(e => e.id));
-  const small = matchMedia('(max-width: 940px)').matches;
-  if (!document.querySelector('dialog[open]')) fresh.filter(e => !small || document.body.dataset.show === e.market).slice(-10).forEach((e, i) => setTimeout(() => {
-    const h = strait.spot(e.market, e.sym!) ?? (() => { const r = strait.fleets[e.market].water.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + 60 }; })(), o = ui[e.market].odo.getBoundingClientRect(), lost = (e.pnl ?? 0) < 0;
-    sparks.trade(e.kind as 'buy' | 'sell', h.x, h.y, { x: o.left + 100, y: o.top + o.height / 2 }, lost ? '#dff4f8' : e.kind === 'buy' ? ink(document.body, '--boat') : '#ffd95e', '#10262c', e.kind === 'buy' ? `Bought ${e.sym}` : `Sold ${e.sym} ${lost ? '▼' : '▲'} ${money(e.market, e.pnl!)}`, lost);
-  }, i * 120));
 }
 
-/* The side sheet: every share, every trade, and the record on real prices. */
+/* The page that turns over the right-hand side. */
 function openPage(name: typeof page) {
   page = name; press('#sheet .bar [data-open]', b => b.dataset.open === name); const el = $('page');
+  if (name === 'how') el.innerHTML = `<h2>How to read it</h2><p>This is ebru, Turkish paper marbling. The same marbled paper was used to bind account ledgers. The blue and green paint is only the ground. Everything on top of it is something the bot did.</p>
+    <dl class="how"><div><dt>A drop of colour</dt><dd>The bot bought a share. The tag shows its name and result so far, and a bigger drop means more money in it. Everything already on the tray is pushed aside to make room.</dd></div><div><dt>A ring</dt><dd>That share gained another 10%.</dd></div><div><dt>A flower</dt><dd>The share was sold at a profit.</dd></div><div><dt>A swirl</dt><dd>The share was sold at a loss.</dd></div>
+    <div><dt>The comb</dt><dd>The ranking. Each tooth is a share, and longer teeth rose more over the past year. A coloured tooth is a share the bot holds, in the same colour as its drop. Once a month, when the bot checks the ranking, the comb is pulled through the paint.</dd></div>
+    <div><dt>The stamp</dt><dd>What the bot may do now. Green means clear to buy, yellow half size, orange no buying, and red means it sold everything and locked.</dd></div><div><dt>Prints</dt><dd>At each year-end the picture is lifted off as a print, and the next year starts on fresh paint. Each print is kept with that year’s result for as long as this page stays open.</dd></div><div><dt>Your hand</dt><dd>Drag through the paint to stir it. It changes only the picture.</dd></div></dl>`;
+  if (name === 'prints') el.innerHTML = '<h2>Prints</h2><p>One for each market at every year-end, with that year’s result. They last as long as this page stays open.</p><div class="prints"></div>';
   if (name === 'shares') el.innerHTML = `<h2>All shares</h2><p>The 30 most-traded shares in each market. Select a heading to sort.</p><div class="seg" role="group" aria-label="Market">${pickers('market')}</div><table><thead><tr>${COLUMNS.map(([k, n]) => `<th scope="col" data-k="${k}"><button data-sort="${k}">${n}</button></th>`).join('')}</tr></thead><tbody></tbody></table>`;
   if (name === 'trades') el.innerHTML = `<h2>What the bot did</h2><p></p><div class="seg" role="group" aria-label="Show"><button data-log="trades">Trades</button><button data-log="all">All activity</button></div>${served ? ' <p><a href="./explore.html">Sort, group and chart every trade</a></p>' : ''}<ol id="feed"></ol>`;
   if (name === 'record') {
@@ -74,6 +67,7 @@ function openPage(name: typeof page) {
 function drawPage() {
   if (!shown || !page) return; const el = $('page');
   if (page === 'shares') { press('[data-market]', b => b.dataset.market === market); for (const th of el.querySelectorAll<HTMLElement>('th')) th.dataset.k === sort ? th.setAttribute('aria-sort', down ? 'descending' : 'ascending') : th.removeAttribute('aria-sort'); put(el.querySelector('tbody')!, tableHtml(shown.markets[market], sort, down)); }
+  if (page === 'prints') put(el.querySelector('.prints')!, prints.length ? [...prints].reverse().map(p => `<figure><img src="${p.src}" alt="Marbled print of the ${CITY[p.id]} account in ${p.year}"><figcaption><b>${CITY[p.id]} ${p.year}</b> ${pct(p.ret)}</figcaption></figure>`).join('') : '<p>The first print is lifted at the end of the year.</p>');
   if (page === 'trades') { press('[data-log]', b => b.dataset.log === log); put($('feed'), feedHtml(shown.events, log === 'trades')); }
 }
 sheet.addEventListener('close', () => { page = ''; }); $('sheet-x').onclick = () => sheet.close();
@@ -121,9 +115,9 @@ const show = (id: string) => { document.body.dataset.show = id; press('#tabs but
 $('run').onclick = () => send({ action: shown?.running ? 'hold' : 'run' });
 document.addEventListener('click', e => {
   const b = (e.target as Element).closest<HTMLElement>('button'); if (!b) return; const d = b.dataset;
-  if (d.show) show(d.show); else if (d.open) openPage(d.open as 'shares'); else if (d.market) { market = d.market as MarketId; drawPage(); } else if (d.log) { log = d.log; drawPage(); }
+  if (d.show) show(d.show); else if (d.open) openPage(d.open as Name); else if (d.market) { market = d.market as MarketId; drawPage(); } else if (d.log) { log = d.log; drawPage(); }
   else if (d.sort) { down = sort === d.sort ? !down : d.sort !== 'name'; sort = d.sort as Sort; drawPage(); } else if (d.ms) send({ action: 'speed', stepMs: +d.ms });
   else if (d.act === 'sellAll') askSell(d.m as MarketId); else if (d.act === 'skip' || d.act === 'restart') send({ action: d.act }); else if (d.act) send({ action: d.act as 'pauseBuys', market: d.m as MarketId });
 });
 show('BIST');
-document.fonts.load('700 17px "Sofia Sans Semi Condensed Variable"').catch(() => {}).then(connect);
+Promise.all([document.fonts.load('700 15px "Alegreya Sans"'), document.fonts.load('400 50px "Abril Fatface"')]).catch(() => {}).then(connect);

@@ -19,14 +19,16 @@ The pages open at http://localhost:4600. Prices come from Yahoo Finance's free, 
 
 ## The dashboard
 
-The screen is a strait seen from above, with Istanbul on the left shore and New York on the right.
+The bot paints. The screen is an open account ledger, Istanbul on the left page and New York on the right, bound in marbled paper that the bot marbles as it trades. The paint follows the real rules of *ebru*, Turkish marbling: a new drop pushes everything else outward by its own area, and a comb or stylus drags what it touches.
 
-- **Boats are shares.** The more a share rose over the past year, the further out it sails. Orange ones are held by the bot. Select a boat for its chart.
-- **Buoys** mark where the bot starts buying and where it sells.
-- **The lighthouse** shows the safety light in its colour.
-- **Rain** means the whole market is below its 200-day average, so the bot holds cash.
+- **A drop** is a share the bot bought. Bigger means more money in it.
+- **A ring** means the share gained another 10%.
+- **A flower** is a share sold at a profit, **a swirl** one sold at a loss.
+- **The comb** is the ranking. Longer teeth rose more over the past year, and coloured teeth are shares the bot holds. It is pulled through the paint at each monthly check.
+- **The stamp** says what the bot may do now, in the colour of its safety light.
+- **Prints** are lifted off at each year-end and last as long as the page stays open. The next year starts on fresh paint.
 
-All shares, trades and the track record open from the top right.
+Drag through the paint to stir it. That changes only the picture. All controls are on the spine.
 
 ## How it trades
 

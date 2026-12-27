@@ -3,34 +3,31 @@
 <head>
 <meta charset="utf-8">
 <title>İki Yaka</title>
-<meta name="claude:search" content="İki Yaka, a paper-trading bot shown as a strait between two shores. Shares from Borsa Istanbul and New York are boats that sail further out the more they rose, a lighthouse shows each account's safety light, and rain falls on a falling market. You can pause, speed up, skip ahead, open any share, stop buying or sell everything. Stock bot dashboard, momentum strategy, trading simulator, backtest replay.">
+<meta name="claude:search" content="İki Yaka, a paper-trading bot that paints. An open marbled ledger with Istanbul and New York pages: each share bought is a drop of ebru paint, gains add rings, profits become flowers and losses swirl away, a comb shows the share ranking, and every year is lifted off as a print. Pause, speed up, skip ahead, open any share or sell everything. Generative art trading bot, stock dashboard, momentum strategy, backtest replay.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="./style.css">
 </head>
 <body data-show="BIST">
-<header>
-  <h1>İki Yaka</h1><p id="mode"></p>
-  <nav aria-label="More"><button data-open="shares">All shares</button><button data-open="trades">Trades</button><button data-open="record">Track record</button></nav>
-</header>
 <p id="warn" role="alert" hidden></p>
-<div id="tabs" role="group" aria-label="Market"></div>
-<main id="stage">
-  <canvas id="sea" aria-hidden="true"></canvas>
-  <p id="how">Each boat is a share. The more it rose over the past year, the further out it sails. The bot holds the <b>orange</b> ones, marked with its own result so far.</p>
+<main id="book">
+  <div id="spine">
+    <i id="bar" aria-hidden="true"></i>
+    <header><h1>İki Yaka</h1><p id="mode"></p></header>
+    <div id="tabs" role="group" aria-label="Market"></div>
+    <div id="dock" hidden>
+      <b id="date"></b><button id="run" class="strong"></button>
+      <div class="seg" role="group" aria-label="Speed"><button data-ms="2200">Slow</button><button data-ms="1100">Normal</button><button data-ms="300">Fast</button></div>
+      <button data-act="skip">Skip 3 months</button><button data-act="restart" class="wide">Start again</button>
+    </div>
+    <nav aria-label="More"><button data-open="how">Guide</button><button data-open="shares">All shares</button><button data-open="trades">Trades</button><button data-open="record">Track record</button><button data-open="prints">Prints</button></nav>
+  </div>
 </main>
-<div id="dock" hidden>
-  <button id="run"></button>
-  <div class="when"><b id="date"></b><div class="track"><i id="bar"></i></div></div>
-  <div class="seg" role="group" aria-label="Speed"><button data-ms="2200">Slow</button><button data-ms="1100">Normal</button><button data-ms="300">Fast</button></div>
-  <button data-act="skip">Skip 3 months</button><button data-act="restart" class="wide">Start again</button>
-</div>
 <dialog id="sheet" aria-label="Details">
-  <div class="bar"><div class="seg" role="group" aria-label="Page"><button data-open="shares">All shares</button><button data-open="trades">Trades</button><button data-open="record">Track record</button></div><button id="sheet-x">Close</button></div>
+  <div class="bar"><div class="seg" role="group" aria-label="Page"><button data-open="how">Guide</button><button data-open="shares">All shares</button><button data-open="trades">Trades</button><button data-open="record">Track record</button><button data-open="prints">Prints</button></div><button id="sheet-x">Close</button></div>
   <div id="page"></div>
 </dialog>
 <dialog id="share" aria-labelledby="share-h"></dialog>
 <dialog id="sure" aria-labelledby="sure-h"></dialog>
-<canvas id="sparks" aria-hidden="true"></canvas>
 <script type="module" src="./main.ts"></script>
 </body>
 </html>

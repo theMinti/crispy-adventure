@@ -22,7 +22,7 @@ export class Plot {
     const { c, g, d } = this, w = c.clientWidth, h = c.clientHeight, r = Math.min(devicePixelRatio, 2); if (!w || !d) return;
     c.width = w * r; c.height = h * r; g.setTransform(r, 0, 0, r, 0, 0);
     const soft = ink(c.parentElement!, '--soft'), full = ink(c.parentElement!, '--ink'), rule = ink(c.parentElement!, '--rule'), n = d.days.length;
-    const font = (b: number) => `${b} 15px "Sofia Sans Semi Condensed Variable", sans-serif`; g.font = font(500);
+    const font = (b: number) => `${b} 15px "Alegreya Sans", sans-serif`; g.font = font(500);
     if (n < 2) { g.fillStyle = soft; g.fillText('The chart starts after two sessions.', 0, h / 2); this.tip.hidden = true; return; }
     const end = d.end ?? d.show, label = (l: Line) => `${l.name} ${end(l.y[n - 1])}`.trim(); g.font = font(700);
     this.pad = Math.ceil(Math.max(...d.lines.map(l => g.measureText(label(l)).width))) + 14;
