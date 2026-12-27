@@ -3,6 +3,8 @@ const subs: ((on: boolean) => void)[] = [];
 export const touch = { on: false };
 export function setTouch(on: boolean): void { if (touch.on === on) return; touch.on = on; document.documentElement.classList.toggle('touch', on); for (const f of subs) f(on); }
 export const onTouch = (f: (on: boolean) => void): void => { subs.push(f); };
+/** Asıl imleç parmak mı (telefon, tablet)? */
+export const coarse = (): boolean => matchMedia('(pointer:coarse)').matches;
 /** Telefon boyu: kısa kenar 600 css pikselden dar */
 export const phone = (): boolean => touch.on && Math.min(innerWidth, innerHeight) < 600;
 export function watchTouch(): void {

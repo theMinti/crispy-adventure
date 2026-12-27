@@ -23,6 +23,7 @@ Dağıtım için iki seçenek var: `npm run build` çıktıyı `dist/` klasörü
 - **Kamera** 2:1 dimetrik, perspektifsiz (30° eğim, 45° dönüş). Sahne oyun pikseline göre çizilir, kamera piksel ızgarasına oturur; böylece yürürken doku titremez. Kod: `src/game/view.ts`.
 - **Piksel dokusu** Ayarlar'da: Kapalı, İnce, Kalın.
 - **Kesit.** Oyuncunun önünde kalan duvar, çatı ve ağaçlar yuvarlak bir pencereden saydamlaşır. Görüş alanının dışı grileşir. Kod: `src/render/shared/worldfx.ts`.
+- **Duraklatma.** Saatin ‖ düğmesi zamanı durdurur; yürümek ya da saldırmak oyunu kendiliğinden sürdürür. Klavye odağı oyunun dışındaysa ekranda uyarı çıkar.
 - **Arayüz.** Siyah yarı saydam pencereler, solda el gözleri ve pencere simgeleri, sağda saat ile durum kareleri. Renkler `src/ui/theme.css` içinde.
 
 ## Neler var
@@ -60,7 +61,7 @@ Dokunmatik ekranda arayüz kendiliğinden değişir (`<html class="touch">`); ya
 
 | Hareket | İş |
 |---|---|
-| Sol başparmak, sürükle | Yürü; çemberin dışına itince koş |
+| Yürüme çubuğu ya da boş bir yerden sürükle | Yürü; çemberin dışına itince koş |
 | Kırmızı saldırı çubuğu, dokun | En yakındakine vur ya da ateş et |
 | Kırmızı saldırı çubuğu, sürükle | Nişan al; kenara itince ateş et |
 | Eşyaya, kapıya dokun | Etkileş ya da seçenekleri aç |

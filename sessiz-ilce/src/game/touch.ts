@@ -1,6 +1,6 @@
 // Dokunmatik kumanda. Sol başparmak: yüzen yürüme çubuğu (dışına it = koş). Sağ başparmak: saldırı çubuğu
 // (dokun = en yakına vur, sürükle = nişan, kenara it = ateş). Boş yere dokun = etkileş, iki parmak = yakınlaş/çevir.
-import type { Input, Interact, Zombie } from '../core/types'; import { angDiff, clamp } from '../core/math'; import { isGun } from '../data/items'; import { h, cls, show, sty, svg, txt } from '../ui/hud/dom'; import { touch } from '../core/touch'; import './touch.css';
+import type { Input, Interact, Zombie } from '../core/types'; import { angDiff, clamp } from '../core/math'; import { isGun } from '../data/items'; import { h, cls, show, sty, svg, txt } from '../ui/hud/dom'; import { coarse, touch } from '../core/touch'; import './touch.css';
 export interface TouchHost {
   readonly player: { x: number; z: number; yaw: number; aiming: boolean; crouch: boolean; right?: import('../core/types').ItemInst; left?: import('../core/types').ItemInst; dead: boolean }; readonly zombies: Zombie[]; readonly yaw: number; readonly lang: 0 | 1; readonly active: boolean /*dünya girdisi açık*/; readonly placing: boolean; readonly crouch: boolean; readonly vibrate: boolean; readonly lefty: boolean;
   screen(x: number, y: number, z: number): [number, number]; interacts(): Interact[]; interact(i: Interact): void; menu(l: Interact[], x: number, y: number): void; zoom(k: number): void; rotate(d: number): void;
@@ -14,12 +14,12 @@ type Btn = { el: HTMLElement; cap: HTMLElement; t: [string, string] };
 interface World { x: number; y: number; x0: number; y0: number; t: number; m: number }
 export class Touch {
   readonly el: HTMLElement; firing = false; aiming = false;
-  private stick = h('div', { class: 'tc-stick', hidden: true }, h('i')); private fire = h('div', { class: 'tc-fire', role: 'button' }, h('u'), h('i', null, svg(I.atk))); private B: Record<string, Btn> = {}; private bar: HTMLElement; private pad: HTMLElement; private corner: HTMLElement;
+  private stick = h('div', { class: 'tc-stick', hidden: true }, h('i')); private rest = h('div', { class: 'tc-rest' }, h('i', null, svg('<path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/>')), h('small')); private fire = h('div', { class: 'tc-fire', role: 'button' }, h('u'), h('i', null, svg(I.atk))); private B: Record<string, Btn> = {}; private bar: HTMLElement; private pad: HTMLElement; private corner: HTMLElement;
   private mv = { id: -1, x0: 0, y0: 0, x: 0, y: 0, t: 0 }; private at = { id: -1, x0: 0, y0: 0, dx: 0, dy: 0, t: 0, drag: false }; private W = new Map<number, World>(); private pinch = 0; private twist = 0; private turned = false; private tap = 0 /*tek vuruş için kalan nişan süresi*/; private rep = 0; private dir = 0; private dist = 3; private lang = -1; private target: Zombie | null = null;
   constructor(cv: HTMLCanvasElement, ui: HTMLElement, private g: TouchHost) {
     const b = (k: keyof typeof I, tr: string, en: string, c = '') => { const cap = h('small'), el = h('button', { type: 'button', class: 'tc-b ' + c, 'data-k': k }, svg(I[k]), cap); el.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (k !== 'pause' && k !== 'bag') this.press(k); }); el.addEventListener('click', e => { if (k === 'pause' || k === 'bag' || e.detail === 0) this.press(k); }); this.B[k] = { el, cap, t: [tr, en] }; return el; };
     this.pad = h('div', { class: 'tc-pad' }, b('shove', 'İt', 'Shove', 'p1'), b('reload', 'Doldur', 'Reload', 'p2'), b('crouch', 'Çömel', 'Crouch', 'p3'), b('light', 'Fener', 'Light', 'p4'), this.fire); this.corner = h('div', { class: 'tc-corner' }, b('bag', 'Çanta', 'Bag'), b('pause', 'Menü', 'Menu')); this.bar = h('div', { class: 'tc-build', hidden: true }, b('cancel', 'Vazgeç', 'Cancel'), b('turn', 'Döndür', 'Rotate'), b('place', 'Yerleştir', 'Place', 'main'));
-    this.el = h('div', { class: 'si tc', hidden: true }, this.stick, this.pad, this.corner, this.bar); ui.append(this.el);
+    this.el = h('div', { class: 'si tc', hidden: true }, this.rest, this.stick, this.pad, this.corner, this.bar); ui.append(this.el);
     // dokunuştan türeyen fare olayları tuvale düşmesin
     for (const t of ['touchstart', 'touchmove', 'touchend'] as const) cv.addEventListener(t, e => { if (e.cancelable) e.preventDefault(); }, { passive: false }); this.el.addEventListener('contextmenu', e => e.preventDefault());
     cv.addEventListener('pointerdown', e => this.down(e)); addEventListener('pointermove', e => this.move(e), { passive: true }); addEventListener('pointerup', e => this.up(e, true)); addEventListener('pointercancel', e => this.up(e, false)); addEventListener('blur', () => this.reset());
@@ -29,16 +29,18 @@ export class Touch {
   private press(k: string): void { if (!this.g.active) return; this.buzz(8); this.g.act(k as Parameters<TouchHost['act']>[0]); }
   private buzz(ms: number): void { if (this.g.vibrate) try { navigator.vibrate?.(ms); } catch { /* yok */ } }
   private down(e: PointerEvent): void {
-    if (e.pointerType === 'mouse' || !this.g.active) return; const ex = this.g.lefty ? innerWidth - e.clientX : e.clientX, left = ex < innerWidth * .45 && e.clientY > innerHeight * .3; (document.activeElement as HTMLElement | null)?.blur?.();
+    if (!touch.on || (e.pointerType === 'mouse' && (e.button !== 0 || !coarse())) || !this.g.active) return; const ex = this.g.lefty ? innerWidth - e.clientX : e.clientX, left = ex < innerWidth * .45 && e.clientY > innerHeight * .3; (document.activeElement as HTMLElement | null)?.blur?.();
     if (left && this.mv.id < 0 && !this.W.size) { this.mv = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: 0, y: 0, t: performance.now() }; sty(this.stick, 'left', e.clientX + 'px'); sty(this.stick, 'top', e.clientY + 'px'); return; }
     // çubuk yeni ve oynamamışsa ikinci parmakla birlikte yakınlaştırma hareketidir
     const m = this.mv; if (m.id >= 0 && performance.now() - m.t < 220 && Math.hypot(m.x, m.y) < 10) { this.W.set(m.id, { x: m.x0 + m.x, y: m.y0 + m.y, x0: m.x0, y0: m.y0, t: m.t, m: 99 }); m.id = -1; show(this.stick, false); }
-    this.W.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now(), m: 0 }); if (this.W.size === 2) { const [a, b] = [...this.W.values()]; this.pinch = Math.hypot(a.x - b.x, a.y - b.y); this.twist = Math.atan2(b.y - a.y, b.x - a.x); this.turned = false; } if (this.g.placing && this.W.size === 1) this.g.ghostAt(e.clientX, e.clientY - 46);
+    this.W.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now(), m: 0 }); if (this.W.size === 2) { const [a, b] = [...this.W.values()]; a.m = b.m = 99; this.pinch = Math.hypot(a.x - b.x, a.y - b.y); this.twist = Math.atan2(b.y - a.y, b.x - a.x); this.turned = false; } if (this.g.placing && this.W.size === 1) this.g.ghostAt(e.clientX, e.clientY - 46);
   }
   private move(e: PointerEvent): void {
     if (e.pointerId === this.mv.id) { const m = this.mv; m.x = e.clientX - m.x0; m.y = e.clientY - m.y0; const l = Math.hypot(m.x, m.y); if (l > 6) show(this.stick, true); if (l > R * 1.7) { const k = (l - R * 1.7) / l; m.x0 += m.x * k; m.y0 += m.y * k; m.x -= m.x * k; m.y -= m.y * k; sty(this.stick, 'left', m.x0 + 'px'); sty(this.stick, 'top', m.y0 + 'px'); } return; }
     if (e.pointerId === this.at.id) { const a = this.at; a.dx = e.clientX - a.x0; a.dy = e.clientY - a.y0; if (Math.hypot(a.dx, a.dy) > 13) a.drag = true; return; }
     const w = this.W.get(e.pointerId); if (!w) return; w.m += Math.abs(e.clientX - w.x) + Math.abs(e.clientY - w.y); w.x = e.clientX; w.y = e.clientY;
+    // boş yerden sürükleme de yürütür: parmağın sol altta başlaması gerekmez
+    if (this.W.size === 1 && w.m < 90 && this.mv.id < 0 && !this.g.placing && Math.hypot(w.x - w.x0, w.y - w.y0) > 16) { this.W.delete(e.pointerId); this.mv = { id: e.pointerId, x0: w.x0, y0: w.y0, x: w.x - w.x0, y: w.y - w.y0, t: w.t }; sty(this.stick, 'left', w.x0 + 'px'); sty(this.stick, 'top', w.y0 + 'px'); show(this.stick, true); return; }
     if (this.W.size === 2) { const [a, b] = [...this.W.values()], d = Math.hypot(a.x - b.x, a.y - b.y) || 1, t = Math.atan2(b.y - a.y, b.x - a.x); this.g.zoom(this.pinch / d); this.pinch = d; const s = angDiff(this.twist, t); if (!this.turned && Math.abs(s) > .5) { this.turned = true; this.g.rotate(s > 0 ? 1 : -1); } } else if (this.g.placing) this.g.ghostAt(w.x, w.y - 46);
   }
   private up(e: PointerEvent, ok: boolean): void {
@@ -67,10 +69,12 @@ export class Touch {
     if (this.target) want = Math.atan2(this.target.z - p.z, this.target.x - p.x); if (want !== undefined) this.dir = want; cls(this.fire, 'on', held); cls(this.fire, 'rim', this.firing); if (this.firing && !was && held && a.drag) { this.buzz(10); this.rep = Math.min(this.rep, .04); }
     I.aimX = p.x + Math.cos(this.dir) * this.dist; I.aimZ = p.z + Math.sin(this.dir) * this.dist; I.aim = this.aiming; I.fire = this.firing; if (this.firing) { if ((this.rep -= dt) <= 0) { I.firePress = true; this.rep = gun ? .24 : .2; } } else if (!held && !this.tap) this.rep = 0;
   }
+  /** Klavye dokunmatik kipte de yürütür: beden yürüdüğü yöne baksın */
+  steer(I: Input, a: number, dt: number): void { if (this.at.id >= 0 || this.tap > 0) return; const p = this.g.player; this.dir += angDiff(this.dir, a) * Math.min(1, dt * 12); I.aimX = p.x + Math.cos(this.dir) * 3; I.aimZ = p.z + Math.sin(this.dir) * 3; }
   /** Oyuncu yönünü bilgiyle eşitle (yükleme, uyanma) */
   face(yaw: number): void { this.dir = yaw; this.reset(); }
   update(): void {
     const on = touch.on && this.g.active, p = this.g.player; if (this.el.hidden === on) { this.el.hidden = !on; if (!on) this.reset(); } document.documentElement.classList.toggle('aiming', on && this.aiming); document.documentElement.classList.toggle('lefty', this.g.lefty); if (!on) return; const L = this.g.lang; if (L !== this.lang) { this.lang = L; for (const k in this.B) { txt(this.B[k].cap, this.B[k].t[L]); this.B[k].el.setAttribute('aria-label', this.B[k].t[L]); } this.fire.setAttribute('aria-label', L ? 'Attack and aim' : 'Saldır ve nişan al'); }
-    const pl = this.g.placing; show(this.bar, pl); show(this.pad, !pl); show(this.B.reload.el, isGun(p.right)); cls(this.B.crouch.el, 'on', this.g.crouch); const lit = [p.left, p.right].find(i => i && i.id.includes('flash')) ?? null; void lit;
+    const pl = this.g.placing; show(this.bar, pl); show(this.pad, !pl); show(this.rest, !pl && this.mv.id < 0); txt(this.rest.lastElementChild as HTMLElement, L ? 'Walk' : 'Yürü'); show(this.B.reload.el, isGun(p.right)); cls(this.B.crouch.el, 'on', this.g.crouch); const lit = [p.left, p.right].find(i => i && i.id.includes('flash')) ?? null; void lit;
   }
 }

@@ -120,3 +120,6 @@ html.touch .pn-keyg dt{width:auto}html.touch .pn-help kbd,html.touch .hud-help k
 @media (max-height:560px){html.touch .hud-places{overflow-y:auto;touch-action:pan-y;display:block}html.touch .hud-places>.hud-scroll{overflow:visible}}
 html.touch .hud-noise-t{white-space:nowrap}html.touch .hud-key{flex-direction:row;align-items:center;gap:12px;padding-block:7px}html.touch .hud-key span{flex:0 0 calc(158*var(--u))}
 @media (max-height:560px){html.touch .hud-help .hud-sheet-b{columns:2;column-gap:28px}html.touch .hud-help .hud-col{break-inside:avoid;margin-bottom:10px}}
+
+/* duraklatma yazısı saatin arkasında kalmasın */
+html.touch .hud-veil .tape{top:34%;white-space:nowrap;padding:calc(8*var(--u)) calc(14*var(--u))}
