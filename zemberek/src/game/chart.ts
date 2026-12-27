@@ -61,14 +61,14 @@ export function buildLesson(p: PieceData, map = new TimeMap(p)): { chart: ChartE
   const base = buildChart(p, 0, map).filter(e => e.k === 'beat'); const [q0, n, bl] = p.meters[0]; const B = (bar: number, b = 0) => q0 + (bar * n + b) * bl; const chart: ChartEvent[] = base.filter(e => e.q <= B(27));
   const cue = (bar: number, zone: ZoneId) => chart.push({ k: 'cue', q: B(bar), zone, sections: ZONES[zone].sections.slice(0, 2), w: 2 });
   for (const [b, z] of [[8, 'tiz'], [10, 'tiz'], [12, 'pes'], [14, 'tiz'], [15, 'pes']] as [number, ZoneId][]) cue(b, z);
-  const sw = (a: number, b: number, up: boolean) => chart.push({ k: 'swell', q: B(a), q1: B(b), up, v0: up ? .05 : .95, v1: up ? .95 : .05 }); sw(18, 20, true); sw(20.5, 22, false);
+  const sw = (a: number, b: number, up: boolean) => chart.push({ k: 'swell', q: B(a), q1: B(b), up, v0: up ? .05 : .95, v1: up ? .95 : .05 }); sw(19, 21, true); sw(21.5, 23, false);
   chart.push({ k: 'cut', q: B(27) }); chart.sort((a, b) => a.q - b.q);
   return { chart, endQ: B(27), steps: [
     { q: -9, text: 'Bageti ışık telinin üstünde yürüt. Halka kapandığı anda boncuğun içinden geç.', touch: 'Ekranın sağında parmağını ışık telinin üstünde yürüt. Halka kapandığı anda boncuğun içinden geç.', cam: 'Sağ elinle ışık telini izle. Halka kapandığı anda boncuğun içinden geç.' },
     { q: B(4), text: 'Tıklamana gerek yok; akıcı ve düzenli bir kol yeter. Orkestra seni izliyor.' },
     { q: B(7), text: 'Renkli kurdele bir giriştir: halka kapanınca o bölümün tuşuna bas.', keys: ['A', 'F'], touch: 'Renkli kurdele bir giriştir: halka kapanınca sol parmağınla ona dokun.', cam: 'Renkli kurdele bir giriştir: halka kapanınca sol elinle o bölümü göster.' },
-    { q: B(16.5), text: 'Soldaki şerit yükselirken boşluk tuşunu basılı tut, alçalırken bırak.', keys: ['Boşluk'], touch: 'Soldaki şeridi sol parmağınla izle: yukarı büyüt, aşağı sakinleştir.', cam: 'Sol elini şeritle birlikte yükselt, sonra yavaşça indir.' },
-    { q: B(23), text: 'Son akoru sen kesersin: ışık çemberi kapanınca fareyle tıkla.', keys: ['Sol tık'], touch: 'Son akoru sen kesersin: çember kapanınca iki parmağınla dokun.', cam: 'Son akoru sen kesersin: çember kapanınca sol elini yumruk yap.' },
+    { q: B(17), text: 'Soldaki şerit yükselirken boşluk tuşunu basılı tut, alçalırken bırak.', keys: ['Boşluk'], touch: 'Soldaki şeridi sol parmağınla izle: yukarı büyüt, aşağı sakinleştir.', cam: 'Sol elini şeritle birlikte yükselt, sonra yavaşça indir.' },
+    { q: B(24), text: 'Son akoru sen kesersin: ışık çemberi kapanınca fareyle tıkla.', keys: ['Sol tık'], touch: 'Son akoru sen kesersin: çember kapanınca iki parmağınla dokun.', cam: 'Son akoru sen kesersin: çember kapanınca sol elini yumruk yap.' },
   ] };
 }
 export { ZONE_IDS };

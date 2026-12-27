@@ -95,7 +95,7 @@ add('timp', [N(F(B(49) + 2), F(2), 42, art=3, v=0, fixed=True)], -.05)
 def tutti(a, b, hi):
     """hi: ezgi 1. kemanda yazılı oktavda mı"""
     if hi: add('vln1', dbl16(theme(a, b)), .06); add('vln2', dbl16(theme(a, b, -12)), .02); add('fl', theme(a, b), .02); add('ob', theme(a, b, -12), .02); add('cl', theme(a, b, -12), .02)
-    else: add('vln1', dbl16(theme(a, b, -12)), .06); add('vln2', dbl16(theme(a, b, -24)), .02); add('fl', theme(a, b), .02); add('ob', theme(a, b, -12), .02); add('cl', theme(a, b, -12), .02)
+    else: add('vln1', dbl16(theme(a, b, -12)), .06); add('vln2', dbl16(theme(a, b, -24)), .02); add('fl', theme(a, a + 3), .02); add('fl', theme(a + 4, b, -12), .02);        add('ob', theme(a, b, -12), .02); add('cl', theme(a, b, -12), .02)
     for n in bars(L, a, b):
         e = float(n.t) % 4
         if n.t in [x.t for x in bass(a, b) if x.m == n.m]:

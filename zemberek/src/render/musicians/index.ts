@@ -53,7 +53,7 @@ export class Musicians implements RenderModule {
     const white = C(0xffffff), shirt = C(PAL.ivory), trousers = [0x20262c, 0x2a2326, 0x1c2c33].map(C), shoes = [0x17120f, 0x3a1d12].map(C), fez = C(0x7a1f33), bowler = C(0x24282c);
     const order = [0, 1, 5, 7, 9, 2, 4, 3, 6, 8]; const secN: Partial<Record<SectionId, number>> = {}; let sIdx = 0; const secIx = {} as Record<SectionId, number>; for (const s of SECTIONS) secIx[s] = sIdx++;
     SEATS.forEach((seat, k) => {
-      const r = Math.hypot(seat.x, seat.z), l: P.Lod = r < 4.6 ? 2 : r < 7 ? 1 : 0, h = (n: number) => hash(k * 7.13 + n * 3.7), pick = <T,>(a: T[], n: number) => a[Math.floor(h(n) * a.length) % a.length];
+      const r = Math.hypot(seat.x, seat.z), l: P.Lod = r < 3.6 ? 2 : r < 5.1 ? 1 : 0, h = (n: number) => hash(k * 7.13 + n * 3.7), pick = <T,>(a: T[], n: number) => a[Math.floor(h(n) * a.length) % a.length];
       secN[seat.section] = seat.i; const style = order[(seat.i * 1 + secIx[seat.section] * 3 + Math.floor(seat.i / 2) * 2) % order.length], fem = P.FEMALE[style], extra = Math.floor(h(3) * 3);
       const inst = this.factory(seat.section, seat.i) as Inst, pose = POSES[seat.section], skirt = fem && seat.section !== 'vc' && seat.section !== 'tu';
       const jac = pick(fem ? dresses : jackets, 1), acc = pick(accents, 2), hair = pick(hairs, 4), wood = pick(woods, 5), puff = fem && h(6) < .6, vest = h(7) < .65, collar = h(8) < .5 ? 0 : 1;
@@ -71,6 +71,7 @@ export class Musicians implements RenderModule {
       const by = seat.standing ? BODY.stand : BODY.sit;
       this.figs.push({ seat, k, sec: secIx[seat.section], inst, pose, seed: k + 1, delay: (h(12) - .5) * .08, amp: .82 + .3 * h(13), c: Math.cos(seat.ry), s: Math.sin(seat.ry), hipSit: by.hipY, knee: inst.kneeX ?? (skirt ? .082 : .115), toolLen, eyePitch: -Math.atan2(EYE.y - seat.y - by.headY, r),
         ready: seat.standing ? 1 : 0, readyV: 0, slump: 0, slumpV: 0, sleep: 0, att: 0, look: 0, stand: 0, shiver: 0, keyA: h(14) * 6, nextStep: 0, pend: -1, pDur: 0, pArt: 0, pVel: 0, pMidi: 60, pSign: 1, t0: -9, dur: .1, art: 0, vel: .6, midi: 60, bs0: 0, bs1: 0, bow: 0, lift: 1, pizz: 0, accent: 0, slide: 0, shift: 0, pluck: -9, hand: 0, hitR: -9, hitL: -9, ptR: 0, ptL: 0, ioi: 1, fl: new Float32Array(4), fr: new Float32Array(4) });
+      this.put(this.figs[k], B.seat, mI.identity()); // sandalye, sehpa, timpani: sabit
       // sabit yüz değerleri
       const o = (k * TEX_W + F0 + 4) * 4, D = this.batch.data; const brow = hair.clone().multiplyScalar(style === 4 || hair.r > .4 ? .55 : .8); D[o] = brow.r; D[o + 1] = brow.g; D[o + 2] = brow.b; D[o + 3] = fem ? 1 : 0; const ir = pick(irises, 15); D[o + 4] = ir.r; D[o + 5] = ir.g; D[o + 6] = ir.b; D[o + 7] = fem ? 1 : 0; D[o + 8] = .6 + .6 * h(16); D[o + 9] = h(17);
     });
@@ -174,6 +175,7 @@ export class Musicians implements RenderModule {
     if (f.shiver > .01) { roll += f.shiver * .03 * Math.sin(t * 44 + ph) * calm; yaw += f.shiver * .025 * Math.sin(t * 37 + ph) * calm; pitch -= f.shiver * .05; }
     if (m.kind === 'wind') { roll += live * m.sway * swing; yaw += live * m.sway * .8 * noise(t * .5, f.seed); }
     if (m.kind === 'bow') { yaw += live * .05 * -f.bow; roll += live * .015 * f.bow; }
+    if (f.seat.section === 'cb') { pitch += .09 * r * wake; yaw += .10 * r * wake; }
     const st = f.stand; hip.set(0, mix(f.hipSit, BODY.stand.hipY, st) + .008 * f.att + live * amp * .006 * bounce - .02 * f.slump, sit ? st * (pose.worn ? .27 : .08) : 0);
     mT.compose(hip, _q.setFromEuler(_e.set(pitch, yaw, roll, 'YXZ')), _one); this.put(f, B.torso, mT); mP.compose(hip, _q.setFromEuler(_e.set(pitch * .3, yaw * .4, 0, 'YXZ')), _one); this.put(f, B.pelvis, mP);
     // --- bacaklar
@@ -183,7 +185,7 @@ export class Musicians implements RenderModule {
       _b.set(0, 0, 1); _w.set(0, 1, 0); this.limb(f, s > 0 ? B.thL : B.thR, _a, _c, sit ? _w : _b, .42); _a.copy(_c); ank.y = 0; if (sit) ank.z = mix(.40, .30, st); this.limb(f, s > 0 ? B.shL : B.shR, _a, ank, _b, .465);
     }
     // --- baş
-    const H = f.inst.head, hp = H ? H[0] * r : 0, hyw = H ? H[1] * r : 0, hr = H ? H[2] * r : 0; const lk = clamp(f.look) * awake; const chat = idle * (ctx.phase === 'wind' || ctx.phase === 'bow' ? 0 : 1) * (1 - r) * ss(.05, .3, noise(t * .22, f.seed * .5 + 3)) * (f.k & 1 ? 1 : -1); const drift = idle * noise(t * .27, f.seed + 21);
+    const H = f.inst.head, hp = H ? H[0] * r : 0, hyw = H ? H[1] * r : 0, hr = H ? H[2] * r : 0; const lk = clamp(f.look) * awake * (1 - bowA); const chat = idle * (ctx.phase === 'wind' || ctx.phase === 'bow' ? 0 : 1) * (1 - r) * ss(.05, .3, noise(t * .22, f.seed * .5 + 3)) * (f.k & 1 ? 1 : -1); const drift = idle * noise(t * .27, f.seed + 21);
     let hPitch = mix(.14, f.eyePitch * .75 - pitch * .8, lk) + hp * (1 - .6 * lk) + live * amp * .035 * bounce + f.sleep * (.30 + .22 * nod - .5 * startle) + f.slump * .55 + bowA * .25 + .04 * drift, hYaw = hyw * (1 - .55 * lk) + chat * .75 + drift * .25 * (1 - lk) - yaw * .6 + live * .05 * noise(t * .6, f.seed + 2), hRoll = hr * (1 - .3 * lk) - roll * .7 + f.sleep * .18 * dir + f.slump * .22 * (hash(f.seed + 4) - .5) * 2 + chat * .08 + (tuneOn ? .08 * noise(t * .7, f.seed) : 0);
     if (chat) hPitch += .05 * Math.sin(t * 5 + ph) * Math.abs(chat); hPitch = clamp(hPitch, -.45, .85);
     mHd.compose(_a.set(0, .635, 0), _q.setFromEuler(_e.set(hPitch, hYaw, hRoll, 'YXZ')), _one); mHd.multiply(mB.makeTranslation(0, .128, .008)); mH.multiplyMatrices(mT, mHd); this.put(f, B.head, mH);
@@ -203,7 +205,7 @@ export class Musicians implements RenderModule {
     let tool = false, toolL = false; gR.set(Rr[0], Rr[1], Rr[2]);
     if (m.kind === 'bow') {
       const D = m.dir, C = m.contact, tr = m.travel * .5; tdR.set(D[0], D[1], D[2]); gR.addScaledVector(tdR, f.bow * tr); // çekiş ekseni; pizzicato: el tele, yay yukarı açılır
-      hy.set(0, 1, 0); if (f.lift > .01) gR.y += .05 * f.lift; if (f.pizz > .01) { const e = t - f.t0, pull = Math.exp(-Math.max(0, e) * 9) * (e < .02 ? .3 : 1); _a.set(C[0] - D[0] * .055, C[1] + .03 + .045 * pull, C[2] - D[2] * .055 + .05 * pull + .02); gR.lerp(_a, f.pizz * .92); tdR.addScaledVector(UP, f.pizz * (pose.worn ? .75 : -.8)).normalize(); }
+      hy.set(0, 1, 0); if (f.lift > .01) gR.y += .05 * f.lift; if (f.pizz > .01) { const e = t - f.t0, pull = Math.exp(-Math.max(0, e) * 9) * (e < .02 ? .3 : 1); _a.set(C[0] - D[0] * .055, C[1] + .03 + .045 * pull, C[2] - D[2] * .055 + .05 * pull + .02); gR.lerp(_a, f.pizz * .92); tdR.addScaledVector(UP, f.pizz * (pose.worn ? .6 : -.35)); if (!pose.worn) tdR.z += .55 * f.pizz; tdR.normalize(); }
       gR.applyMatrix4(mI); tdR.transformDirection(mI); hy.set(0, 1, 0); if (!pose.worn) hy.set(0, .75, .65);
       // dinlenme: el dizde, yay yukarı-ileri; ayakta yanda aşağı
       _a.set(mix(-.17, -.30, sit ? st : 1), hip.y + mix(kneeY, .02, sit ? st : 1), hip.z + mix(.33, .14, sit ? st : 1)); if (f.slump > .01) _a.y -= .03 * f.slump; _b.set(mix(.42, .06, sit ? st : 1), mix(.52, -.86, sit ? st : 1), mix(.74, .5, sit ? st : 1)); if (!pose.worn && sit) _b.set(mix(-.35, .06, st), mix(.45, -.86, st), mix(.82, .5, st)); gR.lerp(_a, q1); tdR.lerp(_b, q1).normalize();
@@ -235,7 +237,7 @@ export class Musicians implements RenderModule {
     const next = S.next < 1e8 ? S.next : f.ioi < 1.2 && e > .1 ? Math.max(.02, f.ioi - (t - f.t0)) : 1e9; if (!roll && next < .45 && (left ? f.hand === 1 : f.hand === 0)) h = next > .16 ? mix(h, 1.15, ss(.45, .16, next)) : mix(.12, 1.15, ss(0, .16, next));
     _a.set(p[0], p[1], p[2]); const sx = left ? BODY.shoulderX : -BODY.shoulderX; _d.set(sx * .9 - p[0], 0, .02 - p[2]); const dl = _d.length(); _d.multiplyScalar(1 / Math.max(.01, dl)); // uçtan ele yatay yön
     const pc = .20, lift = m.lift * (.55 + .6 * f.vel); td.copy(_d).multiplyScalar(-Math.cos(pc)); td.y = -Math.sin(pc); g.copy(_a).addScaledVector(td, -len); g.y += lift * h * .42; const an = -pc + Math.asin(clamp(lift * h * .62 / len, 0, .9)); td.set(-_d.x * Math.cos(an), Math.sin(an), -_d.z * Math.cos(an));
-    const rp = left ? f.inst.left : f.inst.right, q = 1 - r * clamp(1.6 - e * .25 + (S.next < 2 ? 1 : 0)); _b.set(rp[0] * 1.05, rp[1] - .10 * (1 - r), rp[2]); _b.applyMatrix4(mA.copy(mT).multiply(mB.makeTranslation(0, -f.hipSit, 0))); g.lerp(_b, clamp(q)); _b.set(left ? -.55 : .55, .05 - .35 * f.slump, .8); td.lerp(_b, clamp(q)).normalize();
+    if (e < .3) r = Math.max(r, 1 - ss(.15, .3, e)) * (1 - f.slump); const rp = left ? f.inst.left : f.inst.right, q = 1 - r * clamp(1.6 - e * .25 + (S.next < 2 ? 1 : 0)); _b.set(rp[0] * 1.05, rp[1] - .10 * (1 - r), rp[2]); _b.applyMatrix4(mA.copy(mT).multiply(mB.makeTranslation(0, -f.hipSit, 0))); g.lerp(_b, clamp(q)); _b.set(left ? -.28 : .28, .05 - .5 * f.slump, .9); td.lerp(_b, clamp(q)).normalize();
     hy.fromArray(hd.y); hz.copy(td).multiplyScalar(.75); hz.x += left ? -.22 : .22; hz.z += .2;
   }
   private harp(f: Fig, left: boolean, m: Extract<InstrumentModel['motion'], { kind: 'pluck' }>, r: number, t: number, S: Sec): void {

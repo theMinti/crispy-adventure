@@ -33,6 +33,8 @@ def loopify(x, a, solo, trem=False):
     Lmax = max(Lmin + .02, min(Lmax, avail)); best = (-9,)
     # gürlük dalgasını düzleştir (döngü pompalamasın)
     t = np.arange(len(x)); g = np.interp(t, np.arange(len(e)) * .01 * SR, np.convolve(np.pad(e, 20, 'edge'), np.hanning(41) / np.hanning(41).sum(), 'valid')[:len(e)]); ref = np.median(g[first:end]); f = np.clip((t - a - .15 * SR) / (.4 * SR), 0, 1); x = x * (1 - f + f * np.clip(ref / (g + 1e-9), .35, 2.8) ** .85)
+    # yavaş konuşan atakları çabuklaştır: 60 ms içinde sürdürüm düzeyine yaklaş (en çok +7 dB)
+    e = env(x, .03, .002); k = np.convolve(np.pad(e, 12, 'edge'), np.hanning(25) / np.hanning(25).sum(), 'valid')[:len(e)]; te = np.arange(len(e)) * .002 - a / SR; want = ref * np.clip(.5 + te / .06 * .4, 0, .9); gg = np.where(te > -.03, np.clip(want / (k + 1e-9), 1, 2.3), 1) ; gg = np.convolve(np.pad(gg, 8, 'edge'), np.hanning(17) / np.hanning(17).sum(), 'valid')[:len(e)]; x = x * np.interp(t, np.arange(len(e)) * .002 * SR, gg)
     for s in np.arange(first + X, max(first + X + 1, end - int(Lmin * SR)), int(.09 * SR)):
         r = x[s - X:s]; hi = min(end, s + int(Lmax * SR)); seg = x[s + int(Lmin * SR) - X:hi]
         if len(seg) <= X + 10: continue

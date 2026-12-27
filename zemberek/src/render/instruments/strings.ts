@@ -11,10 +11,10 @@ interface Spec {
   bass?: boolean; hi: number; lo: number; back: number;
 }
 const S: Record<'vln' | 'vla' | 'vc' | 'cb', Spec> = {
-  vln: { L: 0.356, rib: 0.031, arch: 0.015, nut: 0.486, fb: 0.222, bridge: 0.161, bz: 0.049, nz: 0.013, w0: 0.043, w1: 0.025, scroll: 0.0125, str: 0.0009, n: [8, 6, 7], hi: 0xe08a35, lo: 0x7c2a0e, back: 0xa8501e },
-  vla: { L: 0.356, rib: 0.034, arch: 0.016, nut: 0.482, fb: 0.224, bridge: 0.161, bz: 0.049, nz: 0.013, w0: 0.044, w1: 0.026, scroll: 0.0125, str: 0.0011, n: [8, 6, 7], hi: 0xc97a30, lo: 0x5a2210, back: 0x8a4319 },
-  vc: { L: 0.755, rib: 0.115, arch: 0.026, nut: 1.03, fb: 0.455, bridge: 0.352, bz: 0.116, nz: 0.028, w0: 0.066, w1: 0.036, scroll: 0.024, str: 0.0017, n: [11, 8, 10], hi: 0xd5782c, lo: 0x6a210c, back: 0x96421a },
-  cb: { L: 1.11, rib: 0.185, arch: 0.036, nut: 1.54, fb: 0.7, bridge: 0.5, bz: 0.182, nz: 0.036, w0: 0.094, w1: 0.05, scroll: 0.032, str: 0.0026, n: [11, 8, 11], bass: true, hi: 0xb5672c, lo: 0x47190b, back: 0x74351a },
+  vln: { L: 0.356, rib: 0.031, arch: 0.015, nut: 0.486, fb: 0.222, bridge: 0.161, bz: 0.049, nz: 0.013, w0: 0.043, w1: 0.025, scroll: 0.0125, str: 0.0009, n: [8, 6, 7], hi: 0xcc6a1e, lo: 0x5a1a07, back: 0x8a3510 },
+  vla: { L: 0.356, rib: 0.034, arch: 0.016, nut: 0.482, fb: 0.224, bridge: 0.161, bz: 0.049, nz: 0.013, w0: 0.044, w1: 0.026, scroll: 0.0125, str: 0.0011, n: [8, 6, 7], hi: 0xb5611f, lo: 0x43160a, back: 0x702e10 },
+  vc: { L: 0.755, rib: 0.115, arch: 0.026, nut: 1.03, fb: 0.455, bridge: 0.352, bz: 0.116, nz: 0.028, w0: 0.066, w1: 0.036, scroll: 0.024, str: 0.0017, n: [11, 8, 10], hi: 0xbf5c1c, lo: 0x4e1507, back: 0x7c2f10 },
+  cb: { L: 1.11, rib: 0.185, arch: 0.036, nut: 1.54, fb: 0.7, bridge: 0.5, bz: 0.182, nz: 0.036, w0: 0.094, w1: 0.05, scroll: 0.032, str: 0.0026, n: [11, 8, 11], bass: true, hi: 0x9c4f1e, lo: 0x331006, back: 0x5c2611 },
 };
 const spline = (p: [number, number][], n: number): [number, number][] => { const c = new THREE.CatmullRomCurve3(p.map(q => new THREE.Vector3(q[0], q[1], 0)), false, 'centripetal'); return Array.from({ length: n }, (_, i) => { const v = c.getPoint(i / n); return [v.x, v.y]; }); };
 /** Yarım kontur (gövde boyu = 1): alt gövde, bel, üst gövde; köşeler sivri */

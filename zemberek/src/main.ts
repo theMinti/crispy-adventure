@@ -20,13 +20,14 @@ async function boot() {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.info.autoReset = false;
   const scene = new THREE.Scene(); scene.background = new THREE.Color(0x061417); const camera = new THREE.PerspectiveCamera(FOV, innerWidth / innerHeight, 0.05, 120);
   input = new Input(canvas, camera);
+  input.onCameraLost = m => { ui.cameraView(null); ui.banner('Kamera kapandı', m, 4); };
   const light = new StageLight(), hall = new Hall(), scenery = new Scenery(), musicians = new Musicians(buildInstrument), audience = new Audience(), hands = new Hands(), cues = new Cues();
   const mods = [light, hall, scenery, musicians, audience, hands, cues]; const names = ['Avize yakılıyor', 'Salon kuruluyor', 'Dekorlar asılıyor', 'Müzisyenler yağlanıyor', 'Seyirci yerleşiyor', 'Eldivenler ütüleniyor', 'Bageti arıyoruz'];
   for (let i = 0; i < mods.length; i++) { ui.boot(0.1 + 0.6 * i / mods.length, names[i]); await new Promise(r => setTimeout(r)); await mods[i].init(scene, renderer); }
   const post = new Post(renderer, scene, camera, ui.settings.quality);
   const resize = () => { const w = innerWidth, h = innerHeight; const pr = Math.min(devicePixelRatio, ui.settings.quality === 'high' ? 1.5 : 1); renderer.setPixelRatio(pr); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); post.setSize(w, h, pr); }; addEventListener('resize', resize); resize();
   ui.boot(0.75, 'Sesler akort ediliyor'); await sfx.init(p => ui.boot(0.75 + 0.15 * p, 'Sesler akort ediliyor')); orch.setVolume(ui.settings.volume); sfx.setVolume(ui.settings.sfx); input.mirror = ui.settings.mirror;
-  game = new Game({ orch, sfx, ui, input, cues, scenery, audience, modules: mods, camera });
+  game = new Game({ orch, sfx, ui, input, cues, scenery, audience, musicians, modules: mods, camera });
   ui.boot(0.93, 'Perde hazırlanıyor'); game.update(1 / 60, innerWidth, innerHeight); try { await renderer.compileAsync(scene, camera); } catch { /* sürücü desteklemiyorsa ilk karede derlenir */ }
   post.render(game.ctx);
   if (q.has('bot')) { game.bot = true; game.nofail = q.get('bot') !== 'fail'; }

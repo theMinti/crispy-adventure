@@ -33,7 +33,7 @@ void mainImage(const in vec4 inputColor,const in vec2 uv,out vec4 outputColor){
   c+=texture2D(tAtmos,uv).rgb*uHaze;
   float vg=1.-smoothstep(.12,.62,r*mix(1.,1.25,uB.x))*(uA.w+uB.x*.45);c*=mix(vec3(vg*vg*.92,vg*vg,vg),vec3(vg),vg);
   float l0=dot(c,vec3(.2126,.7152,.0722));c*=mix(vec3(1.),vec3(1.10,1.02,.88),uB.y*smoothstep(.05,.9,l0));
-  c=M_IN*(TO_2020*(max(c,0.)*uGain*uA.x*1.45));
+  c=M_IN*(TO_2020*(max(c,0.)*uGain*uA.x*1.3));
   c=clamp((log2(max(c,1e-10))+12.47393)/16.5,0.,1.);c=agxS(c);
   c=max(c,0.);c=pow(c,vec3(uA.z))*mix(1.,1.06,uA.z-1.);
   float l=dot(c,vec3(.2126,.7152,.0722));c=l+(c-l)*uA.y;c+=uShadow*2.2*(1.-smoothstep(0.,.42,l));
@@ -66,7 +66,7 @@ export class Post {
     this.black = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); this.black.needsUpdate = true;
     this.composer = new EffectComposer(renderer, { frameBufferType: THREE.HalfFloatType, multisampling: 0 });
     this.scenePass = new RenderPass(scene, camera);
-    this.bloom = new BloomEffect({ blendFunction: BlendFunction.ADD, mipmapBlur: true, luminanceThreshold: 1.05, luminanceSmoothing: .55, intensity: .5, radius: .72, levels: 6, resolutionScale: .5 });
+    this.bloom = new BloomEffect({ blendFunction: BlendFunction.ADD, mipmapBlur: true, luminanceThreshold: 1.05, luminanceSmoothing: .55, intensity: .35, radius: .72, levels: 6, resolutionScale: .5 });
     this.gradePass = new EffectPass(camera, this.bloom, this.grade); this.gradePass.encodeOutput = false;   // Grade sRGB kodlu yazar
     const s = renderer.getSize(new THREE.Vector2()); this.w = s.x; this.h = s.y; this.pr = renderer.getPixelRatio(); this.build(); this.apply();
   }
@@ -76,6 +76,9 @@ export class Post {
       if (!this.ao) {
         const a = this.ao = new N8AOPostPass(this.scene, this.camera, 4, 4); a.autoDetectTransparency = false; a.configuration.transparencyAware = false; a.autoDetectTransparency = false;
         a.setQualityMode('Performance'); const k = a.configuration; k.halfRes = true; k.gammaCorrection = false; k.aoRadius = .75; k.distanceFalloff = .6; k.intensity = 2.6; k.denoiseRadius = 10; k.color.setRGB(.012, .03, .034);
+        // İşaretler/eller AO'dan etkilenmesin: şefe 2.4 m'den yakın yüzeyler ve kendinden parlak (HDR) pikseller muaf
+        const m = (a as unknown as { effectCompositerQuad: { material: THREE.ShaderMaterial } }).effectCompositerQuad.material, hook = 'finalAo = mix(finalAo, 1.0, fogFactor);';
+        if (m.fragmentShader.includes(hook)) { m.fragmentShader = m.fragmentShader.replace(hook, hook + 'finalAo=mix(1.0,finalAo,smoothstep(1.9,2.5,-getWorldPos(depth,vUv).z)*(1.0-smoothstep(.75,1.15,max(sceneTexel.r,max(sceneTexel.g,sceneTexel.b)))));'); m.needsUpdate = true; } else console.warn('n8ao birleştiricisi değişmiş: yakın alan AO muafiyeti uygulanamadı');
       }
       c.addPass(this.ao); c.addPass(this.atmos ??= new AtmosPass(this.camera));
       if (!this.finalPass) { this.finalPass = new EffectPass(this.camera, new SMAAEffect({ preset: SMAAPreset.MEDIUM }), this.grain); this.finalPass.encodeOutput = false; }
@@ -92,7 +95,7 @@ export class Post {
   render(ctx: FrameCtx): void {
     if (ctx.quality !== this.quality) this.setQuality(ctx.quality);
     const u = this.grade.uniforms; u.get('uA')!.value.set(G.exposure, G.sat, G.contrast, G.vignette); u.get('uB')!.value.set(ctx.reducedMotion ? 0 : G.miss, G.glow, 0, 0); (u.get('uGain')!.value as THREE.Color).copy(G.gain); (u.get('uShadow')!.value as THREE.Color).copy(G.shadow); u.get('uHaze')!.value = G.haze;
-    this.bloom.intensity = G.bloom * (1 + G.glow * .45); const gu = this.grain.uniforms; if (!ctx.reducedMotion) gu.get('uSeed')!.value = (this.frame = (this.frame + 1) % 61) * 7.31;
+    this.bloom.intensity = G.bloom * (1 + G.glow * .4); const gu = this.grain.uniforms; if (!ctx.reducedMotion) gu.get('uSeed')!.value = (this.frame = (this.frame + 1) % 61) * 7.31;
     this.renderer.info.reset(); this.composer.render(ctx.dt);
   }
   dispose(): void { this.composer.dispose(); this.ao?.dispose(); this.atmos?.dispose(); this.finalPass?.dispose(); this.gradePass.dispose(); this.black.dispose(); }

@@ -16,7 +16,7 @@ export class Hall implements RenderModule {
     const floor = floorMaterial(), gear = gearMaterial(); this.mats = [mat, floor, gear];
     add(buildFloor(), floor).name = 'hall-floor'; add(buildWood(), mat, true).name = 'hall-wood'; add(buildShell(), mat).name = 'hall-shell'; const gm = add(buildGears(), gear); gm.name = 'hall-gears'; gm.receiveShadow = false;
     this.house = add(buildHouse(), mat); this.house.name = 'hall-house'; this.house.receiveShadow = false;
-    const ch = buildChandelier(), c = this.chand = new THREE.InstancedMesh(ch.geo, mat, CHANDELIERS.length), o = new THREE.Object3D(); c.name = 'hall-chandeliers'; CHANDELIERS.forEach((q, i) => { o.position.set(q.x, q.y, q.z); o.scale.setScalar(q.s); o.updateMatrix(); c.setMatrixAt(i, o.matrix); for (const l of ch.lamps) LAMPS.push({ x: q.x + l[0] * q.s, y: q.y + l[1] * q.s, z: q.z + l[2] * q.s, size: 1.5 * q.s, k: .5 }); }); c.computeBoundingSphere(); this.group.add(c);
+    const ch = buildChandelier(), c = this.chand = new THREE.InstancedMesh(ch.geo, mat, CHANDELIERS.length), o = new THREE.Object3D(); c.name = 'hall-chandeliers'; CHANDELIERS.forEach((q, i) => { o.position.set(q.x, q.y, q.z); o.scale.setScalar(q.s); o.updateMatrix(); c.setMatrixAt(i, o.matrix); for (const l of ch.lamps) LAMPS.push({ x: q.x + l[0] * q.s, y: q.y + l[1] * q.s, z: q.z + l[2] * q.s, size: 1.05 * q.s, k: .3 }); }); c.computeBoundingSphere(); this.group.add(c);
     this.group.add(glowPoints()); scene.add(this.group);
   }
   update(ctx: FrameCtx): void {

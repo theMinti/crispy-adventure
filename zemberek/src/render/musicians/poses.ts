@@ -22,8 +22,8 @@ const viol: Pose = { worn: true, rest: { p: [.055, 1.088, .078], d: [.055, -.36,
 const reed: Pose = { worn: true, rest: { p: [0, 1.188, .118], d: [0, -.19, .03], ax: X, an: .33 }, L: { z: [-.70, .42, .58], y: [.55, .35, .75] }, R: { z: [.70, .42, .58], y: [-.55, .35, .75] }, eL: dnL, eR: dnR, knee: false, slump: .55 };
 export const POSES: Record<SectionId, Pose> = {
   vln1: viol, vln2: viol, vla: viol,
-  vc: { worn: false, rest: none, L: { z: [-.9, .12, .4], y: [.4, .1, .9] }, R: { z: [.3, -.2, .9], y: [0, .8, .6] }, eL: [.95, -.3, -.1], eR: [-.92, -.38, .05], knee: true, slump: .30 },
-  cb: { worn: false, rest: none, L: { z: [-.9, .2, .4], y: [.35, .1, .93] }, R: { z: [.3, -.4, .85], y: [0, .8, .6] }, eL: [.95, -.35, -.05], eR: [-.85, -.5, -.1], knee: true, slump: .34 },
+  vc: { worn: false, rest: none, L: { z: [-.9, .12, .4], y: [.4, .1, .9] }, R: { z: [.3, -.2, .9], y: [0, .8, .6] }, eL: [.72, -.68, -.05], eR: [-.92, -.38, .05], knee: true, slump: .30 },
+  cb: { worn: false, rest: none, L: { z: [-.9, .2, .4], y: [.35, .1, .93] }, R: { z: [.3, -.4, .85], y: [0, .8, .6] }, eL: [.8, -.6, -.05], eR: [-.85, -.5, -.1], knee: true, slump: .34 },
   fl: { worn: true, rest: { p: [0, 1.188, .13], d: [.13, -.36, .08], ax: X, an: 0 }, L: { z: [-.45, .85, -.25], y: [.2, .3, .93] }, R: { z: [.1, .55, .82], y: [0, .82, -.55] }, eL: [.55, -.83, .15], eR: [-.72, -.68, -.15], knee: false, slump: .55 },
   ob: reed, cl: reed,
   bn: { worn: true, rest: { p: [-.27, .4, .22], d: [0, -.02, .02], ax: [0, 0, 1], an: .10 }, L: { z: [-.74, .3, .6], y: [.5, .35, .8] }, R: { z: [.45, .15, .88], y: [-.88, .25, .4] }, eL: dnL, eR: dnR, knee: false, slump: .40 },

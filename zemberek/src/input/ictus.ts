@@ -16,25 +16,27 @@ export class IctusDetector {
   constructor(private readonly cb: (i: Ictus) => void, public win = 0.045, public stretch = 1.25) { this.w = win * 1.2; }
   reset(): void { this.s.clear(); this.best = this.peak = this.mem = 0; this.rms = 1.5; this.done = 0; }
   push(t: number, x: number, y: number): void {
-    const s = this.s, c = s.cap; if (s.n && t - s.t[s.head] > 0.4) this.reset();
+    const s = this.s, c = s.cap; if (s.n && t - s.t[s.last] > 0.4) this.reset();
     if (!s.push(t, x, y)) return;
     // t - w'ye dek olan, henüz bakılmamış örnekleri merkez alıp sına
-    let k = 0; while (k < s.n && s.t[(s.head - k + c) % c] > t - this.w) k++;
-    let m = k; while (m < s.n && s.t[(s.head - m + c) % c] > this.done) m++;
-    for (let j = m - 1; j >= k; j--) { const tc = s.t[(s.head - j + c) % c]; const dt = Math.min(0.1, tc - this.done); this.done = tc; this.test(tc, dt); }
+    let k = 0; while (k < s.n && s.t[(s.last - k + c) % c] > t - this.w) k++;
+    let m = k; while (m < s.n && s.t[(s.last - m + c) % c] > this.done) m++;
+    for (let j = m - 1; j >= k; j--) { const tc = s.t[(s.last - j + c) % c]; const dt = Math.min(0.1, tc - this.done); this.done = tc; this.test(tc, dt); }
   }
   /** [t0,t1] örneklerine en küçük karelerle doğru; tc'deki konum ve hız */
   private line(t0: number, t1: number, tc: number, o: Fit): void {
     const s = this.s, c = s.cap; let n = 0, lo = 0, hi = 0, st = 0, stt = 0, sx = 0, sy = 0, sxt = 0, syt = 0;
     for (let k = 0; k < s.n; k++) {
-      const i = (s.head - k + c) % c, t = s.t[i]; if (t > t1 + 1e-6) continue; if (t < t0 - 1e-6 && (n >= 3 || t < t0 - 0.03)) break;
+      const i = (s.last - k + c) % c, t = s.t[i]; if (t > t1 + 1e-6) continue; if (t < t0 - 1e-6 && (n >= 3 || t < t0 - 0.03)) break;
       const u = t - tc, px = s.x[i], py = s.y[i]; if (!n) hi = u; lo = u; n++; st += u; stt += u * u; sx += px; sy += py; sxt += px * u; syt += py * u;
     }
     const d = n * stt - st * st; o.n = 0; if (n < 2 || hi - lo < (t1 - t0) * 0.45) return;
     o.n = n; o.vx = (n * sxt - st * sx) / d; o.vy = (n * syt - st * sy) / d; o.x = (sx - o.vx * st) / n; o.y = (sy - o.vy * st) / n;
   }
   private test(tc: number, dt: number): void {
-    const { a, b, w } = this; this.line(tc - w, tc, tc, a); this.line(tc, tc + w, tc, b); if (!a.n || !b.n) return;
+    const { a, b, w } = this; this.line(tc - w, tc, tc, a); this.line(tc, tc + w, tc, b); 
+    if (this.best > 0 && tc - this.bT > w * 0.8) { if (tc - this.bT < 0.4) this.locate(); this.best = 0; }   // seyrek karede de bekletme
+    if (!a.n || !b.n) return;
     const sa = Math.hypot(a.vx, a.vy), sb = Math.hypot(b.vx, b.vy);
     this.rms += (sa - this.rms) * Math.min(1, dt * 1.5); this.mem = Math.max(sa, this.mem * Math.exp(-dt / 0.12)); this.peak *= Math.exp(-dt / 2.5);
     const dvx = b.vx - a.vx, dvy = b.vy - a.vy, dv = Math.hypot(dvx, dvy);
@@ -43,7 +45,7 @@ export class IctusDetector {
     const apex = dvy < -0.8 * Math.abs(dvx) ? clamp(0.3 + 0.9 * b.vy / (sb + 1e-6), 0.3, 1) : 1;
     const score = this.mem < SPEED || sa < 0.12 ? 0 : dip ? dv * 1.15 : sb > 0.22 * sa && cos < 0.92 ? dv * apex : 0;
     if (score > this.best && score > Math.max(0.38, 0.25 * this.rms, 0.42 * this.peak)) { this.best = score; this.bT = tc; this.force = 1 - Math.exp(-this.mem / 2.6); }
-    else if (this.best > 0 && (score < this.best * 0.7 || tc - this.bT > w * 0.8)) { this.locate(); this.best = 0; }
+    else if (this.best > 0 && score < this.best * 0.7) { this.locate(); this.best = 0; }
     if (!this.best) this.w = this.win * clamp(2.4 / this.rms, 1, this.stretch);
   }
   /**
@@ -52,7 +54,7 @@ export class IctusDetector {
    */
   private locate(): void {
     const { s, w, bT, X, Y, T, out: o } = this, c = s.cap, r = w * 1.15; let n = 0;
-    for (let k = 0; k < s.n && n < N; k++) { const i = (s.head - k + c) % c, t = s.t[i] - bT; if (t > r) continue; if (t < -r) break; T[n] = t; X[n] = s.x[i]; Y[n] = s.y[i]; n++; }
+    for (let k = 0; k < s.n && n < N; k++) { const i = (s.last - k + c) % c, t = s.t[i] - bT; if (t > r) continue; if (t < -r) break; T[n] = t; X[n] = s.x[i]; Y[n] = s.y[i]; n++; }
     let hB = Infinity, hT = 0; const m = w * 0.6;
     for (let j = -8; j <= 8; j++) { const e = this.solve(n, j / 8 * m, false); if (e < hB) { hB = e; hT = j / 8 * m; } }
     for (let st = m / 16; st > 0.0008; st /= 2) { const e0 = this.solve(n, hT - st, false), e1 = this.solve(n, hT + st, false); if (e0 < hB) { hB = e0; hT -= st; } else if (e1 < hB) { hB = e1; hT += st; } }

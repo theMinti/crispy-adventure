@@ -25,15 +25,15 @@ const SURF = /* glsl */`
 float pool=0.;float wc=vMatK.w;float rMul=1.;
 if(wc>4.5){
   float side=step(3.,vWp.z);float uu=vWp.z>14.?14.+atan((vWp.z-14.)/13.,abs(vWp.x)/14.)*13.5:vWp.z;if(abs(vNormalW.z)>.8&&vWp.z<3.)uu=vWp.x;
-  if(wc<5.5){vec3 t=texture2D(uPanel,vColor.rg).rgb;diffuseColor.rgb=t*mix(.62,.9,vColor.b);}
+  if(wc<5.5){vec3 t=texture2D(uPanel,vColor.rg).rgb;diffuseColor.rgb=t*mix(.5,.85,vColor.b);}
   else if(wc<6.5){float m=texture2D(uDamask,vec2(uu,vWp.y)*vec2(.7,.55)).r;diffuseColor.rgb*=1.+m*.95;rMul=1.-.35*m;
     if(vWp.z>3.){float lw=vWp.z>14.?3.855:1.9;float lu=vWp.z>14.?(uu-14.)/lw:(uu-4.5)/lw;lu=(fract(lu)-.5)*lw;float ly=vWp.y<2.6?vWp.y-1.75:(vWp.y<6.?vWp.y-4.9:vWp.y-8.3);pool=1.9*exp(-(lu*lu*1.6+ly*ly*1.1));}}
   else if(wc<7.5){vec2 q=(vWp.xz-vec2(0.,13.5))/12.8+.5;diffuseColor.rgb=texture2D(uRosette,q).rgb;pool=.55;}
-  else if(wc<8.5){float r=length(vWp.xz-vec2(0.,-10.));float cw=min(abs(vWp.x)-.92,min(r-15.9,29.6-r));float carpet=1.-smoothstep(-.015,.015,cw);
-    vec2 pq=vec2(vWp.x*7.,r*1.1);float id=hh(floor(vec2(pq.x,pq.y+floor(pq.x)*.37)));vec3 wood=vec3(.07,.032,.017)*(.7+.6*id);float m=texture2D(uDamask,vWp.xz*.55).r;
-    float edge=smoothstep(.05,.03,abs(cw+.14))+smoothstep(.03,.015,abs(cw+.24));vec3 cp=vec3(.012,.062,.066)*(1.+1.5*m);cp=mix(cp,vec3(.42,.25,.08),edge*.8);diffuseColor.rgb=mix(wood,cp,carpet);rMul=mix(.45,1.,carpet);}
+  else if(wc<8.5){float r=length(vWp.xz-vec2(0.,-10.));float cw=min(abs(vWp.x)-.92,min(r-15.9,29.6-r));cw=min(cw,abs(abs(vWp.x)-10.1)-.85);float carpet=1.-smoothstep(-.015,.015,cw);
+    vec2 pq=vec2(vWp.x*7.,r*1.1);float id=hh(floor(vec2(pq.x,pq.y+floor(pq.x)*.37)));vec3 wood=vec3(.085,.034,.016)*(.7+.6*id);float m=texture2D(uDamask,vWp.xz*.55).r;
+    float edge=smoothstep(.05,.03,abs(cw+.14))+smoothstep(.03,.015,abs(cw+.24));vec3 cp=vec3(.012,.062,.066)*(1.+1.5*m);cp=mix(cp,vec3(.42,.25,.08),edge*.8);diffuseColor.rgb=mix(wood,cp,carpet);rMul=mix(.75,1.1,carpet);}
   else if(wc<9.5){float s=fract(vWp.z*3.4);float gr=smoothstep(.0,.12,s)*smoothstep(1.,.88,s);diffuseColor.rgb*=(.45+.55*gr)*(.82+.36*hh(vec2(floor(vWp.z*3.4),3.)));diffuseColor.rgb*=1.-.25*zn(vWp*vec3(1.5,1.5,22.));}
-  else if(wc<10.5){vec2 q=vWp.xz-vec2(0.,13.5);float an=atan(q.y,q.x)*20.,rr=length(q)*2.6;vec2 ci=floor(vec2(an,rr));float h=hh(ci);vec2 cf=fract(vec2(an,rr))-.5-(vec2(hh(ci+7.),hh(ci+3.))-.5)*.6;float st=step(.62,h)*smoothstep(.1,.03,length(cf)*(1.6-h));diffuseColor.rgb+=vec3(.75,.5,.2)*st;pool=.35+st*1.5;}
+  else if(wc<10.5){vec3 sp=vWp/.85,ci=floor(sp);float h=hh(ci.xz+ci.y*17.);vec3 o=vec3(hh(ci.xy+3.),hh(ci.yz+7.),hh(ci.zx+13.))*.6+.2;float st=step(.35,h)*smoothstep(.085,.03,length(sp-ci-o));diffuseColor.rgb+=vec3(.75,.5,.2)*st;pool=.35+st*1.5;}
 }
 `;
 export function hallHook(s: THREE.WebGLProgramParametersWithUniforms): void {
@@ -46,7 +46,8 @@ vWp=(instanceMatrix*vec4(position,1.)).xyz;
   s.fragmentShader = s.fragmentShader.replace('#include <clipping_planes_pars_fragment>', '#include <clipping_planes_pars_fragment>\nvarying vec3 vNormalW;' + HEAD)
     .replace('float roughnessFactor=roughness*vMatK.x;', SURF + 'float roughnessFactor=roughness*vMatK.x*rMul;')
     .replace('totalEmissiveRadiance+=diffuseColor.rgb*vMatK.z*4.;', 'float lampK=(vWp.z>2.6?uHouse:1.)*uLamp;totalEmissiveRadiance+=diffuseColor.rgb*vMatK.z*4.*lampK+diffuseColor.rgb*vec3(1.,.66,.36)*pool*lampK;')
-    .replace('#include <opaque_fragment>', `{float mk=max(vMatK.y,vMatK.w>2.5&&vMatK.w<5.5?.12:0.);
+    .replace('#include <opaque_fragment>', `{float dl=distance(vWp,vec3(0.,9.5,13.));outgoingLight=min((outgoingLight-totalEmissiveRadiance)*mix(.05,1.,smoothstep(1.2,5.,dl)),vec3(4.))+min(totalEmissiveRadiance,vec3(5.));}   // kubbe avizesinin içindeki nokta ışık patlamasın
+{float mk=max(vMatK.y,vMatK.w>2.5&&vMatK.w<5.5?.045:0.);
 #ifdef USE_ENVMAP
 mk*=.4;
 #endif
@@ -65,7 +66,7 @@ export const gearMaterial = (): THREE.MeshPhysicalMaterial => toyMaterial({ key:
 } });
 
 /** Sahne zemini: balık sıkı ceviz parke (yükseltilerde halka tahta), cila yansıması: ışıklı perde ağzı + yan aplikler analitik */
-export const floorMaterial = (): THREE.MeshPhysicalMaterial => toyMaterial({ key: 'hallfloor', hook: s => {
+export const floorMaterial = (): THREE.MeshPhysicalMaterial => toyMaterial({ key: 'hallfloor', specularIntensity: .16, envMapIntensity: .45, hook: s => {
   hallHook(s);
   s.fragmentShader = s.fragmentShader.replace(SURF, /* glsl */`float rMul=1.;float pool=0.;float gloss=1.;{
   vec2 P=vWp.xz;float along,cross_;vec2 id;float len;
@@ -75,7 +76,7 @@ export const floorMaterial = (): THREE.MeshPhysicalMaterial => toyMaterial({ key
   float px=fwidth(P.x)+fwidth(P.y);float far=smoothstep(.03,.13,px);
   float h=hh(id),h2=hh(id+11.);float g1=zn(vec3(along*.9+h*40.,cross_*7.+h2*20.,h*9.)),g2=zn(vec3(along*2.6+h*17.,cross_*26.,h2*9.));
   float e=min(min(cross_,1.-cross_),min(along,len-along));float gap=1.-smoothstep(.0,.05+px*4.,e);
-  vec3 a=vec3(.085,.036,.017),b=vec3(.235,.112,.05);vec3 wd=mix(a,b,.15+.7*h);wd*=.72+.42*g1+.2*g2;wd=mix(wd,mix(a,b,.5)*1.02,far*.8);wd*=1.-.62*gap*(1.-far);
+  vec3 a=vec3(.05,.02,.0095),b=vec3(.135,.058,.024);vec3 wd=mix(a,b,.15+.7*h);wd*=.72+.42*g1+.2*g2;wd=mix(wd,mix(a,b,.5)*1.02,far*.8);wd*=1.-.62*gap*(1.-far);
   // kürsü çevresinde pirinç kakma çember
   float rr=length(P);float inl=step(vWp.y,.05)*(smoothstep(.028+px,.018,abs(rr-1.55))+smoothstep(.016+px,.006,abs(rr-1.66)));wd=mix(wd,vec3(.55,.33,.1),clamp(inl,0.,1.)*.9);
   float ao=texture2D(uAO,vec2((P.x+11.)/22.,(P.y+13.)/16.)).r;float pd=length(max(abs(P)-vec2(.62,.57),0.));ao*=1.-.6*exp(-pd*6.);
@@ -85,6 +86,6 @@ export const floorMaterial = (): THREE.MeshPhysicalMaterial => toyMaterial({ key
     float fz=.05+.6*pow(1.-max(dot(-V,wn),0.),4.);
     if(R.z<-.01){float t=(-12.6-vWp.z)/R.z;vec3 q=vWp+R*t;float bl=.25+t*.06;float m=smoothstep(9.5+bl,9.5-bl,abs(q.x))*smoothstep(1.2,1.9+bl*2.,q.y)*smoothstep(9.5+bl,9.5-bl*1.5,q.y);rf+=uMood*m*(.55+.55*uEnergy.x)*(.55+.45*sin(q.x*.9+1.)*sin(q.x*.37));rf+=vec3(.8,.5,.2)*.5*exp(-pow((abs(q.x)-9.7)/.28,2.))*smoothstep(1.,3.,q.y);}
     float tx=(sign(R.x)*10.6-vWp.x)/(abs(R.x)<1e-3?1e-3:R.x);vec3 q=vWp+R*tx;float zz=(q.z+12.3)/3.6;float lz=(fract(zz+.5)-.5)*3.6;rf+=vec3(1.6,.95,.42)*exp(-lz*lz/(.05+.012*tx*tx))*exp(-pow((q.y-3.6)/1.5,2.))*step(-13.,q.z)*step(q.z,2.6);
-    outgoingLight+=rf*fz*gloss*1.5;}
+    outgoingLight*=mix(1.,.62,smoothstep(.08,.4,fz));outgoingLight+=rf*vec3(1.,.8,.6)*fz*gloss*1.25;}
   {float mk=`);
 } });

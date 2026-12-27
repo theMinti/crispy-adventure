@@ -10,13 +10,16 @@ export class Curve {
     const a = p[i], b = p[i + 1], w = b[0] - a[0]; return w <= 0 ? b[1] : a[1] + (b[1] - a[1]) * (q - a[0]) / w;
   }
 }
-/** q0→q1 arası kaç saniye (çarpan 1 iken): parça parça kapalı çözüm. */
-export function secondsBetween(tempos: [number, number][], q0: number, q1: number): number {
-  if (q1 < q0) return -secondsBetween(tempos, q1, q0);
-  const seg = (a: number, b: number, va: number, vb: number) => Math.abs(vb - va) < 1e-6 ? 60 * (b - a) / va : 60 * (b - a) / (vb - va) * Math.log(vb / va);
-  const n = tempos.length; let s = 0; if (q0 < tempos[0][0]) { const e = Math.min(q1, tempos[0][0]); s += seg(q0, e, tempos[0][1], tempos[0][1]); }
-  for (let i = 0; i < n - 1; i++) { const [a, va] = tempos[i], [b, vb] = tempos[i + 1]; const x = Math.max(q0, a), y = Math.min(q1, b); if (y <= x) continue; const f = (q: number) => va + (vb - va) * (q - a) / (b - a); s += seg(x, y, f(x), f(y)); }
-  const L = tempos[n - 1]; if (q1 > L[0]) s += seg(Math.max(q0, L[0]), q1, L[1], L[1]); return s;
+/** q → sn (çarpan 1 iken) birikimli tablo; at() ucuzdur, bellek ayırmaz: oyun karede çok kez sorar. */
+export class TempoMap {
+  private readonly s: Float64Array; private i = 0;
+  constructor(readonly p: [number, number][]) { this.s = new Float64Array(p.length); for (let i = 1; i < p.length; i++) this.s[i] = this.s[i - 1] + TempoMap.seg(p[i][0] - p[i - 1][0], p[i - 1][1], p[i][1]); }
+  private static seg(dq: number, va: number, vb: number) { return Math.abs(vb - va) < 1e-6 ? 60 * dq / va : 60 * dq / (vb - va) * Math.log(vb / va); }
+  sec(q: number): number {
+    const p = this.p, n = p.length; if (q <= p[0][0]) return (q - p[0][0]) * 60 / p[0][1]; const L = p[n - 1]; if (q >= L[0]) return this.s[n - 1] + (q - L[0]) * 60 / L[1];
+    let i = this.i; if (p[i][0] > q || p[i + 1][0] <= q) { let lo = 0, hi = n - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (p[m][0] <= q) lo = m; else hi = m; } this.i = i = lo; }
+    const a = p[i], b = p[i + 1]; return this.s[i] + TempoMap.seg(q - a[0], a[1], a[1] + (b[1] - a[1]) * (q - a[0]) / (b[0] - a[0]));
+  }
 }
 /** Halka tampon: monoton t, azalmayan q. */
 export class History {

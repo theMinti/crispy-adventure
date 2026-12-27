@@ -15,7 +15,7 @@ const BASE: Record<ChartEvent['k'], number> = { beat: 100, cue: 250, swell: 300,
 const SPRING: Record<ChartEvent['k'], [number, number, number, number]> = { beat: [0.012, 0.007, -0.004, -0.028], cue: [0.03, 0.02, 0.005, -0.05], swell: [0.04, 0.025, 0, -0.035], hold: [0.03, 0.02, 0.01, -0.02], cut: [0.03, 0.02, 0.01, -0.03] };
 const GI: Record<Grade, number> = { parlak: 0, iyi: 1, daginik: 2, kacti: 3 };
 
-export interface Parts { orch: Orchestra; sfx: Sfx; ui: UI; input: Input; cues: Cues; scenery: Scenery; audience: Audience; modules: RenderModule[]; camera: THREE.PerspectiveCamera; }
+export interface Parts { orch: Orchestra; sfx: Sfx; ui: UI; input: Input; cues: Cues; scenery: Scenery; audience: Audience; musicians: { setParts(p: PieceData['parts'] | null): void }; modules: RenderModule[]; camera: THREE.PerspectiveCamera; }
 
 export class Game {
   ctx: FrameCtx; dir = new Director(); paused = false; bot = false; botSkill = 1; nofail = false;
@@ -43,11 +43,11 @@ export class Game {
   async start(id: PieceId, d: Difficulty, mode: Mode) {
     this.menu(); const tk = ++this.token; const card = this.cards().find(c => c.id === id)!; const { ui, orch, scenery, sfx } = this.p; this.mode = mode; this.diff = d; ui.loading(card, 0); scenery.setPiece(id); this.dir.go('tune', 2.6);
     const pd = await this.data(id); if (tk !== this.token) return; await orch.load(pd, x => { if (tk === this.token) ui.loading(card, x); }); if (tk !== this.token) return;
-    this.piece = this.ctx.piece = pd; this.map = new TimeMap(pd); this.steps = []; this.stepI = 0;
+    this.piece = this.ctx.piece = pd; this.p.musicians.setParts(pd.parts); this.map = new TimeMap(pd); this.steps = []; this.stepI = 0;
     if (mode === 'ders') { const L = buildLesson(pd, this.map); this.chart = L.chart; this.steps = L.steps; this.endAt = L.endQ; } else { this.chart = mode === 'serbest' ? [] : buildChart(pd, d, this.map); this.endAt = pd.length; }
     this.beats = (mode === 'serbest' ? buildChart(pd, 1, this.map) : this.chart).filter((e): e is BeatEvent => e.k === 'beat');
     this.score = this.raw = this.combo = this.maxCombo = 0; this.counts = { parlak: 0, iyi: 0, daginik: 0, kacti: 0 }; this.stat = { t: 0, tn: 0, cue: 0, cueN: 0, nu: 0, nuN: 0, bias: 0, biasN: 0 }; this.bias = 0; this.slop = 0; this.maxRaw = this.chart.reduce((a, e) => a + BASE[e.k], 0) || 1; this.markI = -1; this.started = false; this.windA = 0; this.windIdle = 0; this.windTick = 0; this.countIn = -1e9; this.botCues.clear(); this.onEnd = null; this.freeScale = 1; this.lastIctus = 0; this.resetLevels();
-    this.ctx.spring = 0.12; this.ctx.combo = 0; this.ctx.q = pd.meters[0][0] - 4; ui.hud(true); this.setPhase('tune'); sfx.loop('tuning', true, 0.7); ui.banner(card.title, card.composer, 3.2);
+    this.ctx.spring = 0.12; this.ctx.combo = 0; this.ctx.q = pd.meters[0][0] - 4; ui.setMarks(pd.marks.filter(m => m.q < this.endAt).map(m => ({ p: m.q / this.endAt, name: m.name }))); this.hud.mark = ''; ui.hud(true); this.setPhase('tune'); sfx.loop('tuning', true, 0.7); ui.banner(card.title, card.composer, 3.2);
   }
   private wind() { this.p.sfx.loop('tuning', false); this.dir.go('podium', 1.8); this.setPhase('wind'); this.p.ui.banner('Zembereği kur', this.ctx.input.source === 'fare' ? 'Fareyi daire çizerek çevir' : 'Sağ elinle daireler çiz', 3); }
   private play() {
@@ -88,11 +88,17 @@ export class Game {
     else { y = 0.1; if (!miss) { sfx.play('cut-ok'); this.dir.punch(1.4); } }
     this.emit({ k: 'judge', what: e.k, grade, x, y, zone, combo: this.combo, early: dt < 0 });
   }
+  private botT = 0;
+  private botPath(q: number, o: HandState) {
+    const B = this.beats; let i = 0; while (i < B.length && B[i].q <= q) i++; const b = B[Math.min(i, B.length - 1)], a = B[i - 1]; if (!b) return;
+    if (!a) { const p = batonPath(b.of, b.i - Math.min(1, b.q - q)); o.x = p[0]; o.y = p[1]; return; } const w = clamp((q - a.q) / Math.max(1e-3, b.q - a.q), 0, 1), p = batonPath(a.of, a.i + w), r = batonPath(b.of, b.i - 1 + w); o.x = p[0] + (r[0] - p[0]) * w; o.y = p[1] + (r[1] - p[1]) * w;
+  }
   // ---- kare ----
   private hands(dt: number) {
     const f = this.p.input.frame, c = this.ctx.input; c.source = f.source; Object.assign(c.right, f.right); const L = c.left; L.active = f.left.active; L.x = f.left.x; L.y = f.left.y; L.vx = f.left.vx; L.vy = f.left.vy; L.fist = f.left.fist;
     let raw = f.left.lift; const sw = this.judge?.swell?.e; const se = sw && sw.k === 'swell' ? sw : null;
-    if (this.bot && this.ctx.phase === 'play') { const q = this.ctx.q; let u = 0; for (const b of this.beats) { if (b.q > q) { const i = this.beats.indexOf(b) - 1, a = this.beats[i]; if (a) { const w = (q - a.q) / (b.q - a.q); const p = batonPath(a.of, a.i + w), p2 = batonPath(b.of, b.i - 1 + w); u = w; c.right.x = p[0] + (p2[0] - p[0]) * w; c.right.y = p[1] + (p2[1] - p[1]) * w; } else { const p = batonPath(b.of, b.i - Math.min(1, b.q - q)); c.right.x = p[0]; c.right.y = p[1]; } break; } } void u; c.right.active = true; raw = se ? se.v0 + (se.v1 - se.v0) * (q - se.q) / (se.q1 - se.q) : 0.2; this.judge?.sample(now(), c.right.x, c.right.y);
+    if (this.bot && this.ctx.phase === 'play') { const q = this.ctx.q, T = now(), rate = this.ctx.bpm / 60 * this.map.meter(Math.max(0, q))[2]; const n = clamp(Math.ceil((T - this.botT) * 90), 1, 90), t0 = Math.max(this.botT, T - 1);
+      for (let j = 1; j <= n; j++) { const tj = t0 + (T - t0) * j / n; this.botPath(q - (this.judge?.hold ? 0 : (T - tj) * rate), c.right); this.judge?.sample(tj, c.right.x, c.right.y); } this.botT = T; c.right.active = true; raw = se ? se.v0 + (se.v1 - se.v0) * (q - se.q) / (se.q1 - se.q) : 0.2;
       for (const e of this.chart) if ((e.k === 'cue' || e.k === 'cut') && !this.botCues.has(e) && this.p.orch.timeAt(e.q) <= now()) { this.botCues.add(e); if (this.botSkill > 0) this.act(e.k === 'cue' ? { k: 'cue', t: now(), zone: e.zone } : { k: 'cut', t: now() }); }
       if (this.judge?.hold && this.judge.hold.e.k === 'hold' && now() - this.judge.holdSince > this.judge.hold.e.min + 0.05) this.act({ k: 'cut', t: now() });
     } else if (f.source === 'fare') { // boşluk ikili bir tuş: şerit varken el hedefi izler
@@ -116,13 +122,13 @@ export class Game {
     else { this.setPhase('bow'); this.dir.go('audience', 2.6); const lv = this.mode !== 'konser' ? 2 : stars >= 4 ? 3 : stars >= 2 ? 2 : 1; audience.setMood(lv / 3); audience.applaud(lv as 1 | 2 | 3); sfx.play(lv === 3 ? 'ovation' : lv === 2 ? 'applause' : 'applause-small', { delay: 0.5 }); sfx.loop('applause', true, 0.25 + lv * 0.2); this.roses = lv === 3 ? 14 : lv === 2 ? 5 : 0; }
   }
   update(dt: number, w: number, h: number) {
-    const c = this.ctx, { orch, ui, audience } = this.p; this.p.input.update(dt); if (this.paused) { ui.update(dt); this.dir.update(c, w, h); return false; }
+    const c = this.ctx, { orch, ui, audience } = this.p; this.p.input.enabled = !this.paused && (c.phase === 'play' || c.phase === 'wind' || c.phase === 'tune'); this.p.input.update(dt); if (this.paused) { ui.update(dt); this.dir.update(c, w, h); return false; }
     c.dt = dt; c.time += dt; c.phaseTime += dt; c.reducedMotion = ui.settings.reducedMotion; c.quality = ui.settings.quality; orch.update();
     if (c.phase === 'play' && this.started) c.q = orch.position(); else if (c.phase === 'play' || c.phase === 'bow') c.q += dt; this.hands(dt); const t = now();
     if (this.piece) { const m = this.map.meter(Math.max(0, c.q)); const sc = this.mode === 'serbest' ? this.freeScale : this.mode === 'ders' ? 0.82 : clamp(1 - this.bias * 0.55, 0.93, 1.07); c.beat = this.map.beat(c.q); c.bpm = this.map.qpm(Math.max(0, c.q)) / m[2] * sc; this.hud.targetBpm = this.map.qpm(Math.max(0, c.q)) / m[2]; } else { c.beat += dt * 72 / 60; c.bpm = 72; }
     if (c.phase === 'tune' && c.phaseTime > (this.bot ? 0.6 : 3.4)) this.wind(); else if (c.phase === 'wind') this.windStep(dt);
     if (c.phase === 'play' && this.judge) {
-      this.judge.update(t, c.q, this.lift, dt); const pd = this.piece!;
+      this.judge.delay = this.p.input.latency; this.judge.update(t, c.q, this.lift, dt); const pd = this.piece!;
       // sayım
       const m = this.map.meter(0); if (c.q < m[0] - 0.02 && this.countIn < m[0] - 0.02 && c.q >= this.countIn) { this.p.sfx.play('baton-tap', { gain: 0.9 }); this.countIn += m[2] * (this.hud.targetBpm > 190 ? 2 : 1); }
       for (let i = this.markI + 1; i < pd.marks.length && pd.marks[i].q <= c.q + 0.05; i++) { this.markI = i; this.hud.mark = pd.marks[i].name; this.emit({ k: 'mark', name: pd.marks[i].name, index: i }); if (i > 0 && this.mode !== 'ders') ui.banner(pd.marks[i].name, undefined, 1.8); }
@@ -139,7 +145,7 @@ export class Game {
     if (c.phase === 'bow' && this.roses > 0 && c.phaseTime > 2 + (14 - this.roses) * 0.35) { this.roses--; this.emit({ k: 'rose' }); if (this.roses % 3 === 0) this.p.sfx.play('rose', { pan: Math.random() - 0.5 }); }
     if (this.onEnd && (c.phase === 'bow' && c.phaseTime > (this.bot ? 7 : 5.2) || c.phase === 'broken' && c.phaseTime > 4.2)) { const r = this.onEnd; if (ui.screen !== 'results') { ui.results(r); if (c.phase === 'bow') this.p.sfx.loop('applause', true, 0.12); this.setPhaseQuiet(); } }
     for (const s of SECTIONS) { c.activity[s] = orch.activity(s); c.level[s] += (Math.min(1, this.level[s]) - c.level[s]) * Math.min(1, dt * 5); } const e = orch.energy; c.energy.all = e.all; c.energy.low = e.low; c.energy.high = e.high;
-    if (c.phase === 'play') { const H = this.hud; H.spring = c.spring; H.score = this.score; H.combo = this.combo; H.mult = mult(this.combo); H.progress = clamp(c.q / this.endAt, 0, 1); H.bpm = c.bpm; if (this.mode !== 'serbest') H.dyn = c.dyn; H.lift = this.lift; H.mode = this.mode; ui.hudUpdate(H); }
+    if (c.phase === 'play' || c.phase === 'wind' || c.phase === 'tune') { const H = this.hud; H.spring = c.spring; H.score = this.score; H.combo = this.combo; H.mult = mult(this.combo); H.progress = c.phase === 'play' ? clamp(c.q / this.endAt, 0, 1) : 0; H.bpm = c.bpm; if (this.mode !== 'serbest') H.dyn = c.dyn; H.lift = this.lift; H.mode = this.mode; ui.hudUpdate(H); }
     this.dir.update(c, w, h); updateU(c); for (const m of this.p.modules) m.update(c); ui.update(dt); void audience; return true;
   }
   private setPhaseQuiet() { this.ctx.phaseTime = 100; }

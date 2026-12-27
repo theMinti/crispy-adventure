@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 WORK = Path(os.environ.get('LYWORK', '/tmp/claude-0/s/449904809500/scratchpad/ly/build'))
 LEVEL = dict(ppp=.06, pp=.13, p=.28, mp=.42, mf=.55, f=.75, puf=.84, ff=.92, fff=1.0, dim=.2)
-RANGE = dict(vln1=(55, 103), vln2=(55, 100), vla=(48, 91), vc=(36, 84), cb=(28, 60), fl=(60, 99), ob=(58, 91), cl=(50, 94), bn=(34, 74),
+RANGE = dict(vln1=(55, 103), vln2=(55, 100), vla=(48, 91), vc=(36, 84), cb=(28, 60), fl=(60, 98), ob=(58, 91), cl=(50, 94), bn=(34, 74),
              hn=(41, 77), tp=(54, 84), tb=(40, 72), tu=(28, 58), timp=(40, 57), piccolo=(74, 108))
 
 

@@ -8,7 +8,7 @@ const WIN = { parlak: 0.075, iyi: 0.14, daginik: 0.22 };
 
 export class Judge {
   readonly items: Pending[]; private head = 0; private lx = 0; private ly = 0; private lt = -1;
-  radius = 0.27; scale = 1; latency = 0;
+  radius = 0.27; scale = 1; latency = 0; /** girdinin geç gelme payı (kamera) */ delay = 0;
   /** etkin nüans şeridi / tutuş */
   swell: Pending | null = null; hold: Pending | null = null; holdSince = 0;
   constructor(chart: ChartEvent[], private orch: IOrchestra, private emit: (v: Verdict) => void, d: Difficulty, private onHold: (on: boolean) => void) {
@@ -46,8 +46,8 @@ export class Judge {
     const wide = WIN.daginik * this.scale; this.swell = null;
     for (let i = this.head; i < this.items.length; i++) {
       const p = this.items[i]; if (p.done) { if (i === this.head) this.head++; continue; } const e = p.e; const te = this.at(e.q); if (te > now + 1.5) break;
-      if (e.k === 'beat') { if (p.cand && now > te + 0.09 && now > this.lt + 0.04) this.commit(p); if (!p.done && now > te + wide + 0.03) { if (p.cand) this.commit(p); this.finish(p, 'kacti', 0); } }
-      else if (e.k === 'cue' || e.k === 'cut') { if (now > te + wide * 1.45 + 0.03) this.finish(p, 'kacti', 0); }
+      if (e.k === 'beat') { if (p.cand && now > te + 0.09 + this.delay && now > this.lt + 0.04) this.commit(p); if (!p.done && now > te + wide + 0.03 + this.delay) { if (p.cand) this.commit(p); this.finish(p, 'kacti', 0); } }
+      else if (e.k === 'cue' || e.k === 'cut') { if (now > te + wide * 1.45 + 0.03 + this.delay * 2) this.finish(p, 'kacti', 0); }
       else if (e.k === 'swell') {
         if (q >= e.q && q < e.q1) { this.swell = p; const u = (q - e.q) / (e.q1 - e.q); p.seen += dt; if (Math.abs(lift - (e.v0 + (e.v1 - e.v0) * u)) < 0.34 * Math.min(1.2, this.scale)) p.okTime += dt; }
         else if (q >= e.q1) { const r = p.seen > 0 ? p.okTime / p.seen : 0; this.finish(p, r > 0.78 ? 'parlak' : r > 0.55 ? 'iyi' : r > 0.35 ? 'daginik' : 'kacti', 0); }

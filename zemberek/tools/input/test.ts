@@ -25,7 +25,7 @@ for (const bpm of [60, 90, 120, 160]) { const r = run(1, bpm, 125, .002, .045, u
 { const h: number[] = []; const d = new IctusDetector(i => h.push(i.t)); for (let t = 0; t < 2; t += .008) d.push(t, 0, t < 1 ? .5 - Math.max(0, t - .7) * 3 : -.4); ok(h.length === 1 && Math.abs(h[0] - 1) < .025, `vurup durma: ${h.map(v => v.toFixed(3))}`); }
 { const h: number[] = []; const d = new IctusDetector(i => h.push(i.t)); for (let t = 0; t < 3; t += .008) d.push(t, 0, -.4 * Math.abs(((t * 10) % 2) - 1)); let m = 9; for (let i = 1; i < h.length; i++) m = Math.min(m, h[i] - h[i - 1]); ok(m >= .18, `ölü zaman: en kısa ara ${m.toFixed(3)} sn`); }
 console.log('yol tamponu');
-{ const p = new Trail(); for (let i = 0; i < 4000; i++) p.push(i / 8000, i / 4000, 0); const span = p.t[p.head] - p.t[(p.head - p.n + 1 + p.cap) % p.cap]; ok(span > .25, `8 kHz farede kapsam ${span.toFixed(3)} sn`); const o = { x: 0, y: 0 }; pathAt(p, .4, o); ok(Math.abs(o.x - .8) < .005, `pathAt ${o.x.toFixed(3)}`); }
+{ const p = new Trail(); for (let i = 0; i < 4000; i++) p.push(i / 8000, i / 4000, 0); const span = p.t[p.last] - p.t[(p.head - p.n + p.cap) % p.cap]; ok(span > .25, `8 kHz farede kapsam ${span.toFixed(3)} sn`); const o = { x: 0, y: 0 }; pathAt(p, .4, o); ok(Math.abs(o.x - .8) < .005, `pathAt ${o.x.toFixed(3)}`); }
 { const p = new Trail(); p.push(1, -1, .1); p.push(1.02, 1, .1); const n = { d: 0, t: 0, vx: 0, vy: 0 }; nearestOnPath(p, .9, 1.1, 0, 0, n); ok(Math.abs(n.d - .1) < 1e-4 && Math.abs(n.t - 1.01) < 1e-4, `örnek arası hedef d=${n.d.toFixed(3)} t=${n.t.toFixed(3)}`); }
 void PATTERNS;
 console.log(bad ? `${bad} sınama kaldı` : 'hepsi geçti'); process.exitCode = bad ? 1 : 0;

@@ -7,4 +7,10 @@ const mods: RenderModule[] = []; let t0 = 0; mods.push({ init() { t0 = performan
 if (q.has('band')) mods.push(inst(new GeoBuilder().set({ rough: .55 }).cyl(.16, .2, .5, 12, 0, .75, 0, { c: PAL.petrol, paint: 2, smooth: true }).ball(.115, 2, 0, 1.24, 0, { c: PAL.maple, paint: .8, smooth: true }).box(.05, .05, .1, 0, 1.24, .12, { c: PAL.coral }).build(), SEATS));
 if (q.has('seats')) mods.push(inst(new GeoBuilder().box(.5, .1, .46, 0, .42, 0, { c: PAL.plum, paint: 2 }).box(.5, .55, .09, 0, .72, -.24, { c: PAL.plum, paint: 2 }).build(), HOUSE_SEATS));
 if (q.has('decor')) mods.push({ init(s) { const m = new THREE.Mesh(new THREE.PlaneGeometry(PROSCENIUM.w, PROSCENIUM.h), new THREE.MeshBasicMaterial({ color: 0x3a6a8a })); m.position.set(0, PROSCENIUM.y0 + PROSCENIUM.h / 2, PROSCENIUM.z - 2); s.add(m); }, update() { } });
-harness({ modules: mods });
+(async () => {   // ?full: gerçek ışık + post + dekor + seyirci + (müzisyenler)
+  if (!q.has('full')) { await harness({ modules: mods }); return; }
+  const [L, S, A, M, I] = await Promise.all([import('../render/light'), import('../render/scenery'), import('../render/audience'), import('../render/musicians'), import('../render/instruments')]);
+  const modules: RenderModule[] = [new L.StageLight(), new Hall(), new S.Scenery(), new A.Audience(), new (M.Musicians as any)(I.buildInstrument)]; let post: InstanceType<typeof L.Post> | null = null;
+  const draw = (r: THREE.WebGLRenderer, s: THREE.Scene, c: any) => { post ??= new L.Post(r, s, c.camera, c.quality); post.render(c); };
+  const h = await harness({ modules, noLights: true, render: draw }); setTimeout(() => draw(h.renderer, h.scene, h.ctx), 300);
+})();

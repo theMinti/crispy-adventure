@@ -65,7 +65,7 @@ function buildGroups(J: Joint[][]) {
 export interface HandGeo { geometry: THREE.BufferGeometry; joints: Joint[][]; }
 const ss = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
-export function buildHand(h = 2.7): HandGeo {
+export function buildHand(h = 2.9): HandGeo {
   const J = bindJoints(), { palm, fin } = buildGroups(J); const box = fin.map(c => { const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let i = 0; i < c.length; i += 10) for (let n = 0; n < 3; n++) { const R = Math.max(c[i + 6], c[i + 7]); lo[n] = Math.min(lo[n], c[i + n] - R, c[i + n] + c[i + 3 + n] - R); hi[n] = Math.max(hi[n], c[i + n] + R, c[i + n] + c[i + 3 + n] + R); } return [...lo, ...hi]; });
   const boxD = (b: number[], x: number, y: number, z: number) => Math.max(b[0] - x, x - b[3], b[1] - y, y - b[4], b[2] - z, z - b[5]);
   const sdf = (x: number, y: number, z: number): number => {
@@ -109,8 +109,8 @@ export function buildHand(h = 2.7): HandGeo {
   const chain: Caps[] = []; for (let f = 0; f < 5; f++) { const c: Caps = []; for (let j = 0; j < 3; j++) cap(c, jp[f][j], jp[f][j + 1], jointRadius(f, j) / mm, jointRadius(f, j + 1) / mm); chain.push(c); }
   for (let v = 0; v < N; v++) {
     const x = P[v * 3], y = P[v * 3 + 1], z = P[v * 3 + 2]; grad(x, y, z, E); const gx = g[0], gy = g[1], gz = g[2]; pos.set([x * mm, y * mm, z * mm], v * 3); nor.set([gx, gy, gz], v * 3);
-    let ao = 0; for (const s of [2.5, 6, 12]) ao += Math.max(0, s - sdf(x + gx * s, y + gy * s, z + gz * s)) / s; ao = Math.max(0.25, 1 - ao * 0.42);
-    const c = 0.35 + 0.65 * ao; col.set([0.86 * Math.pow(c, 0.85), 0.83 * c, 0.765 * Math.pow(c, 1.12)], v * 3); mat.set([0.62, 0, 0, 0], v * 4);
+    let ao = 0; for (const s of [2.5, 6, 12]) ao += Math.max(0, s - sdf(x + gx * s, y + gy * s, z + gz * s)) / s; ao = Math.max(0.25, 1 - ao * 0.52);
+    const c = 0.35 + 0.65 * ao; col.set([0.68 * Math.pow(c, 1.0), 0.65 * Math.pow(c, 1.18), 0.59 * Math.pow(c, 1.32)], v * 3); mat.set([0.62, 0, 0, 0], v * 4);
     W.fill(0); const dt = dCaps(chain[0], 0, x, y, z), df = [0, 0, 0, 0].map((_, i) => dCaps(chain[i + 1], 0, x, y, z)); const dm = Math.min(...df); const rest = Math.min(dCaps(palm, 3, x, y, z), dm);
     let wt = 1 / (1 + Math.exp((dt - rest) / 2.6)); if (z > -14) wt *= 1 - ss(-14, 2, z); let sum = 0; const ow = df.map(d => Math.exp(-(d - dm) / 1.3)); for (const o of ow) sum += o;
     const walk = (f: number, w: number) => { let cur = w, prev = 0; for (let j = 0; j < 3; j++) { const p = jp[f][j], d = jd[f][j], s = (x - p[0]) * d[0] + (y - p[1]) * d[1] + (z - p[2]) * d[2]; const b = (jointRadius(f, j) / mm) * (j === 0 ? (f === 0 ? 1.1 : 1.25) : 0.95); const a = 1 - ss(-b, 0.0, s), nx2 = ss(0, b, s); W[prev] += cur * a; W[bone(f, j) + 1] += cur * (1 - a - nx2); cur *= nx2; prev = bone(f, j); } W[prev] += cur; };
@@ -127,4 +127,14 @@ export function buildHand(h = 2.7): HandGeo {
 export function mirrorHand(src: HandGeo): HandGeo {
   const G = src.geometry.clone(); for (const k of ['position', 'normal']) { const a = G.attributes[k]; for (let i = 0; i < a.count; i++) a.setX(i, -a.getX(i)); } const I = G.index!; for (let i = 0; i < I.count; i += 3) { const t = I.getX(i + 1); I.setX(i + 1, I.getX(i + 2)); I.setX(i + 2, t); }
   const M = new THREE.Matrix4().makeScale(-1, 1, 1); return { geometry: G, joints: src.joints.map(f => f.map(j => ({ pos: j.pos.clone().setX(-j.pos.x), rot: M.clone().multiply(j.rot).multiply(M) }))) };
+}
+/** bake.ts çıktısını çöz (≈ birkaç ms) */
+export function unpackHand(b64: string): HandGeo {
+  const s = atob(b64), u = new Uint8Array(s.length); for (let i = 0; i < u.length; i++) u[i] = s.charCodeAt(i); const v = new DataView(u.buffer), n = v.getUint32(0, true), ni = v.getUint32(4, true); let o = 8;
+  const i16 = (c: number, k: number) => { const A = new Float32Array(n * c), q = new Int16Array(u.buffer, o, n * c); for (let i = 0; i < A.length; i++) A[i] = q[i] * k; o += n * c * 2; return new THREE.BufferAttribute(A, c); };
+  const G = new THREE.BufferGeometry(); G.setAttribute('position', i16(3, 1 / 120000)); G.setAttribute('normal', i16(3, 1 / 32767)); G.setAttribute('aSeam', i16(3, 0.01));
+  const col = new Float32Array(n * 3), mat = new Float32Array(n * 4), w = new Float32Array(n * 4); for (let i = 0; i < n; i++) { for (let c = 0; c < 3; c++) col[i * 3 + c] = u[o + i * 4 + c] / 255; mat[i * 4] = 0.62; } o += n * 4;
+  const si = Uint16Array.from(u.subarray(o, o + n * 4)); o += n * 4; for (let i = 0; i < n; i++) { let t = 0; for (let c = 0; c < 4; c++) t += u[o + i * 4 + c]; for (let c = 0; c < 4; c++) w[i * 4 + c] = u[o + i * 4 + c] / t; } o += n * 4;
+  G.setAttribute('color', new THREE.BufferAttribute(col, 3)); G.setAttribute('aMat', new THREE.BufferAttribute(mat, 4)); G.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); G.setAttribute('skinWeight', new THREE.BufferAttribute(w, 4)); G.setIndex(new THREE.BufferAttribute(new Uint16Array(u.buffer.slice(o, o + ni * 2)), 1));
+  return { geometry: G, joints: bindJoints() };
 }

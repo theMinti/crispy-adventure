@@ -9,14 +9,14 @@ import { MENU_MOOD, MOODS, type Mood } from './moods';
 import { ATMOS, LOOK_STATE as G } from './state';
 
 /** taban güçler (three fiziksel birim, kandela / lüks) */
-const POWER = { key: 88, zone: 260, decor: 235, rim: 1.15, hemi: .4, house: 1000, env: .5 };
+const POWER = { key: 96, zone: 260, decor: 235, rim: 1.15, hemi: .4, house: 400, env: .5 };
 interface PhaseLevels { power: number; key: number; rim: number; beams: number; house: number; decor: number; zone: number; env: number; expo: number; vig: number }
 const PH: Record<Phase, PhaseLevels> = {
   menu:   { power: .8, key: .5, rim: 1.35, beams: 1.35, house: .1, decor: .7, zone: .55, env: .7, expo: 1, vig: .1 },
   tune:   { power: .8, key: .85, rim: .9, beams: .8, house: .5, decor: .5, zone: .2, env: .85, expo: 1, vig: 0 },
   wind:   { power: .85, key: .8, rim: 1.1, beams: 1.15, house: .06, decor: .55, zone: .25, env: .8, expo: 1, vig: .08 },
   play:   { power: 1, key: 1, rim: 1, beams: 1, house: .05, decor: 1, zone: 0, env: 1, expo: 1, vig: 0 },
-  bow:    { power: 1.1, key: 1.1, rim: .9, beams: .8, house: 1, decor: .9, zone: .5, env: 1.25, expo: 1.03, vig: -.12 },
+  bow:    { power: 1, key: .85, rim: .9, beams: .8, house: 1, decor: .9, zone: .5, env: 1.05, expo: .97, vig: -.06 },
   broken: { power: 1, key: .8, rim: .9, beams: .7, house: .02, decor: .5, zone: 0, env: .6, expo: .95, vig: .2 },
 };
 const COLD = new THREE.Color(0x7fb0bd), WHITE = new THREE.Color(1, 1, 1), WARM_BOW = new THREE.Color(0xffdcb0);
@@ -113,7 +113,7 @@ export class StageLight implements RenderModule {
     this.tc.copy(this.kc).multiplyScalar(.5 * life + .05); this.dust.u.uAmb.value.copy(this.tc); this.dust.u.uGold.value = G.glow + (ctx.phase === 'bow' ? .6 : 0); this.dust.u.uCalm.value = calm ? 1 : 0;
     this.dust.u.uPx.value = ATMOS.res.value.y > 1 ? ATMOS.res.value.x : 700;
     // --- derecelendirme
-    G.exposure = n.exposure * l.expo; G.sat = n.sat * (1 - .5 * cold); G.contrast = n.contrast; G.vignette = n.vignette + l.vig + cold * .12 - this.dyn * .05; G.bloom = .42 + .1 * this.dyn; G.haze = 1;
+    G.exposure = n.exposure * l.expo; G.sat = n.sat * (1 - .5 * cold); G.contrast = n.contrast; G.vignette = n.vignette + l.vig + cold * .12 - this.dyn * .05; G.bloom = .32 + .06 * this.dyn; G.haze = 1;
     G.gain.copy(c.gain).lerp(WHITE, 0); G.gain.b *= 1 + cold * .05; G.gain.r *= 1 - cold * .05; G.shadow.copy(c.shadow);
     // --- kalite, gölge sıklığı
     if (ctx.quality !== this.quality) { this.quality = ctx.quality; const low = ctx.quality === 'low', sh = this.key.shadow; this.dust.setCount(low ? 500 : 1500); const sz = low ? 1024 : 2048; if (sh.mapSize.x !== sz) { sh.mapSize.set(sz, sz); sh.map?.dispose(); (sh as { map: unknown }).map = null; } sh.needsUpdate = true; }

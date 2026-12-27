@@ -21,7 +21,7 @@ export function gloveMaterial(side: number): THREE.MeshPhysicalMaterial {
           vec2 d=a.x<b.x?a:b;d=d.x<c.x?d:c;
           float ridge=exp(-d.x*d.x*.55)-.55*exp(-(d.x-2.4)*(d.x-2.4)*.9);ridge*=up;ridge*=.88+.12*sin(d.y*2.6);
           float e=abs(abs(vSeam.x)-2.6);float sd=smoothstep(.55,.25,abs(vBn.y))*vSeam.z*step(-6.,vSeam.y);float ln=exp(-e*e*3.)*sd;
-          gPuff=ln*.38+up*exp(-(d.x-2.1)*(d.x-2.1)*1.1)*step(0.,d.x)*.62;
+          gPuff=ln*.38+up*exp(-(d.x-2.1)*(d.x-2.1)*1.1)*step(0.,d.x)*.95;
           float cr=(zn(vec3(p.x*.12,vBn.y*2.,p.y*.55))-.5)*.35+(zn(o*vec3(420.,420.,900.))-.5)*.12;
           return ridge*.75-ln*.22+cr*.5;}
         vec3 gBump(vec3 P,vec3 N,float h,float f){vec2 dh=vec2(dFdx(h),dFdy(h))*.001;vec3 sx=dFdx(P),sy=dFdy(P),r1=cross(sy,N),r2=cross(N,sx);float det=dot(sx,r1)*f;vec3 g=sign(det)*(dh.x*r1+dh.y*r2);return normalize(abs(det)*N-g);}`)

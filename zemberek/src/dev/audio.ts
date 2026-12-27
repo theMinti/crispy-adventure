@@ -1,6 +1,6 @@
 // Orkestra motoru tezgâhı. Tarayıcıda elle dinleme + tools/samples/render.mjs için window.renderPiece (OfflineAudioContext).
 import { Orchestra } from '../audio/orchestra'; import { SECTIONS, type PieceData, type SectionId } from '../core/types';
-type Raw = PieceData & { parts: { section: SectionId; inst?: string; n: number[] }[] };
+type Raw = PieceData;
 /** küçük sınama parçası: her çalgı kendi yerinde, aralıklı notalar (perde/atak ölçümü) */
 function testPiece(which: string): Raw {
   const parts: Raw['parts'] = []; let q = 1; const add = (section: SectionId, midi: number[], arts: number[], inst?: string) => { const n: number[] = []; for (const a of arts) for (const m of midi) for (const v of [50, 105]) { n.push(q, a === 0 || a === 3 ? 1.2 : .4, m, v, a); q += 2; } parts.push({ section, inst, n }); };

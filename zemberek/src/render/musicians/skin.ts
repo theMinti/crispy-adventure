@@ -14,7 +14,7 @@ export interface Part { n: number; pos: Float32Array; nor: Float32Array; col: Fl
 
 /** GeoBuilder + üçgen tasarruflu küre: det 0 → 32, 1 → 80, 2 → 224, 3 → 396 üçgen (hepsi yumuşak normalli) */
 export class ToyBuilder extends GeoBuilder {
-  override ball(r: number, det = 1, x = 0, y = 0, z = 0, o: Parameters<GeoBuilder['ball']>[5] = {}): this { return this.add(det <= 0 ? new THREE.OctahedronGeometry(r, 1) : det === 1 ? new THREE.IcosahedronGeometry(r, 1) : det === 2 ? new THREE.SphereGeometry(r, 14, 9) : new THREE.SphereGeometry(r, 18, 12), x, y, z, o); }
+  override ball(r: number, det = 1, x = 0, y = 0, z = 0, o: Parameters<GeoBuilder['ball']>[5] = {}): this { if (r < .02) det = 0; return this.add(r < .0085 ? new THREE.OctahedronGeometry(r, 0) : det <= 0 ? new THREE.OctahedronGeometry(r, 1) : det === 1 ? new THREE.IcosahedronGeometry(r, 1) : det === 2 ? new THREE.SphereGeometry(r, 14, 9) : new THREE.SphereGeometry(r, 18, 12), x, y, z, o); }
 }
 /** Yuva: 0 = renk olduğu gibi; diğerleri figür paletiyle çarpılır. */
 export class PartBuilder {

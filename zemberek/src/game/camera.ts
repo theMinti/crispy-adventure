@@ -12,7 +12,7 @@ export class Director {
     const t = c.time; const m = c.reducedMotion ? 0.15 : 1;
     switch (this.shot) {
       case 'hall': { const a = t * 0.045 * m; p.set(Math.sin(a) * 5.5, 3.1 + Math.sin(a * 1.7) * 0.7, 11.5 + Math.cos(a) * 3.5); l.set(Math.sin(a * 0.8) * 1.2, 2.6, -8); break; }
-      case 'poster': p.set(Math.sin(t * 0.12) * 0.5 * m, 3.3, 1.2 + Math.sin(t * 0.09) * 0.3 * m); l.set(0, 3.5, -12); break;
+      case 'poster': p.set(Math.sin(t * 0.12) * 0.5 * m, 4.6, -2.6 + Math.sin(t * 0.09) * 0.3 * m); l.set(0, 1.7, -12); break;
       case 'tune': p.set(-1.4 + this.t * 0.12, 2.25, 1.7 - this.t * 0.1); l.set(0.4, 1.4, -6); break;
       case 'audience': p.set(0, 1.95 + this.t * 0.03, -0.25 - this.t * 0.12); l.set(Math.sin(t * 0.25) * 1.2 * m, 2.7, 12); break;
       case 'broken': p.copy(E); p.y -= Math.min(0.35, this.t * 0.12); l.copy(L); l.y -= Math.min(0.7, this.t * 0.25); break;

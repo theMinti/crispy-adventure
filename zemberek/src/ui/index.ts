@@ -65,11 +65,12 @@ export class UI implements IUI {
     const el = h('div', 'ad', null, h('h1', '', null, 'ZEMBEREK'), h('div', 'ad-alt', { 'aria-hidden': 'true' }, h('i', ''), s));
     return { el, update: (dt: number) => { if (this.settings.reducedMotion) return; t += dt; const f = (t % 9) / 9, w = f < .22 ? .35 + .5 * Math.floor(f / .22 * 4 + Math.min(1, (f / .22 * 4 % 1) * 2.4)) / 4 : .85 - .5 * ((f - .22) / .78), k = Math.round(w * 160); if (k !== last) { last = k; coil.setAttribute('d', springPath(k / 160, 9, 46)); key.style.transform = `rotate(${(k / 160 * 900).toFixed(0)}deg)`; } } };
   }
-  /** Eser listesini önden ver: başlıktaki "Konsere başla" programı kendisi açar. */
+  /** İsteğe bağlı: onQuit programı açmazsa kullanılacak eser listesi. */
   setCards(c: PieceCard[]) { this.cards = c; }
   /** Bölüm başlangıçları (0..1) biliniyorsa ilerleme şeridine baştan işlenir. */
   setMarks(m: { p: number; name: string }[]) { this.hudc.setMarks(m); }
-  private toProgram() { const open = (this.cb as UICallbacks & { onProgram?(): void }).onProgram; if (open) open.call(this.cb); if (this.base === 'title') { if (this.cards.length) this.program(this.cards, this.last); else this.cb.onQuit(); } }
+/** Programı oyun açar (yıldızlar güncel gelsin): sözleşmede ayrı çağrı yok, bu yüzden başlıktan çıkıp onQuit deriz. */
+  private toProgram() { this.base = 'none'; this.cb.onQuit(); if (this.base === 'none') { if (this.cards.length) this.program(this.cards, this.last); else this.base = 'title'; } }
   title() {
     const w = this.wordmark(); const menu = this.folds([['Konsere başla', () => this.once(() => this.toProgram())], ['Şeflik dersi', () => this.once(() => this.cb.onLearn())], ['Ayarlar', () => this.settingsOpen(true)], ['Künye', () => this.credits(true)]], 'Ana menü');
     this.show('title', { el: h('div', 'baslik', null, h('div', 'baslik-ad', null, w.el, h('p', 'alt-satir', null, 'Kurmalı orkestrayı yönet')), h('nav', '', null, menu)), update: w.update, mounted: () => menu.querySelector('button')?.focus({ preventScroll: true }) });
@@ -81,7 +82,7 @@ export class UI implements IUI {
     this.show('program', { el: h('div', 'program', null, bar, p.el), dispose: () => p.dispose(), mounted: () => p.mounted() }); this.prog = p;
   }
   private prog?: Program;
-  private leaveProgram() { this.cb.onPreview(null); this.title(); }
+  private leaveProgram() { this.cb.onQuit(); if (this.base === 'program') { this.cb.onPreview(null); this.title(); } }
   loading(card: PieceCard, p: number) {
     if (this.base !== 'loading' || this.loadUI?.id !== card.id) { const tape = new Tape('Eser hazırlanıyor', card.id), [z, y] = INK[card.id] ?? INK.mozart; const tip = TIPS[Math.floor(this.time * 7) % TIPS.length]; const ui = { id: card.id, tape };
       this.show('loading', { el: h('div', 'yukleme', { role: 'status' }, h('div', 'afis', { '--zemin': z, '--yazi': y }, ...posterCard(card, false)), h('div', 'yukleme-yan', null, h('h1', '', null, 'Orkestra yerini alıyor'), tape.el, this.settings.hints && h('p', '', null, tip))) }); this.loadUI = ui; }
@@ -93,7 +94,7 @@ export class UI implements IUI {
   }
   hudUpdate(s: HudState) { this.hudc.set(s); }
   banner(text: string, sub?: string, seconds = 2.2) {
-    if (!text) { this.banT = 0; this.ban.replaceChildren(); return; } this.banT = seconds; const b = h('div', '', null, h('strong', '', null, text), sub && h('span', '', null, sub)); this.ban.replaceChildren(b);
+    if (!text) { this.banT = 0; this.ban.replaceChildren(); return; } this.banT = seconds; const b = h('div', '', null, h('strong', '', null, text), sub && h('span', '', null, sub)); this.ban.replaceChildren(b); this.ban.classList.toggle('kucuk', !sub && this.base === 'play');
     if (!this.settings.reducedMotion) b.animate([{ opacity: 0, transform: 'scaleX(.72)' }, { opacity: 1, transform: 'none' }], { duration: 340, easing: 'cubic-bezier(.2,.9,.25,1)' });
   }
   hint(text: string | null, keys?: string[]) { const k = text === null ? '' : text + '\u0001' + (keys ?? []).join('\u0001'); if (k === this.hinKey) return; this.hinKey = k; this.hin.hidden = !text; this.hin.replaceChildren(); if (text) this.hin.append(...(keys?.length ? [h('span', 'tuslar', null, ...keys.map(x => h('kbd', '', null, x)))] : []), h('p', '', null, text)); }

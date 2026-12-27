@@ -23,6 +23,6 @@ export interface Place { pan: [number, number]; dist: number; }
 /** Bölümün iki yarısının açısı ve uzaklığı */
 export function placeOf(s: SectionId): Place {
   const S = SEATS.filter(x => x.section === s); if (!S.length) return { pan: [0, 0], dist: 7 };
-  const a = S.map(p => Math.atan2(p.x, -p.z)).sort((x, y) => x - y), h = Math.ceil(a.length / 2), avg = (v: number[]) => v.reduce((x, y) => x + y, 0) / v.length; const f = (x: number) => Math.max(-.85, Math.min(.85, Math.sin(x) * .92));
+  const a = S.map(p => Math.atan2(p.x, -p.z)).sort((x, y) => x - y), h = Math.ceil(a.length / 2), avg = (v: number[]) => v.reduce((x, y) => x + y, 0) / v.length; const w = s === 'vc' || s === 'cb' ? .5 : .78, f = (x: number) => Math.max(-.72, Math.min(.72, Math.sin(x) * w));
   return { pan: [f(avg(a.slice(0, h))), f(avg(a.slice(-h)))], dist: avg(S.map(p => Math.hypot(p.x, p.z))) };
 }

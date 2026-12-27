@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import type { FrameCtx, GameEvent, RenderModule, ZoneId } from '../../core/types';
 import { EYE, PLAY, ZONES, ZONE_IDS } from '../../core/layout';
 import { toyMaterial } from '../shared/stage';
-import { buildHand, mirrorHand } from './handMesh';
+import { mirrorHand, unpackHand } from './handMesh';
+import HAND from './handData';
 import { GRIP, POSES, type Pose } from './poses';
 import { HandRig } from './rig';
 import { GEARS, batonGeometry, gearGeometry, keyGeometry, keyPlateGeometry, sleeveGeometry } from './props';
@@ -13,9 +14,11 @@ const V = THREE.Vector3, Q = THREE.Quaternion, D = Math.PI / 180;
 const S = 1.16;                       // el ölçeği
 const LEN = 0.40;                     // kavramadan uca (m)
 const RAY = 0.8;                      // sol el: göz→oyun düzlemi ışınının bu oranında (ekranda tam x,y'de görünür)
-const KEY = { x: 0, y: -0.06, z: 0.02, s: 0.92 };
+const KEY = { x: 0, y: -0.06, z: 0.02, s: 1.1 };
 /** 'wind' amount 1 = anahtarın tam tur sayısı (oyun: 3 fare dairesi = 1) */
 const WIND_TURNS = 3;
+/** nüans şeridi (cues SWELL.x = -0.92) hemen sağında kalsın */
+const NUANCE_X = -1.24;
 const HOLD = 48 * D;                  // eller kulbu bu aralıkta tutar, sonra bırakıp geri kavrar
 const FINGER_RATE = [0.85, 1, 0.95, 0.88, 0.8];
 const _a = new V(), _b = new V(), _c = new V(), _d = new V(), _u = new V(), _f = new V(), _m = new THREE.Matrix4(), _n = new THREE.Matrix4(), _q = new Q(), _q2 = new Q(), _z = new V(0, 0, -1), _s1 = new V(1, 1, 1), _col = new THREE.Color(), _e = new THREE.Euler();
@@ -35,7 +38,7 @@ class Arm {
   shape(dt: number, rate: number, a: Pose, b: Pose, w: number): void { for (let i = 0; i < 25; i++) { const t = a[i] + (b[i] - a[i]) * w; this.cur[i] += (t - this.cur[i]) * damp(rate * FINGER_RATE[(i / 5) | 0], dt); } }
   finish(time: number, still: boolean): void {
     // dirsek: ekranın alt köşesine doğru, bilekten fazla kırılmadan
-    const sx = this.side, p = this.pos; _b.set(sx * (0.50 + 0.30 * Math.max(-0.4, sx * p.x)), 0.98 + 0.34 * (p.y - 1.5), -0.24).sub(p).normalize();
+    const sx = this.side, p = this.pos; _b.set(sx * (0.56 + 0.42 * Math.max(-0.5, sx * p.x)), 0.70 + 0.30 * (p.y - 1.5), -0.62).sub(p).normalize();
     _c.set(0, 0, 1).applyQuaternion(this.rot); const ang = _c.angleTo(_b), mx = 58 * D; if (ang > mx) { _b.lerp(_c, 1 - mx / ang).normalize(); }
     _u.set(0, 1, 0).applyQuaternion(this.rot); _d.copy(_u).cross(_b).normalize(); _a.copy(_b).cross(_d); this.armRot.setFromRotationMatrix(_m.makeBasis(_d, _a, _b));
     let save0 = 0, save1 = 0, save2 = 0, save3 = 0; const c = this.cur, k = still ? 0 : 1.3; if (k) { save0 = c[5]; save1 = c[10]; save2 = c[15]; save3 = c[20]; c[5] += Math.sin(time * 1.1) * k; c[10] += Math.sin(time * 1.1 - 0.5) * k; c[15] += Math.sin(time * 1.1 - 1) * k; c[20] += Math.sin(time * 1.1 - 1.5) * k * 1.3; }
@@ -52,7 +55,7 @@ export class Hands implements RenderModule {
   private gp = new V(); private gq = new Q(); private hw = 2.6; private size = new THREE.Vector2();
 
   init(scene: THREE.Scene, renderer: THREE.WebGLRenderer): void {
-    this.renderer = renderer; const right = buildHand(), left = mirrorHand(right); this.R = new Arm(new HandRig(right, false), 1); this.L = new Arm(new HandRig(left, true), -1);
+    this.renderer = renderer; const right = unpackHand(HAND), left = mirrorHand(right); this.R = new Arm(new HandRig(right, false), 1); this.L = new Arm(new HandRig(left, true), -1);
     this.R.cur.set(POSES.baton);
     const mat = toyMaterial(); const inst = (g: THREE.BufferGeometry, n: number) => { const m = new THREE.InstancedMesh(g, mat, n); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.receiveShadow = true; return m; };
     this.sleeves = inst(sleeveGeometry(), 2); this.gears = inst(gearGeometry(), 4);
@@ -126,13 +129,13 @@ export class Hands implements RenderModule {
     const l = ctx.input.left, A = this.L, lift = Math.min(1, Math.max(0, fin(l.lift))), act = l.active && ctx.phase !== 'broken'; let pose: Pose = POSES.rest, pose2: Pose = POSES.rest, w = 0, rate = 9, roll = 42; const T = this.lpt, F = _f;
     const rx = -Math.min(1.25, this.hw * 0.62);
     if (act) {
-      T.set(Math.max(-this.hw * 0.92, Math.min(this.hw * 0.92, fin(l.x, rx))), fin(l.y, -0.55), 0); const d = dt > 0 ? (lift - this.pl) / dt : 0; this.up += (Math.max(-1, Math.min(1, d * 1.6)) - this.up) * damp(5, dt);
+      T.set(Math.max(-this.hw * 0.92, Math.min(this.hw * 0.92, NUANCE_X + (fin(l.x, -0.95) + 0.95) * 0.5)), fin(l.y, -0.55), 0); const at = fin(ctx.attention?.tiz); if (at > 0.05 && T.y > -0.2) T.y += (-0.2 - T.y) * Math.min(1, at * 1.3); const d = dt > 0 ? (lift - this.pl) / dt : 0; this.up += (Math.max(-1, Math.min(1, d * 1.6)) - this.up) * damp(5, dt);
       // yükselirken avuç yukarı açılır; alçakta ya da inerken avuç aşağı (sus)
       const o = ss(0.10, 0.62, lift * 0.85 + this.up * 0.5 + 0.10); pose = POSES.palmDown; pose2 = POSES.palmUp; w = o; roll = 10 + 152 * o; F.set(0.24 - 0.10 * o, 0.36 + 0.16 * o + 0.22 * lift, -0.86);
-      if (l.fist) { pose = pose2 = POSES.fist; roll = 24; rate = 18; F.set(0.22, 0.72, -0.6); }
+      if (l.fist) { pose = pose2 = POSES.fist; roll = -14; rate = 18; F.set(0.34, 0.52, -0.78); }
     } else { T.set(rx, ctx.phase === 'broken' ? -1.32 : -1.16, 0); F.set(0.34, 0.12, -0.9); if (ctx.phase === 'broken') F.y = -0.35; }
     this.pl = lift;
-    if (this.cutT < 0.75) { const c = this.cutT; pose = POSES.gather; pose2 = POSES.fist; w = ss(0.0, 0.07, c); rate = 34; roll = 26; F.set(0.24, 0.74, -0.6); T.y = Math.max(T.y, -0.5) + 0.16 * Math.sin(Math.min(1, c / 0.22) * Math.PI) - 0.10 * ss(0.12, 0.3, c); }
+    if (this.cutT < 0.75) { const c = this.cutT; pose = POSES.gather; pose2 = POSES.fist; w = ss(0.0, 0.07, c); rate = 34; roll = -14; F.set(0.34, 0.52, -0.78); T.y = Math.max(T.y, -0.5) + 0.16 * Math.sin(Math.min(1, c / 0.22) * Math.PI) - 0.10 * ss(0.12, 0.3, c); }
     else if (this.cueT < 0.47) {
       const z = ZONES[this.cueZone], k = ss(0, 0.07, this.cueT); T.y = Math.max(T.y, -0.62); T.x += Math.max(-0.45, Math.min(0.45, (z.x - T.x) * 0.3)) * k; T.y += Math.max(-0.3, Math.min(0.38, (z.y - T.y) * 0.32)) * k;
       this.world(z.x, z.y, 2.4, _a); this.world(T.x, T.y, RAY, _b); F.copy(_a).sub(_b).normalize(); F.y += 0.10; pose = pose2 = POSES.point; roll = 24; rate = 30;

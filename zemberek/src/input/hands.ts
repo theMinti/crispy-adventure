@@ -64,7 +64,7 @@ export class Hands {
     this.lf.push(t, (s.x - 0.5) * 3, clamp((this.ly.hi - s.y) / (this.ly.hi - this.ly.lo), 0, 1)); this.lift = clamp(this.lf.y, 0, 1); this.leftX = clamp(this.lf.x, -1.6, 1.2);
     const e1 = extension(d, o, 1), e2 = (extension(d, o, 2) + extension(d, o, 3) + extension(d, o, 4)) / 3, all = (e1 + e2 * 3) / 4;
     // kesiş: açık el → yumruk (0.80 / 0.66 histerezis), iki kare onay
-    if (all > 0.8) { this.openFor = t - this.openT < 0.15 ? this.openFor + dt : 0; this.openT = t; this.closeN = 0; this.fist = false; }
+    if (all > 0.8) { this.openFor = t - this.openT < 0.3 ? this.openFor + dt : 0; this.openT = t; this.closeN = 0; this.fist = false; }
     else if (all < 0.66 && e1 < 0.74) { if (!this.closeN++) this.closeT = t; if (this.closeN === 2) { this.fist = true; if (this.closeT - this.openT < 0.6 && this.openFor > 0.1 && t - this.lastCut > 0.5) { this.lastCut = t; this.openFor = 0; this.out.cut(this.closeT); } } }
     else this.closeN = 0;
     // giriş: yalnız işaret parmağı uzanmış; parmağın gösterdiği yön, elin yerinden salondaki bölgeye olan yönle eşlenir

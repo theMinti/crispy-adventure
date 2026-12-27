@@ -63,7 +63,7 @@ export class BatonTrail {
         float tip=exp(-r*r*2600.)*2.4+exp(-r*r*330.)*(.32+.25*uSpeed);
         float an=.12;vec2 d=abs(mat2(cos(an),-sin(an),sin(an),cos(an))*vP);float ray=exp(-d.x*95.)*exp(-d.y*(5.+8.*uFlashT))+exp(-d.y*95.)*exp(-d.x*(5.+8.*uFlashT));vec2 e=abs(mat2(.707,-.707,.707,.707)*vP);ray+=.35*(exp(-e.x*120.)*exp(-e.y*13.)+exp(-e.y*120.)*exp(-e.x*13.));
         float rr=.10+.62*(1.-exp(-uFlashT*6.));float ring=exp(-pow((r-rr)*mix(60.,26.,min(1.,uFlashT*3.)),2.))*uFlash*exp(-uFlashT*8.);
-        vec3 c=vec3(1.,.92,.76)*tip+uFlashC*(ray*1.5+exp(-r*r*70.)*1.5)*f+mix(uFlashC,uZone,.5)*ring*.55;
+        vec3 c=vec3(1.,.92,.76)*tip+uFlashC*(ray*1.5+exp(-r*r*70.)*1.5)*f+mix(uFlashC,uZone,.5)*ring*.22;
         gl_FragColor=vec4(c*uAlpha*smoothstep(1.,.8,r),1.);${TAIL}}` }));
     let o = 40; for (const m of [this.ribbon, this.points, this.flash]) { m.frustumCulled = false; m.renderOrder = o++; this.group.add(m); }
   }

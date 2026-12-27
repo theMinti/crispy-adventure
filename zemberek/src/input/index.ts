@@ -42,7 +42,7 @@ export class Input implements IInput {
   /** kamera uyumunu baştan öğren (yeni oyuncu) */
   recalibrate(): void { this.hands.recalibrate(); }
   private emit(g: Gesture): void { if (this.enabled) for (const f of this.subs) f(g); }
-  private sample(t: number, x: number, y: number): void { const T = this.trail; if (T.n && t < T.t[T.head]) t = T.t[T.head]; T.push(t, x, y); this.det.push(t, x, y); }
+  private sample(t: number, x: number, y: number): void { const T = this.trail; if (T.n && t < T.t[T.last]) t = T.t[T.last]; T.push(t, x, y); this.det.push(t, x, y); }
   private source(s: InputFrame['source']): void { if (this.frame.source === s) return; this.frame.source = s; this.trail.clear(); this.det.reset(); this.det.win = s === 'kamera' ? 0.075 : s === 'dokunma' ? 0.055 : 0.045; this.det.stretch = s === 'kamera' ? 1.7 : 1.25; this.fresh = true; if (s !== 'kamera') this.latency = 0; }
   /** ekran pikseli → oyun düzlemi (kamera ışını PLAY.cz ile kesişir) */
   private project(cx: number, cy: number): boolean {
@@ -54,7 +54,7 @@ export class Input implements IInput {
     const list = e.getCoalescedEvents?.(), n = list?.length ?? 0, T = this.trail;
     for (let i = 0; i < Math.max(1, n); i++) {
       const c = n ? list[i] : e, t = stamp(c); if (!this.project(c.clientX, c.clientY + dy)) continue;
-      if (T.n && t - T.t[T.head] > 0.03) this.sample(t - 0.008, T.x[T.head], T.y[T.head]);   // imleç bu ana dek duruyordu
+      if (T.n && t - T.t[T.last] > 0.03) this.sample(t - 0.008, T.x[T.last], T.y[T.last]);   // imleç bu ana dek duruyordu
       this.sample(t, this.pt[0], this.pt[1]);
     }
     this.px = e.clientX; this.py = e.clientY + dy; this.hasPtr = true; this.ptrT = now();
@@ -102,7 +102,7 @@ export class Input implements IInput {
       else { r.vx = r.vy = 0; this.fresh = true; }
     } else {
       r.active = this.hasPtr; const P = this.trail;
-      if (this.hasPtr) { this.camera.updateWorldMatrix(true, false); if (this.project(this.px, this.py)) { if (!P.n || T - P.t[P.head] > 0.03) this.sample(T, this.pt[0], this.pt[1]); r.x = this.pt[0]; r.y = this.pt[1]; } }
+      if (this.hasPtr) { this.camera.updateWorldMatrix(true, false); if (this.project(this.px, this.py)) { if (!P.n || T - P.t[P.last] > 0.03) this.sample(T, this.pt[0], this.pt[1]); r.x = this.pt[0]; r.y = this.pt[1]; } }
       if (this.fresh) { this.fresh = false; this.lastX = r.x; this.lastY = r.y; } const k = 1 - Math.exp(-dt / 0.03); r.vx += ((r.x - this.lastX) / dt - r.vx) * k; r.vy += ((r.y - this.lastY) / dt - r.vy) * k;
     }
     this.lastX = r.x; this.lastY = r.y;
@@ -111,7 +111,7 @@ export class Input implements IInput {
     if (this.space) lift = Math.min(1, lift + dt * LIFT); else if (camL) { lift += (this.hands.lift - lift) * (1 - Math.exp(-dt / 0.03)); } else if (this.touchLift >= 0) { const d = this.touchLift - lift; lift += Math.sign(d) * Math.min(Math.abs(d), dt * 5); } else lift = Math.max(0, lift - dt * LIFT);
     if (camL) lx = this.hands.leftX; const kl = 1 - Math.exp(-dt / 0.04); l.lift = lift; l.x += (lx - l.x) * kl; l.y = -0.55 + 1.2 * lift; l.active = !this.cam.on || !live || lage < 0.5 || lift > 0.01;
     l.vx += ((l.x - this.lastLx) / dt - l.vx) * kl; l.vy += ((l.y - this.lastLy) / dt - l.vy) * kl; this.lastLx = l.x; this.lastLy = l.y; l.fist = T - this.fistT < 0.35 || (camL && this.hands.fist);
-    if (this.feed) { this.cam.fps = this.feed.fps; this.cam.inferMs = this.feed.inferMs; this.cam.delegate = this.feed.delegate; }
+    if (this.feed) { this.cam.fps = this.feed.fps; if (this.frame.source === 'kamera') this.det.win = clamp(2.2 / Math.max(1, this.feed.fps), 0.075, 0.14); this.cam.inferMs = this.feed.inferMs; this.cam.delegate = this.feed.delegate; }
   }
   get cameraVideo(): HTMLVideoElement | null { return this.cam.on && this.feed ? this.feed.video : null; }
   private flip(): void { if (this.feed) this.feed.video.style.transform = this._mirror ? 'scaleX(-1)' : 'none'; }
@@ -121,7 +121,7 @@ export class Input implements IInput {
     feed = this.feed = new CameraFeed((t, n, d) => { h.aspect = feed.aspect; this.cam.n = n; if (!this.cam.data) this.cam.data = new Float32Array(d.length); this.cam.data.set(d); h.process(t, now(), n, d); if (this.handsLive) this.source('kamera'); }, e => { if (feed !== this.feed) return; this.disableCamera(); this.onCameraLost?.(e.message); });
     this.flip();
     try { await feed.open((p, s) => { if (me === this.token) onProgress(p, s); }); } catch (e) { feed.close(); if (this.feed === feed) this.feed = null; throw e instanceof CameraError ? e : new CameraError('model', e); }
-    this.cam.on = true;
+    this.cam.on = true; this.cam.delegate = feed.delegate;
   }
   disableCamera(): void { this.token++; this.feed?.close(); this.feed = null; this.cam.on = false; this.cam.n = 0; this.hands.R.seen = this.hands.L.seen = -9; if (this.frame.source === 'kamera') this.source('fare'); }
   dispose(): void { this.disableCamera(); this.off.abort(); this.subs.clear(); this.canvas.style.touchAction = this.oldTouch; }

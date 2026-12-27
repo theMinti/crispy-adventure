@@ -26,7 +26,7 @@ export class Hud {
     this.el = h('div', 'hud', { hidden: true }, this.yay, top, puan, pause, nu, this.tempoEl);
   }
   private el0(c: Cell) { return (c as unknown as { el: HTMLElement }).el; }
-  reset() { this.shown = this.target = this.lastP = 0; this.lastMult = 1; this.lastMark = ''; this.angle = this.aim = 0; if (!this.known) this.marks.replaceChildren(); }
+  reset() { this.shown = this.target = this.lastP = 0; this.lastMult = 1; this.lastMark = ''; this.angle = this.aim = 0; this.coil.attr('d', springStep(9)); this.tape.set(0); this.pin.tf('translateX(0%)'); this.name.text(''); this.mult.text(''); this.combo.text(''); this.warn.text(''); if (this.danger) { this.danger = false; this.yay.classList.remove('tehlike'); } if (!this.known) this.marks.replaceChildren(); }
   setMarks(m: { p: number; name: string }[]) { this.known = m.length > 0; this.marks.replaceChildren(...m.map(x => h('i', '', { style: `left:${(clamp(x.p) * 100).toFixed(2)}%` }))); }
   set(s: HudState) {
     if (s.progress < this.lastP - .03) this.reset(); this.lastP = s.progress;

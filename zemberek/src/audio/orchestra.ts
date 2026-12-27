@@ -1,19 +1,17 @@
 // ZEMBEREK orkestra motoru: WebAudio örnekleyici + esnek tempolu ileri bakışlı zamanlayıcı. Özgün. Örnekler: VSCO-2 CE (CC0).
 // Hem AudioContext hem OfflineAudioContext ile çalışır (offline'da pump() elle çağrılır; bkz. src/dev/audio.ts).
 import { SECTIONS, type Art, type IOrchestra, type PieceData, type SectionId } from '../core/types';
-import { kindKey, loadBanks, type Bank, type Kind, type Sample } from './bank'; import { hallImpulse, placeOf, rng } from './hall'; import { Curve, History, secondsBetween } from './tempo';
+import { kindKey, loadBanks, type Bank, type Kind, type Sample } from './bank'; import { hallImpulse, placeOf, rng } from './hall'; import { Curve, History, TempoMap } from './tempo';
 
-/** JSON'daki `parts` tipte yok; güvenli okunur. */
-interface RawPart { section: SectionId; inst?: string; n: number[]; }
 interface SecCfg { bank: string; /** dB */ trim: number; wet: number; /** nota başına ses */ ens: number; /** salma zaman sabiti */ rel: number; }
 const C = (bank: string, trim: number, wet: number, ens: number, rel: number): SecCfg => ({ bank, trim, wet, ens, rel });
 const CFG: Record<SectionId, SecCfg> = {
-  vln1: C('vln', 2.5, .30, 2, .075), vln2: C('vln', -1, .32, 2, .075), vla: C('vla', -1, .32, 1, .08), vc: C('vc', 0, .30, 1, .085), cb: C('cb', 0, .28, 2, .09),
-  fl: C('fl', -1.5, .42, 1, .05), ob: C('ob', -3, .40, 1, .045), cl: C('cl', -2.5, .42, 1, .05), bn: C('bn', -3, .40, 1, .05),
-  hn: C('hn', -1.5, .55, 1, .07), tp: C('tp', -4, .46, 1, .05), tb: C('tb', -3.5, .46, 1, .06), tu: C('tu', -3, .42, 1, .07), timp: C('timp', 1, .46, 1, .12), perc: C('perc', -4, .44, 1, .1), harp: C('harp', -1, .42, 1, .2),
+  vln1: C('vln', 4.5, .30, 2, .075), vln2: C('vln', 0, .32, 2, .075), vla: C('vla', -2, .32, 1, .08), vc: C('vc', 0, .30, 1, .085), cb: C('cb', 0, .28, 2, .09),
+  fl: C('fl', -1.5, .42, 1, .05), ob: C('ob', -3, .40, 1, .045), cl: C('cl', -3.5, .42, 1, .05), bn: C('bn', -4, .40, 1, .05),
+  hn: C('hn', -3, .55, 1, .07), tp: C('tp', -1, .46, 1, .05), tb: C('tb', -1, .46, 1, .06), tu: C('tu', -1.5, .42, 1, .07), timp: C('timp', 3, .46, 1, .12), perc: C('perc', -4, .44, 1, .1), harp: C('harp', -1, .42, 1, .2),
 };
 const LOW = new Set<SectionId>(['vc', 'cb', 'bn', 'tb', 'tu', 'timp']), HIGH = new Set<SectionId>(['vln1', 'vln2', 'fl', 'ob', 'tp', 'perc']);
-const PERC: Record<string, [string, number]> = { snare: ['snare', 0], snaredrum: ['snare', 0], bassdrum: ['bassdrum', 3], cymbal: ['cymbal', -2], cymbals: ['cymbal', -2], crash: ['cymbal', -2], clash: ['cymbal', -2], suscymbal: ['suscymbal', -2], susp: ['suscymbal', -2], triangle: ['triangle', -7], tambourine: ['tambourine', -4], tamb: ['tambourine', -4] };
+const PERC: Record<string, [string, number]> = { snare: ['snare', 0], snaredrum: ['snare', 0], bassdrum: ['bassdrum', 3], cymbal: ['cymbal', 1], cymbals: ['cymbal', 1], crash: ['cymbal', -2], clash: ['cymbal', -2], suscymbal: ['suscymbal', -2], susp: ['suscymbal', -2], triangle: ['triangle', -2], tambourine: ['tambourine', -4], tamb: ['tambourine', -4] };
 const STRINGS = new Set(['vln', 'vla', 'vc', 'cb', 'svl']);
 const MAXV = 96, LOOK = .19, DSP = .011;                 // DSP: ana hattaki sabit gecikme (wow hattı 5 ms + sıkıştırıcı 6 ms)
 const dB = (x: number) => 10 ** (x / 20), clamp = (x: number, a: number, b: number) => x < a ? a : x > b ? b : x;
@@ -28,7 +26,7 @@ interface Bus { in: [GainNode, GainNode]; gain: GainNode; lp: BiquadFilterNode; 
 export class Orchestra implements IOrchestra {
   readonly out: GainNode; readonly energy = { all: 0, low: 0, high: 0 }; private _playing = false; get playing() { return this._playing; }
   private offline: boolean; private bus = {} as Record<SectionId, Bus>; private exprD: GainNode; private exprW: GainNode; private tilt: BiquadFilterNode; private fade: GainNode; private springLP: BiquadFilterNode; private wowG: GainNode; private flutG: GainNode; private tickBuf: AudioBuffer; private tickBus: GainNode;
-  private banks = new Map<string, Bank>(); private piece: PieceData | null = null; private parts: Part[] = []; private tempo = new Curve([[0, 100]]); private tempos: [number, number][] = [[0, 100]]; private dyn = new Curve([[0, .6]]);
+  private banks = new Map<string, Bank>(); private piece: PieceData | null = null; private parts: Part[] = []; private tempo = new Curve([[0, 100]]); private map = new TempoMap([[0, 100]]); private dyn = new Curve([[0, .6]]);
   private voices: Voice[] = []; private events: Ev[] = []; private cbs = new Set<(s: SectionId, midi: number, vel: number, durSec: number, art: Art) => void>();
   private hist = new History(); private q = 0; private tH = 0; private qStart = 0; private floorQ = 0; private pausedQ: number | null = null; private holdQ: number | null = null; private cutI = 0; private nextTick = 0;
   private scaleT = 1; private scale = 1; private player = 1; private playerCur = 1; private spring = 1; private springTempo = 1; private spin = 1; private sag = 0; private sagApplied = 0; private slop = 0; private slopT = 0; private exprLast = -1;
@@ -42,8 +40,8 @@ export class Orchestra implements IOrchestra {
     // ana hat: gürlük eğimi → wow/flutter gecikmesi → zemberek süzgeci → sönüş → yumuşak limiter → çıkış
     const tilt = this.tilt = c.createBiquadFilter(); tilt.type = 'highshelf'; tilt.frequency.value = 2600; tilt.gain.value = 0; dry.connect(tilt); wet.connect(tilt);
     const wow = c.createDelay(.05); wow.delayTime.value = .005; const lfo = (f: number) => { const o = c.createOscillator(); o.frequency.value = f; const g = G(0); o.connect(g).connect(wow.delayTime); o.start(); return g; }; this.wowG = lfo(.73); this.flutG = lfo(6.1);
-    const lp = this.springLP = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 20000; lp.Q.value = .3; this.fade = G(1); const pre = G(.8);
-    const comp = c.createDynamicsCompressor(); comp.threshold.value = -9; comp.knee.value = 8; comp.ratio.value = 7; comp.attack.value = .004; comp.release.value = .22; const post = G(.8);
+    const lp = this.springLP = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 20000; lp.Q.value = .3; this.fade = G(1); const pre = G(.66);
+    const comp = c.createDynamicsCompressor(); comp.threshold.value = -9; comp.knee.value = 8; comp.ratio.value = 7; comp.attack.value = .004; comp.release.value = .22; const post = G(.92);
     const clip = c.createWaveShaper(), n = 2049, cur = new Float32Array(n); for (let i = 0; i < n; i++) { const x = (i / (n - 1) * 2 - 1) * 2, a = Math.abs(x); cur[i] = Math.sign(x) * (a < .7 ? a : .7 + .27 * Math.tanh((a - .7) / .27)); } clip.curve = cur; const half = G(.5);
     this.out = G(1); tilt.connect(wow).connect(lp).connect(this.fade).connect(pre).connect(comp).connect(post).connect(half).connect(clip).connect(this.out);
     this.tickBus = G(0); this.tickBus.connect(pre);
@@ -62,7 +60,7 @@ export class Orchestra implements IOrchestra {
   // ---------------------------------------------------------------- yükleme
   async load(piece: PieceData, onProgress?: (p: number) => void): Promise<void> {
     const tok = ++this.token; if (this._playing) this.stop(.1);
-    const raw = ((piece as unknown as { parts?: RawPart[] }).parts ?? []).filter(p => CFG[p.section] && p.n?.length); const need = new Set<string>(), parts: Part[] = [];
+    const raw = (piece.parts ?? []).filter(p => CFG[p.section] && p.n?.length); const need = new Set<string>(), parts: Part[] = [];
     for (const p of raw) {
       const cfg = CFG[p.section], inst0 = (p.inst ?? '').toLowerCase().replace(/[^a-z]/g, ''), n = p.n, N = n.length / 5; let bank = cfg.bank, inst = '', trim = 0;
       if (/^picc/.test(inst0)) { bank = 'picc'; trim = -4; } else if (/^(glock|bells|campan)/.test(inst0)) { bank = 'glock'; trim = 2; } else if (inst0 === 'harp') bank = 'harp'; else if (p.section === 'perc') { const m = PERC[inst0] ?? ['snare', 0]; inst = m[0]; trim = m[1]; }
@@ -77,7 +75,7 @@ export class Orchestra implements IOrchestra {
       parts.push({ sec: p.section, cfg, bank, inst, trim, n, legato, chord, i: 0 });
     }
     const banks = await loadBanks([...need], onProgress); if (tok !== this.token) return;
-    this.banks = banks; this.parts = parts; this.piece = piece; this.tempos = piece.tempos.length ? piece.tempos : [[0, 100]]; this.tempo = new Curve(this.tempos); this.dyn = new Curve(piece.dyn.length ? piece.dyn : [[0, .6]]); this.pausedQ = null; this.holdQ = null; onProgress?.(1);
+    this.banks = banks; this.parts = parts; this.piece = piece; const tp: [number, number][] = piece.tempos.length ? piece.tempos : [[0, 100]]; this.tempo = new Curve(tp); this.map = new TempoMap(tp); this.dyn = new Curve(piece.dyn.length ? piece.dyn : [[0, .6]]); this.pausedQ = null; this.holdQ = null; onProgress?.(1);
   }
 
   // ---------------------------------------------------------------- taşıma
@@ -105,7 +103,7 @@ export class Orchestra implements IOrchestra {
     return this.clk - this.lat - DSP;
   }
   position(): number { if (this.pausedQ !== null) return this.pausedQ; if (!this._playing) return this.lastPos < -1e8 ? 0 : this.lastPos; const t = this.heard(); let q = this.hist.qAt(t); if (t < this.hist.firstT) q -= (this.hist.firstT - t) * this.tempo.at(this.qStart) / 60 * this.scale; this.lastPos = Math.max(this.lastPos, this.floorQ, q); return this.lastPos; }
-  private secs(a: number, b: number): number { const s = this.qStart; let t = 0; if (a < s) { const e = Math.min(b, s); t += (e - a) * 60 / this.tempo.at(s); a = e; } return t + (b > a ? secondsBetween(this.tempos, a, b) : 0); }
+  private secs(a: number, b: number): number { const s = this.qStart; let t = 0; if (a < s) { const e = Math.min(b, s); t += (e - a) * 60 / this.tempo.at(s); a = e; } return t + (b > a ? this.map.sec(b) - this.map.sec(a) : 0); }
   timeAt(q: number): number {
     const p = this.offline ? 0 : performance.now() / 1000; if (!this._playing) return p + (this.pausedQ !== null ? this.secs(this.pausedQ, Math.max(q, this.pausedQ)) / this.scaleT : 1e6);
     const h = this.heard(), H = this.hist; const t = q <= H.lastQ ? H.tAt(q) : H.lastT + this.secs(H.lastQ, q) / Math.max(.05, this.scaleT * this.springTempo * this.spin); return p + t - h;
@@ -181,7 +179,7 @@ export class Orchestra implements IOrchestra {
     let kind: Kind = art === 3 ? 'trem' : art === 2 ? 'pizz' : perc ? 'stac' : art === 1 && dur < .55 ? 'stac' : !leg && !chase && dur < (str ? .17 : .15) ? 'stac' : 'sus'; if (p.bank === 'harp' || p.bank === 'glock') kind = 'pizz';
     let name = p.bank; if (name === 'vln' && midi >= 89 && kind !== 'pizz' && kind !== 'trem') name = 'svl'; const bk = (k: Kind) => this.banks.get(str ? name + '-' + k : name); let bank = bk(kind); if (!bank?.kinds.has(kindKey(kind, p.inst))) for (const k of ['sus', 'stac', 'pizz', 'trem'] as Kind[]) { const b = bk(k); if (b?.kinds.has(kindKey(k, p.inst))) { bank = b; kind = k; break; } }
     if (!bank) return; if (!chase) { let k = this.events.length; const e: Ev = { t, q: q0, s: p.sec, midi, vel, dur, art }; this.events.push(e); while (k > 0 && this.events[k - 1].t > t) { this.events[k] = this.events[k - 1]; k--; } this.events[k] = e; }
-    const sl = this.slopNow(), jit = (ms: number) => (r() + r() - 1) * ms / 1000; const rel = clamp(lev(L) - lev(D), -9, 7), gBase = dB(rel + p.trim + (kind === 'pizz' ? 1.5 : 0)); const ens = perc || art === 2 && p.sec !== 'vln1' ? 1 : cfg.ens; const secJ = sl * jit(130), secC = sl * (r() - .5) * 70;
+    const sl = this.slopNow(), jit = (ms: number) => (r() + r() - 1) * ms / 1000; const rel = clamp(lev(L) - lev(D), -9, 7), gBase = dB(rel + p.trim + (kind === 'pizz' ? 1.5 : kind === 'trem' ? -4 : kind === 'stac' && !perc ? 1 : 0)); const ens = perc || art === 2 && p.sec !== 'vln1' ? 1 : cfg.ens; const secJ = sl * jit(130), secC = sl * (r() - .5) * 70;
     // aynı davula/tele yeniden vuruş: eskileri hafifçe söndür
     if (kind === 'stac' && perc || kind === 'pizz') { let c = 0; for (let k = this.voices.length - 1; k >= 0; k--) { const v = this.voices[k]; if (v.sec === p.sec && v.ring && !v.dead && v.key === (p.inst ? p.inst.length : midi) && ++c > (perc ? 2 : 1)) this.damp(v, Math.max(this.ctx.currentTime, t), .12); } }
     for (let e = 0; e < ens; e++) {
@@ -196,7 +194,7 @@ export class Orchestra implements IOrchestra {
     if (ts < now + .002) { off += (now + .002 - ts) * eff; ts = now + .002; fin = Math.max(fin, .006); } if (!loop && off >= s.d - .02) return;
     let node: AudioNode = src; const hi = s.l > 0 || o.bank.kinds.get(kindKey(kind, s.i))!.length === 1, b = hi ? clamp((o.x - .45) / .5, 0, 1) : clamp(o.x / .5, 0, 1); let fc = (hi ? 4600 : 2300) * 2 ** (b * 2.1); fc = Math.max(fc, 440 * 2 ** ((o.midi - 69) / 12) * 3); if (fc < 13500 && o.sec !== 'perc') { const f = c.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = .1; f.frequency.value = fc; src.connect(f); node = f; }
     const G = gain.gain, acc = o.art === 4 && loop, g = o.g * (acc ? 1.22 : 1); if (fin) { G.setValueAtTime(0, ts); G.linearRampToValueAtTime(g, ts + fin); } else G.setValueAtTime(g, ts); if (acc) G.setTargetAtTime(o.g * .88, Math.max(ts + fin, on + .05), .11);
-    node.connect(gain).connect(this.bus[o.sec].in[o.busK]); const ring = !loop && (kind === 'pizz' || o.sec === 'timp' || o.sec === 'perc'); const v: Voice = { src, gain, sec: o.sec, key: o.key, kind, t0: on, ts, qEnd: o.qEnd, tEnd: 1e9, tStop: 1e9, rate, g, vis: .22 + .78 * Math.min(1, o.x), ring, dead: false };
+    node.connect(gain).connect(this.bus[o.sec].in[o.busK]); const ring = !loop && (kind === 'pizz' || o.sec === 'timp' || o.sec === 'perc'); const v: Voice = { src, gain, sec: o.sec, key: o.key, kind, t0: on, ts, qEnd: o.qEnd, tEnd: 1e9, tStop: 1e9, rate, g, vis: (.2 + .8 * Math.min(1, o.x)) * (CFG[o.sec].ens > 1 ? .5 : .8), ring, dead: false };
     if (loop) { src.loop = true; src.loopStart = o.bank.off + s.ls!; src.loopEnd = o.bank.off + s.le!; src.start(ts, base + off); }
     else { src.start(ts, base + off, s.d - off); v.tStop = ts + (s.d - off) / eff; v.tEnd = v.tStop; if (!ring) { const e = on + Math.max(o.dur * 1.25, .13); if (e < v.tStop - .03) { G.setTargetAtTime(0, e, .07); v.tEnd = e; v.tStop = Math.min(v.tStop, e + .45); src.stop(v.tStop); } } }
     this.voices.push(v);
