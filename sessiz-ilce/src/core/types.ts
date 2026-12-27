@@ -129,5 +129,6 @@ export interface GameApi {
   canCraft(id: string): { ok: boolean; missing: { id: string; need: number; have: number }[]; skill?: { id: SkillId; need: number }; tool?: string[]; near?: string; known: boolean };
   newGame(g: NewGame): void; save(): void; load(): boolean; hasSave(): boolean; quit(): void; setPaused(p: boolean): void; setSettings(s: Partial<Settings>): void;
   /** inşa hayaleti: null kapatır */ setBuildGhost(id: string | null): void; stat(k: string): number;
+  /** Menü altındaki tanı satırı: sürüm, ekran kartı, girdi ve çizim durumu */ diag?(): string;
 }
 export interface Settings { quality: 'low' | 'medium' | 'high' | 'ultra'; lang: 0 | 1; master: number; sfx: number; ambience: number; music: number; shake: number; gore: number; fps: boolean; uiScale: number; edgePan: boolean; grain: number; pixel?: 0 | 1 | 2 /*piksel dokusu: kapalı, ince, kalın*/; lefty?: boolean /*telefonda kumandalar ayna*/ }

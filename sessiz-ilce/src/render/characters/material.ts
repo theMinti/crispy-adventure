@@ -11,7 +11,7 @@ export const GORE = { head: 1, lArm: 2, rArm: 4, rShin: 8, lShin: 16 } as const;
 
 const f1 = (v: number) => v.toFixed(4), rest = Array.from({ length: NB }, (_, i) => `vec3(${f1(BIND[i * 3])},${f1(BIND[i * 3 + 1])},${f1(BIND[i * 3 + 2])})`).join(',');
 const PARS = /* glsl */`
-attribute float aSlot; attribute vec4 aSkin; uniform highp sampler2D uBones; const vec3 chRest[${NB}] = vec3[${NB}](${rest});
+attribute float aSlot; attribute vec4 aSkin; BONE_U const vec3 chRest[${NB}] = vec3[${NB}](${rest});
 vec3 chQ(vec4 q, vec3 v){ vec3 t = 2. * cross(q.xyz, v); return v + q.w * t + cross(q.xyz, t); }
 bool chShown(float m, vec4 a, float leg){ float g = floor(m / 16.), k = m - g * 16.;
   if (g < .5) return true; if (g < 1.5) return abs(a.x - k) < .5; if (g < 2.5) return abs(a.y - k) < .5; if (g < 3.5) return abs(a.z - k) < .5; if (g < 4.5) return abs(leg - k) < .5;
@@ -24,7 +24,7 @@ vec3 chMorph(vec3 p, int b, vec4 sh){
   if (b == 4 || b == 5) { float f = sh.x, k = 1.055 - .02 * f; p = vec3(0., 1.53, 0.) + (p - vec3(0., 1.53, 0.)) * k; float j = f * smoothstep(1.62, 1.54, p.y) * step(p.y, 1.7); p.z *= 1. - .1 * j; p.x -= .004 * j * step(.03, p.x); return p; }
   if (b >= 6 && b <= 19) { vec3 c = chRest[b]; float hand = b == 8 || b == 9 || b == 12 || b == 13 || b == 16 || b == 19 ? .45 : 1.; float g = mix(1., sh.z * (1. - .15 * sh.x), hand); p.xz = c.xz + (p.xz - c.xz) * g; }
   return p; }
-vec4 chT(int x, int s){ return texelFetch(uBones, ivec2(x, s), 0); }`;
+BONE_FN`;
 const MAIN = /* glsl */`
 int chS = int(aSlot + .5); vec4 chR = chT(${BASE}, chS), chG = chT(${BASE + 1}, chS), chM = chT(${BASE + 4}, chS); float chLg = chT(${BASE + 5}, chS).x; vec3 sknP, sknN; float chCut = 0.;
 if (chShown(aSkin.w, chM, chLg)) {
@@ -38,8 +38,8 @@ if (chShown(aSkin.w, chM, chLg)) {
 } else { sknP = vec3(0., -900., 0.); sknN = vec3(0., 1., 0.); }`;
 
 const FRAG = /* glsl */`
-flat varying int vSl; varying float vCutG; uniform highp sampler2D uBones; uniform float uRim;
-vec4 chT(int x){ return texelFetch(uBones, ivec2(x, vSl), 0); }
+flat varying int vSl; varying float vCutG; BONE_U uniform float uRim;
+BONE_FN1
 vec4 gMisc, gSurf, gFace; vec3 gN; int gCls; float gBlood, gSkin, gCloth, gWetB;
 // Charlie kumaş dağılımı — lygia/lighting/common/charlie.glsl (Patricio Gonzalez Vivo, Prosperity License 3.0, ticari olmayan);
 // kuram: Estevez & Kulla 2017, "Production Friendly Microfacet Sheen BRDF". https://github.com/patriciogonzalezvivo/lygia
@@ -107,9 +107,15 @@ const LIT = /* glsl */`
   /* okunurluk: gök renkli kenar ışığı + koyu zeminde küçük taban aydınlığı */
   vec3 rl = uSkyColor * .2 + uSunColor * .13 * clamp(nl * .6 + .4, 0., 1.) * day * sky; outgoingLight += rl * rm * (.45 + .55 * clamp(N.y * .5 + .6, 0., 1.)) * uRim * mix(.55, 1.35, gFace.w) * mix(vec3(1.), diffuseColor.rgb * 3., .5) * mix(.5, 1., sky); outgoingLight += (diffuseColor.rgb * .055 + .0016) * mix(.6, 1.7, gFace.w) * uRim * vec3(.85, .95, 1.1); }`;
 
-export function bodyMaterial(bones: THREE.Texture, rim: THREE.IUniform = { value: 1 }): THREE.MeshStandardMaterial {
+/** Kemik kaynağı: kalabalık için doku ya da tek kişi için uniform dizisi (satırın kendisi). Oyuncu hep uniform kullanır:
+ *  yeri ve duruşu her karede kesin gider; doku yenilemesini geciktiren ya da atlayan sürücülerde gövde donup kalmaz. */
+export type Bones = THREE.Texture | THREE.IUniform<THREE.Texture> | Float32Array;
+const isRow = (b: Bones): b is Float32Array => b instanceof Float32Array, bu = (b: Bones): THREE.IUniform => isRow(b) || (b as THREE.Texture).isTexture ? { value: b } : b as THREE.IUniform;
+const src = (s: string, row: boolean): string => s.replace('BONE_U', row ? `uniform highp vec4 uBones[${TEX_W}];` : 'uniform highp sampler2D uBones;').replace('BONE_FN1', row ? 'vec4 chT(int x){ return uBones[x]; }' : 'vec4 chT(int x){ return texelFetch(uBones, ivec2(x, vSl), 0); }').replace('BONE_FN', row ? 'vec4 chT(int x, int s){ return uBones[x]; }' : 'vec4 chT(int x, int s){ return texelFetch(uBones, ivec2(x, s), 0); }');
+export function bodyMaterial(bones: Bones, rim: THREE.IUniform = { value: 1 }): THREE.MeshStandardMaterial {
+  const row = isRow(bones);
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 });
-  applyWorldFx(mat, { uber: true, objectNoise: true, grime: 0.22, key: 'char1', uniforms: { uBones: { value: bones }, uRim: rim }, vertPars: PARS + '\nflat varying int vSl; varying float vCutG;', vertMain: 'vSl = chS; vCutG = chCut;', fragPars: FRAG, fragColor: COLOR, fragLit: LIT });
+  applyWorldFx(mat, { uber: true, objectNoise: true, grime: 0.22, key: row ? 'char1u' : 'char1', uniforms: { uBones: bu(bones), uRim: rim }, vertPars: src(PARS, row) + '\nflat varying int vSl; varying float vCutG;', vertMain: 'vSl = chS; vCutG = chCut;', fragPars: src(FRAG, row), fragColor: COLOR, fragLit: LIT });
   const inner = mat.onBeforeCompile;
   mat.onBeforeCompile = (sh, r) => {
     inner.call(mat, sh, r);
@@ -120,9 +126,10 @@ export function bodyMaterial(bones: THREE.Texture, rim: THREE.IUniform = { value
   };
   return mat;
 }
-export function depthMaterial(bones: THREE.Texture): THREE.MeshDepthMaterial {
-  const m = new THREE.MeshDepthMaterial(); m.onBeforeCompile = sh => { sh.uniforms.uBones = { value: bones }; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + PARS + '\nvarying float vSn;').replace('#include <begin_vertex>', MAIN + '\nvSn = chG.y; vec3 transformed = sknP;'); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vSn;').replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (vSn < .985 && vSn < fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(.06711056, .00583715))))) discard;'); };
-  m.customProgramCacheKey = () => 'charDepth1'; return m;
+export function depthMaterial(bones: Bones): THREE.MeshDepthMaterial {
+  const row = isRow(bones), ub = bu(bones);
+  const m = new THREE.MeshDepthMaterial(); m.onBeforeCompile = sh => { sh.uniforms.uBones = ub; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + src(PARS, row) + '\nvarying float vSn;').replace('#include <begin_vertex>', MAIN + '\nvSn = chG.y; vec3 transformed = sknP;'); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vSn;').replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (vSn < .985 && vSn < fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(.06711056, .00583715))))) discard;'); };
+  m.customProgramCacheKey = () => row ? 'charDepth1u' : 'charDepth1'; return m;
 }
 /** Ayak altı temas gölgesi: tek örneklenmiş dörtgen çağrısı. aP: x,z,yaw,güç  aS: yarı boylar */
 export function blobMaterial(vis: { uVis: THREE.IUniform; uVisRect: THREE.IUniform }): THREE.ShaderMaterial {

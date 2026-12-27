@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import type { SimEvent, SimView, Zombie } from '../../core/types';
 import { angDiff, clamp, lerp, lerpAngle } from '../../core/math';
 import { env, type FrameCtx, type Quality, type RenderModule } from '../shared/env';
-import { BASE, TEX_W, blobMaterial, bodyMaterial, depthMaterial } from './material';
+import { type Bones, BASE, TEX_W, blobMaterial, bodyMaterial, depthMaterial } from './material';
 import { Crowd, split } from './crowd';
 import { buildDressed, buildHorde, wornKey } from './outfit';
 import { SNAP, blendFrom, save } from './pose';
@@ -19,18 +19,18 @@ const NONE = new Uint8Array(0);
 let active: Characters | null = null;
 /** Oyuncunun silah namlusunun dünya konumu; silah yoksa false */
 export function muzzleWorld(out: THREE.Vector3): boolean { return active?.muzzle(out) ?? false; }
-const boneTex = (rows: number): THREE.DataTexture => { const t = new THREE.DataTexture(new Float32Array(rows * ROW), TEX_W, rows, THREE.RGBAFormat, THREE.FloatType); t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true; return t; };
+const boneTex = (rows: number, data = new Float32Array(rows * ROW)): THREE.DataTexture => { const t = new THREE.DataTexture(data as Float32Array<ArrayBuffer>, TEX_W, rows, THREE.RGBAFormat, THREE.FloatType); t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true; return t; };
 
 export class Characters implements RenderModule {
-  private scene!: THREE.Scene; private liveT = boneTex(LIVE); private deadT = boneTex(CORPSE); private dirty = new Uint8Array(CORPSE); private free: number[] = []; private owner: (Rec | null)[] = [];
+  private scene!: THREE.Scene; private liveA = new Float32Array(LIVE * ROW); /* sıra ile kullanılan üç doku: ekran kartının hâlâ okuduğu dokuya yazılmaz */ private ring = [32, 96, LIVE].map(n => [0, 1, 2].map(() => boneTex(n, this.liveA.subarray(0, n * ROW)))); private liveU: THREE.IUniform<THREE.Texture> = { value: this.ring[0][0] }; private deadT = boneTex(CORPSE); private dirty = new Uint8Array(CORPSE); private free: number[] = []; private owner: (Rec | null)[] = [];
   private live!: Crowd; private dead!: Crowd; private body!: THREE.Mesh; private blob!: THREE.Mesh; private aP!: THREE.InstancedBufferAttribute; private aS!: THREE.InstancedBufferAttribute;
   private recs = new Map<number, Rec>(); private pool: Rec[] = []; private player = new PlayerActor(); private pkey = ''; private pbase = ''; private pshape: Shape = playerShape({ male: true, skin: 0, hair: 0, hairCol: 0, beard: 0, build: 0 }); private prow = new Float32Array(ROW); private frame = 0; private lod = 1; private nb = 0; private geos: THREE.BufferGeometry[] = []; private mats: THREE.Material[] = [];
   /** Ölçüm: son karedeki poz süresi (ms), canlı ve ceset sayısı */ readonly stats = { ms: 0, live: 0, dead: 0, posed: 0 };
 
   async init(scene: THREE.Scene, _sim: SimView): Promise<void> {
     this.scene = scene; active = this; await loadWeapons(); const horde = buildHorde(), parts = split(horde), rim = { value: 1 };
-    const crowd = (t: THREE.DataTexture, n: number): Crowd => { const m = bodyMaterial(t, rim), d = depthMaterial(t); this.mats.push(m, d); return new Crowd(scene, horde, parts, n, m, d); };
-    this.live = crowd(this.liveT, LIVE); this.dead = crowd(this.deadT, CORPSE); this.body = new THREE.Mesh(new THREE.BufferGeometry(), this.mats[0]); this.body.customDepthMaterial = this.mats[1]; this.body.castShadow = this.body.receiveShadow = true; this.body.frustumCulled = false; this.body.visible = false; scene.add(this.body); scene.add(this.player.root);
+    const crowd = (t: Bones, n: number): Crowd => { const m = bodyMaterial(t, rim), d = depthMaterial(t); this.mats.push(m, d); return new Crowd(scene, horde, parts, n, m, d); };
+    this.live = crowd(this.liveU, LIVE); this.dead = crowd(this.deadT, CORPSE); const bm = bodyMaterial(this.prow, rim), bd = depthMaterial(this.prow); this.mats.push(bm, bd); this.body = new THREE.Mesh(new THREE.BufferGeometry(), bm); this.body.customDepthMaterial = bd; this.body.castShadow = this.body.receiveShadow = true; this.body.frustumCulled = false; this.body.visible = false; scene.add(this.body); scene.add(this.player.root);
     const q = new THREE.InstancedBufferGeometry(), pl = new THREE.CircleGeometry(1, 16).rotateX(-Math.PI / 2); q.index = pl.index; q.setAttribute('position', pl.attributes.position); this.aP = new THREE.InstancedBufferAttribute(new Float32Array((LIVE + CORPSE) * 4), 4).setUsage(THREE.DynamicDrawUsage) as THREE.InstancedBufferAttribute; this.aS = new THREE.InstancedBufferAttribute(new Float32Array((LIVE + CORPSE) * 3), 3).setUsage(THREE.DynamicDrawUsage) as THREE.InstancedBufferAttribute; q.setAttribute('aP', this.aP); q.setAttribute('aS', this.aS); q.instanceCount = 0; this.geos.push(q); this.blob = new THREE.Mesh(q, blobMaterial({ uVis: env.uVis, uVisRect: env.uVisRect })); this.mats.push(this.blob.material as THREE.Material); this.blob.frustumCulled = false; this.blob.renderOrder = 2; scene.add(this.blob);
     for (let i = CORPSE - 1; i >= 0; i--) this.free.push(i); this.deadT.onUpdate = () => { this.dirty.fill(0); this.deadT.clearUpdateRanges(); };
   }
@@ -39,11 +39,11 @@ export class Characters implements RenderModule {
   onEvent(e: SimEvent, ctx: FrameCtx): void { if (e.t === 'shot') { if (Math.hypot(e.x - ctx.plx, e.z - ctx.plz) < 2) this.player.shot = 0; } else if (e.t === 'zsound' && e.k === 'scream') { const r = this.recs.get(e.id); if (r) r.scream = 0; } }
   private pushBlob(x: number, z: number, yaw: number, k: number, rx: number, rz: number, y: number): void { const i = this.nb++, a = this.aP.array as Float32Array, s = this.aS.array as Float32Array; if (i >= LIVE + CORPSE) { this.nb--; return; } a[i * 4] = x; a[i * 4 + 1] = z; a[i * 4 + 2] = yaw; a[i * 4 + 3] = k; s[i * 3] = rx; s[i * 3 + 1] = rz; s[i * 3 + 2] = y; }
   update(ctx: FrameCtx): void {
-    const t0 = performance.now(); this.frame++; this.nb = 0; const dt = Math.max(0, ctx.simDt), p = ctx.sim.player, L = this.liveT.image.data as unknown as Float32Array;
+    const t0 = performance.now(); this.frame++; this.nb = 0; const dt = Math.max(0, ctx.simDt), p = ctx.sim.player, L = this.liveA;
     // --- oyuncu ---
     let key = wornKey(p.look, p.worn); if (key !== this.pbase || this.frame % 20 === 0) { this.pbase = key; for (const w of p.wounds) if (w.bandage > 0) key += w.part; if (key !== this.pkey) { this.pkey = key; const o = this.body.geometry, g = buildDressed(p.look, p.worn, 1, p.wounds.filter(w => w.bandage > 0).map(w => w.part)); g.setAttribute('aSlot', new THREE.InstancedBufferAttribute(new Float32Array(1), 1)); const ig = new THREE.InstancedBufferGeometry(); ig.index = g.index; for (const k in g.attributes) ig.setAttribute(k, g.attributes[k]); ig.instanceCount = 1; this.body.geometry = ig; o.dispose(); this.body.visible = true; this.pshape = playerShape(p.look); } }
     const yaw = lerpAngle(p.pyaw, p.yaw, ctx.alpha); this.player.update(p, this.pshape, this.prow, ctx.plx, ctx.plz, yaw, dt, ctx.alpha, ctx.sim.world); const bt = ctx.time * 0.31, blink = p.dead || p.act === 'sleep' ? 0 : bt - Math.floor(bt) < 0.035 ? 0 : p.pain > 50 ? 0.7 : 1;
-    dressRow(this.prow, p.look, p.worn, this.pshape, { wounds: p.wounds, hp: p.hp, blink }); writeRoot(this.prow, ctx.plx, this.player.y, ctx.plz, this.player.yaw, 1); L.set(this.prow, 0); if (!this.player.lie) this.pushBlob(ctx.plx, ctx.plz, this.player.yaw, 0.62, 0.36, 0.34, Math.max(0, this.player.y)); else this.pushBlob(ctx.plx, ctx.plz, this.player.yaw, 0.5, 0.95, 0.36, this.player.y);
+    dressRow(this.prow, p.look, p.worn, this.pshape, { wounds: p.wounds, hp: p.hp, blink }); writeRoot(this.prow, ctx.plx, this.player.y, ctx.plz, this.player.yaw, 1); if (!this.player.lie) this.pushBlob(ctx.plx, ctx.plz, this.player.yaw, 0.62, 0.36, 0.34, Math.max(0, this.player.y)); else this.pushBlob(ctx.plx, ctx.plz, this.player.yaw, 0.5, 0.95, 0.36, this.player.y);
     // --- zombiler ---
     let nl = 0, nd = 0, posed = 0; const fx = ctx.focus.x, fz = ctx.focus.z, R = ctx.viewRadius + 1.5, a = ctx.alpha; this.live.begin(); this.dead.begin();
     for (const z of ctx.sim.zombies) {
@@ -55,7 +55,7 @@ export class Characters implements RenderModule {
       if (isDead) { if (r.crow < 0) this.claim(r); if (r.crow >= 0) { if (r.t > DEAD_SETTLE && r.bl >= 1) { this.pose(r, 0); writeRoot(r.row, x, 0, zz, r.yaw, z.seen); r.settled = true; } (this.deadT.image.data as unknown as Float32Array).set(r.row, r.crow * ROW); this.touch(r.crow); this.dead.add(r.crow, r.wear); nd++; this.corpseBlob(r); continue; } }
       if (nl >= LIVE - 1) continue; const row = ++nl; L.set(r.row, row * ROW); this.live.add(row, r.wear); const low = !z.legs || z.state === 'crawl' || z.state === 'down' || z.state === 'eat'; this.pushBlob(x, zz, r.yaw, 0.55 * z.seen, low ? 0.7 : 0.34 * r.shape.scale * r.shape.gt, 0.33 * r.shape.scale * r.shape.gt, r.y);
     }
-    this.liveT.needsUpdate = true; this.live.end(); this.dead.end(); this.set(this.blob, this.aP, this.nb); this.aS.needsUpdate = true; const s = this.stats; s.live = nl; s.dead = nd; s.posed = posed; s.ms += (performance.now() - t0 - s.ms) * 0.1;
+    if (nl) { const t = this.ring[nl < 32 ? 0 : nl < 96 ? 1 : 2][this.frame % 3]; t.needsUpdate = true; this.liveU.value = t; } this.live.end(); this.dead.end(); this.set(this.blob, this.aP, this.nb); this.aS.needsUpdate = true; const s = this.stats; s.live = nl; s.dead = nd; s.posed = posed; s.ms += (performance.now() - t0 - s.ms) * 0.1;
     if (this.frame % 240 === 0) this.sweep();
   }
   private set(m: THREE.Mesh, a: THREE.InstancedBufferAttribute, n: number): void { (m.geometry as THREE.InstancedBufferGeometry).instanceCount = n; m.visible = n > 0; a.needsUpdate = true; }
@@ -81,5 +81,5 @@ export class Characters implements RenderModule {
     const z = r.z; Z.state = z.state; Z.kind = z.kind; Z.st = r.st; Z.t = r.t; Z.actT = clamp(z.actT, 0, 1); Z.act = z.act === 'swing'; Z.climb = z.act === 'climb' && z.state !== 'dead'; Z.ph = r.ph; Z.v = r.v; Z.mv = r.mv; Z.time = r.t + (z.seed % 1000) * 0.37; Z.seed = z.seed; Z.hit = r.hit; Z.hx = r.hx; Z.hz = r.hz; Z.scream = r.scream; Z.legs = z.legs; Z.gore = z.gore; Z.food = r.food; Z.mdx = r.mdx; Z.mdz = r.mdz; Z.lf = r.lean.f; Z.ls = r.lean.s; Z.part = z.hitPart;
     useShape(r.shape); evalZombie(); if (r.bl < 1) blendFrom(r.snap, r.bl * r.bl * (3 - 2 * r.bl)); save(r.last); writeBones(r.row); r.y = Z.y; r.posed = true; r.acc = 0;
   }
-  dispose(): void { if (active === this) active = null; this.live.dispose(); this.dead.dispose(); this.scene.remove(this.body, this.blob, this.player.root); for (const g of this.geos) g.dispose(); this.body.geometry.dispose(); for (const m of this.mats) m.dispose(); this.liveT.dispose(); this.deadT.dispose(); this.player.dispose(); this.recs.clear(); this.pool.length = 0; }
+  dispose(): void { if (active === this) active = null; this.live.dispose(); this.dead.dispose(); this.scene.remove(this.body, this.blob, this.player.root); for (const g of this.geos) g.dispose(); this.body.geometry.dispose(); for (const m of this.mats) m.dispose(); for (const r of this.ring) for (const t of r) t.dispose(); this.deadT.dispose(); this.player.dispose(); this.recs.clear(); this.pool.length = 0; }
 }

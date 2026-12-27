@@ -230,3 +230,5 @@ body:has(.hud-menus:not([hidden])) .hud-veil .tape{display:none}
 /* pencere açıkken konuşma yazısı saydam zeminden sızmasın; seçenek listesi açıkken alt ipucu gizli */
 :root[data-panel] .hud-say,.hud:has(.hud-ctx:not([hidden])) .hud-hint{display:none}
 .si .hud-away{position:absolute;left:50%;top:calc(64*var(--u));transform:translateX(-50%);font-size:calc(17*var(--u));z-index:5}.hud-away[hidden]{display:none!important}
+
+.hud-diag{margin:0;padding:calc(10*var(--u)) calc(10*var(--u)) 0;font-size:max(11px,calc(11.5*var(--u)));line-height:1.35;opacity:.75;overflow-wrap:anywhere}

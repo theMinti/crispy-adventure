@@ -57,8 +57,9 @@ export class Menus {
         save && this.row(this.t('Devam et', 'Continue'), () => this.cont(), { first: true }),
         this.row(this.t('Yeni oyun', 'New game'), () => this.go('new'), { first: !save }),
         this.row(this.t('Ayarlar', 'Settings'), () => this.go('settings')), this.row(this.keysN(), () => this.go('help')), this.full(), this.row(this.t('Künye', 'Credits'), () => this.go('credits')),
-        h('div', { class: 'hud-lang' }, lang(0, 'Türkçe', 'Türkçe'), lang(1, 'English', 'English'))))];
+        h('div', { class: 'hud-lang' }, lang(0, 'Türkçe', 'Türkçe'), lang(1, 'English', 'English')), this.diag()))];
   }
+  private diag(): Node | null { const d = this.api.diag?.(); return d ? h('p', { class: 'hud-diag' }, d) : null; }
   private sign(): void { const c = this.el.querySelector<HTMLCanvasElement>('.hud-sign canvas'); if (!c) return; const run = ++this.signRun; const s = c.getBoundingClientRect().width / SIGN_W || 1; c.style.aspectRatio = `${SIGN_W}/${SIGN_H}`; const tmp = document.createElement('canvas'); void drawSign(tmp, s, this.api.lang, this.api.hasSave() ? 1 : 0).then(() => { if (run !== this.signRun || !c.isConnected) return; c.width = tmp.width; c.height = tmp.height; c.getContext('2d')!.drawImage(tmp, 0, 0); c.classList.add('in'); this.el.dataset.sign = '1'; }); }
   private cont(): void { this.busy(() => { if (!this.api.load()) { this.show('main'); this.el.querySelector('.hud-lead')!.replaceChildren(h('span', { class: 'tape red' }, this.t('Kayıt açılamadı. Yeni oyun başlat.', 'The save could not be opened. Start a new game.'))); this.onUi?.('error'); } else if (this.current === 'load') this.show(null); }); }
   /** Yükleniyor ekranını boyat, sonra ağır işi yap. */
@@ -72,7 +73,7 @@ export class Menus {
     const { api } = this, p = api.sim.player, save = this.row(this.t('Kaydet', 'Save'), () => { api.save(); this.onUi?.('click'); save.querySelector('small')?.remove(); save.append(h('small', null, this.t('Kaydedildi', 'Saved'))); });
     return [h('nav', { class: 'paper hud-notice hud-pause' }, h('h2', null, this.t('Duraklatıldı', 'Paused')), h('p', { class: 'hud-lead' }, `${p.name}, ${this.t(`${api.sim.time.day}. gün`, `day ${api.sim.time.day}`)} ${clock(api.sim.time.hour, api.lang)}`),
       this.row(this.t('Oyuna dön', 'Resume'), () => this.resume(), { first: true, note: touch.on ? '' : 'Esc' }), save, this.row(this.t('Ayarlar', 'Settings'), () => this.go('settings')), this.row(this.keysN(), () => this.go('help')), this.full(),
-      this.row(this.t('Kaydet ve ana menüye dön', 'Save and quit to menu'), () => { api.save(); api.quit(); if (this.current === 'pause') this.go('main'); }))];
+      this.row(this.t('Kaydet ve ana menüye dön', 'Save and quit to menu'), () => { api.save(); api.quit(); if (this.current === 'pause') this.go('main'); }), this.diag())];
   }
 
   // ---- ayarlar ----
