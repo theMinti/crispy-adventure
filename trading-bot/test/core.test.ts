@@ -5,6 +5,9 @@ import { MARKETS, inSession, roundTick } from '../src/core/markets.ts';
 import { Book, PaperExecutor, RISK } from '../src/core/book.ts';
 import { Replay } from '../src/core/replay.ts';
 import { synthetic } from '../src/core/synthetic.ts';
+import { readMarket } from '../src/core/regime.ts';
+import { standing } from '../src/core/shadow.ts';
+import { expectedMaxSharpe, probabilisticSharpe } from '../src/core/luck.ts';
 import type { Order } from '../src/core/types.ts';
 
 const near = (a: number, b: number, e = 1e-9) => assert.ok(Math.abs(a - b) < e, `${a} != ${b}`);
@@ -112,4 +115,49 @@ test('a sell that could not trade is retried under a new order id', async () => 
   await b.fillPending(new Map([['AAPL', 100]]), new Map());
   assert.equal(new Set(ids).size, 3);
   assert.deepEqual([b.s.positions, b.s.pending], [{}, []]);
+});
+
+const flat = (n: number, f: (i: number) => number) => new Map([['AAPL', Array.from({ length: n }, (_, i) => { const c = f(i); return { d: new Date(Date.UTC(2025, 0, 1 + i)).toISOString().slice(0, 10), o: c, h: c * 1.001, l: c * .999, c, v: 1 }; })]]);
+
+test('market mood: trend, chop and storm', () => {
+  const wob = (i: number) => (i % 2 ? 1 : -1);
+  assert.equal(readMarket(flat(274, i => 100 * 1.001 ** i * (1 + 0.0002 * Math.sin(i / 9)) * (i < 150 ? 1 + .01 * wob(i) : 1)))!.regime, 'trend');
+  assert.equal(readMarket(flat(274, i => 100 + wob(i) * (i < 150 ? 2 : .5)))!.regime, 'chop');
+  assert.equal(readMarket(flat(274, i => 100 + wob(i) * (i > 255 ? 5 : .5)))!.regime, 'storm');
+});
+
+test('circuit breaker: yellow, orange, then red sells and stays locked until a person resumes', async () => {
+  const x = new PaperExecutor(MARKETS.US);
+  const b = new Book(MARKETS.US, x); let halts = 0; b.onEvent = e => { if (e.kind === 'risk') halts++; };
+  const at = (p: number) => new Map([['AAPL', p]]);
+  b.beginDay('2026-01-05'); b.s.volPct = 50;
+  b.s.pending.push(order({ qty: 900, stopDist: 90 }));
+  await b.fillPending(at(100), new Map()); b.mark(at(100)); b.record('2026-01-05', at(100));
+  b.mark(at(97.5)); assert.equal(b.s.level, 'yellow');
+  b.mark(at(95)); assert.equal(b.s.level, 'orange'); assert.match(b.blocked!, /today/);
+  b.beginDay('2026-01-06'); assert.equal(b.s.level, 'green');
+  b.mark(at(92)); assert.equal(b.s.level, 'red');
+  assert.equal(b.s.pending[0].side, 'sell');
+  await b.fillPending(at(92), new Map());
+  assert.deepEqual(b.s.positions, {});
+  for (const d of ['2026-01-07', '2026-01-08', '2026-02-20']) { b.beginDay(d); b.mark(at(150)); b.endDay(d, new Map()); }
+  assert.equal(b.s.level, 'red');
+  const restarted = new Book(MARKETS.US, x, structuredClone(b.s));
+  assert.ok(restarted.s.locked, 'a restart does not unlock');
+  restarted.setPaused(false);
+  assert.equal(restarted.s.level, 'green');
+  assert.equal(halts, 2);
+});
+
+test('a setup earns its size', () => {
+  const rep = (n: number, a: number[]) => Array.from({ length: n }, (_, i) => a[i % a.length]);
+  assert.equal(standing(rep(10, [1, -1])).weight, 0.5, 'unproven starts at half');
+  assert.equal(standing(rep(200, [1, -.5])).weight, 1);
+  assert.equal(standing([...rep(200, [1, -.5]), ...rep(30, [-1])]).weight, 0, 'recent failure switches it off');
+  assert.equal(standing(rep(200, [1, -1])).kelly, 0, 'no edge, no bet');
+});
+
+test('deflated Sharpe agrees with the reference library', () => {
+  assert.equal(+expectedMaxSharpe(50, 0.5).toFixed(2), 1.14); // documented value in qtmath
+  assert.ok(probabilisticSharpe([1, -1, 1, -1, 1, -1]) - 0.5 < 1e-6);
 });

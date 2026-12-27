@@ -4,10 +4,13 @@
   "version": "0.1.0",
   "type": "module",
   "description": "Paper-trading bot for Borsa Istanbul and US stocks, with an animated dashboard",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "demo": "vite src/web",
     "backtest": "tsx src/server/backtest.ts",
+    "validate": "tsx src/server/validate.ts",
     "replay": "vite build src/web && tsx src/server/main.ts replay",
     "paper": "vite build src/web && tsx src/server/main.ts paper",
     "build:single": "vite build src/web --mode single",
@@ -15,6 +18,7 @@
     "test": "tsx --test test/*.test.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "@fontsource-variable/archivo": "^6.0.1"
   },
   "devDependencies": {

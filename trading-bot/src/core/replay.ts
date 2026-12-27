@@ -15,7 +15,7 @@ export class Replay {
 
   constructor(readonly data: Record<MarketId, History>, makeExec: (m: Market) => Executor = m => new PaperExecutor(m)) {
     this.books = Object.fromEntries(MARKET_IDS.map(id => {
-      const b = new Book(MARKETS[id], makeExec(MARKETS[id]));
+      const b = new Book(MARKETS[id], makeExec(MARKETS[id]), undefined, 10);
       b.onEvent = e => { this.events.push(e); if (this.events.length > 400) this.events.splice(0, 200); };
       return [id, b];
     })) as Record<MarketId, Book>;

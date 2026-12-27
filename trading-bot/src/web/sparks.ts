@@ -8,6 +8,7 @@ interface Label { x: number; y: number; age: number; text: string; color: string
 export class Sparks {
   private g: CanvasRenderingContext2D;
   private ps: P[] = []; private rings: Ring[] = []; private labels: Label[] = [];
+  private waves: { r: DOMRect; age: number; color: string }[] = [];
   private raf = 0; private last = 0;
   constructor(private c: HTMLCanvasElement) {
     this.g = c.getContext('2d')!;
@@ -28,12 +29,28 @@ export class Sparks {
     if (!lost) for (let i = 0; i < 34; i++)
       this.ps.push({ x: from.x, y: from.y, fx: from.x + (Math.random() - .5) * 40, fy: from.y + (Math.random() - .5) * 24, vx: (Math.random() - .5) * 260, vy: 0, g: 0, life: .75 + Math.random() * .5, age: -i * .012, size: 1.2 + Math.random() * 2, color, to });
     if (this.ps.length > 900) this.ps.splice(0, this.ps.length - 900);
-    if (!this.raf) { this.last = performance.now(); this.raf = requestAnimationFrame(this.draw); }
+    this.wake();
   }
+  /** Rings of light spreading over one market when its mood or safety light changes. */
+  wave(r: DOMRect, color: string) {
+    if (calm.matches || document.hidden || r.bottom < 0 || r.top > innerHeight) return;
+    this.waves.push({ r, age: 0, color }); this.wake();
+  }
+  private wake() { if (!this.raf) { this.last = performance.now(); this.raf = requestAnimationFrame(this.draw); } }
   private draw = (t: number) => {
     const g = this.g, dt = Math.min(.05, (t - this.last) / 1000); this.last = t;
     g.clearRect(0, 0, innerWidth, innerHeight);
     g.globalCompositeOperation = 'lighter';
+    this.waves = this.waves.filter(w => (w.age += dt) < 1.6);
+    for (const { r, age, color } of this.waves) {
+      g.save(); g.beginPath(); g.rect(r.x - 16, r.y, r.width + 32, r.height); g.clip();
+      for (let i = 0; i < 4; i++) {
+        const k = (age - i * .13) / 1.2; if (k <= 0 || k >= 1) continue;
+        g.globalAlpha = (1 - k) ** 1.5 * .7; g.strokeStyle = color; g.lineWidth = 14 * (1 - k) + 1;
+        g.beginPath(); g.arc(r.x + 8, r.y + 110, r.width * 1.25 * (1 - (1 - k) ** 2), 0, 7); g.stroke();
+      }
+      g.restore();
+    }
     this.ps = this.ps.filter(p => (p.age += dt) < p.life);
     for (const p of this.ps) {
       if (p.age < 0) continue;
@@ -63,7 +80,7 @@ export class Sparks {
       g.fillStyle = '#0b1f68'; g.fillText(l.text, x + 10, y - 7);
     }
     g.globalAlpha = 1;
-    this.raf = this.ps.length || this.rings.length || this.labels.length ? requestAnimationFrame(this.draw) : 0;
+    this.raf = this.ps.length || this.rings.length || this.labels.length || this.waves.length ? requestAnimationFrame(this.draw) : 0;
     if (!this.raf) g.clearRect(0, 0, innerWidth, innerHeight);
   };
 }

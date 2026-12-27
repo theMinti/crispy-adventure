@@ -3,10 +3,13 @@ import { join } from 'node:path';
 import type { Bar, BotEvent, MarketId } from '../core/types.ts';
 import { MARKETS, MARKET_IDS, inSession, localClock, type Market } from '../core/markets.ts';
 import { Book, PaperExecutor, type BookState } from '../core/book.ts';
+import { stepShadow } from '../core/shadow.ts';
+import { WARMUP } from '../core/strategy.ts';
 import { viewMarket, type Snapshot } from '../core/snapshot.ts';
 import type { Control, Source } from '../core/session.ts';
 import { fetchChart, pool, type Chart } from './yahoo.ts';
 import type { AlpacaPaper } from './alpaca.ts';
+import type { Alert } from './radar.ts';
 
 export type Fetcher = (symbol: string, tz: string, range: string) => Promise<Chart>;
 
@@ -29,7 +32,8 @@ export class LiveSession implements Source {
   private checked = false;
   private queue: Promise<unknown> = Promise.resolve();
 
-  constructor(private dir: string, private alpaca: AlpacaPaper | null, private get: Fetcher = fetchChart) {
+  constructor(private dir: string, private alpaca: AlpacaPaper | null, private get: Fetcher = fetchChart,
+    private radar: ((id: MarketId, day: string) => Promise<Alert>) | null = null) {
     mkdirSync(dir, { recursive: true });
     for (const id of MARKET_IDS) {
       const file = join(dir, `${id}.json`);
@@ -41,6 +45,7 @@ export class LiveSession implements Source {
       b.onEvent = e => {
         this.events.push(e); if (this.events.length > 400) this.events.splice(0, 200);
         appendFileSync(join(dir, 'journal.jsonl'), JSON.stringify({ at: new Date().toISOString(), ...e }) + '\n');
+        if (e.trade) appendFileSync(join(dir, 'postmortems.jsonl'), JSON.stringify({ market: id, ...e.trade }) + '\n');
       };
       this.books[id] = b;
     }
@@ -64,7 +69,7 @@ export class LiveSession implements Source {
     const m = MARKETS[id], book = this.books[id], clock = localClock(m.tz, now);
     const settled = clock.minutes >= m.close + m.settle, stamp = `${clock.day}${settled ? ' settled' : ''}`;
     const full = this.loaded[id] !== stamp;
-    const res = await pool(m.symbols, 4, s => this.get(s.yahoo, m.tz, full ? '2y' : '5d'));
+    const res = await pool(m.symbols, 4, s => this.get(s.yahoo, m.tz, full ? (book.s.shadow.day ? '2y' : '5y') : '5d'));
     const failed: string[] = [], fresh = new Map<string, number>(), prev = new Map<string, number>();
     res.forEach((r, i) => {
       const { sym } = m.symbols[i];
@@ -90,26 +95,36 @@ export class LiveSession implements Source {
 
     if (id === 'US' && this.alpaca && !this.checked) { await this.reconcile(); this.checked = true; }
 
-    const evaluate = () => {
+    const evaluate = async () => {
       const days = [...this.hist[id].values()].flatMap(b => lastFinalDay(m, b, now) ?? []).sort();
       const day = days[days.length - 1];
       if (!day || day <= book.s.lastEval) return;
-      const cut = new Map([...this.hist[id]].map(([s, b]) => [s, b.filter(x => x.d <= day)] as const));
+      const upTo = (d: string) => new Map([...this.hist[id]].map(([s, b]) => [s, b.slice(0, b.findLastIndex(x => x.d <= d) + 1).slice(-300)] as const));
+      const cut = upTo(day);
+      // Catch the shadow trades up on days the bot was off. On the first run this covers years, so every setup starts with a record.
+      const all = [...new Set([...this.hist[id].values()].flatMap(b => b.map(x => x.d)))].sort();
+      for (const d of all.slice(WARMUP)) if (d > book.s.shadow.day && d < day) stepShadow(book.s.shadow, m, d, upTo(d));
       if (day === clock.day) {
         const closes = new Map([...cut].flatMap(([s, b]) => (b.length ? [[s, b[b.length - 1].c] as const] : [])));
         book.beginDay(day); book.mark(closes); book.record(day, closes);
       }
+      book.s.event = null;
+      if (this.radar) try {
+        const a = await this.radar(id, day);
+        this.warnings.delete(`${id} radar`);
+        if (a.sitOut) { book.s.event = a.event; book.emit({ kind: 'risk', text: `Claude flagged ${a.event}. No new buys next session.` }); }
+      } catch (e: any) { this.warnings.set(`${id} radar`, `${m.name}: the calendar check failed, so the bot is trading without it.`); console.error(e); }
       book.endDay(day, cut);
     };
 
     if (this.open[id]) {
-      evaluate(); // yesterday's signals, if the bot was off overnight
+      await evaluate(); // yesterday's signals, if the bot was off overnight
       book.beginDay(clock.day);
       await book.checkStops(s => { const p = fresh.get(s); return p ? { open: p, low: p } : undefined; }, prev);
       await book.fillPending(fresh, prev);
       book.mark(fresh);
       book.record(clock.day, this.quotes[id]);
-    } else evaluate();
+    } else await evaluate();
     book.persist();
   }
 

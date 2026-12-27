@@ -1,20 +1,29 @@
-import type { Bar, BotEvent, ClosedTrade, CurvePoint, Executor, Fill, Order, Position } from './types.ts';
+import type { Bar, BotEvent, ClosedTrade, CurvePoint, Executor, Fill, Level, Order, Position, Regime, Setup } from './types.ts';
 import { roundTick, type Market } from './markets.ts';
 import { evaluate, shouldExit, trailStop } from './strategy.ts';
+import { ALLOWED, REGIME_NAME, readMarket } from './regime.ts';
+import { emptyShadow, standing, stepShadow, type ShadowState } from './shadow.ts';
 
 export const RISK = {
   perTrade: 0.0075,     // equity lost if a stop is hit exactly
   maxPosition: 0.18,    // largest single holding
   maxOpen: 5,           // holdings per market
-  dailyLoss: 0.03,      // no new buys for the rest of the day
-  drawdown: 0.12,       // no new buys for `cooldown` sessions
-  cooldown: 20,
+  yellowDay: 0.02,      // down this much today: new buys at half size
+  yellowVol: 90,        // or price swings in the top 10% of the past year
+  orangeDay: 0.04,      // down this much today: no new buys
+  redWeek: 0.06,        // down this much over 5 sessions: sell everything and lock
 };
 
 export interface BookState {
   cash: number; positions: Record<string, Position>; pending: Order[]; trades: ClosedTrade[];
-  curve: CurvePoint[]; peak: number; dayStart: number; day: string; lastEval: string;
-  paused: boolean; cooldown: number; dayHalt: boolean; seq: number; holdBase: Record<string, number>; fees: number;
+  curve: CurvePoint[]; dayStart: number; day: string; lastEval: string;
+  paused: boolean; seq: number;
+  level: Level; regime: Regime; regimeNext: Regime; volPct: number; shadow: ShadowState;
+  /** Set when red trips. Only a person clears it, except in backtests. */
+  locked: { day: string; sessions: number } | null; weekFrom: number;
+  /** A scheduled event the optional Claude check asked us to sit out. */
+  event: string | null;
+  holdBase: Record<string, number>; fees: number;
   /** First day this book saw, and the splits already handled since. */
   since: string; splits: string[];
 }
@@ -31,6 +40,16 @@ export class PaperExecutor implements Executor {
   }
 }
 
+/** Judges how a trade went, apart from whether it made money. */
+function autopsy(p: Position, exit: number, perShare: number, now: Regime) {
+  const x = p.risk || 1, r = perShare / x, best = (Math.max(p.high, exit) - p.entry) / x, worst = (Math.min(p.low, exit) - p.entry) / x;
+  const verdict = r > 0 ? (best > 1.5 && r < best / 2 ? 'gave back over half its gain' : 'worked')
+    : r < -1.25 ? 'gapped through its stop'
+    : !ALLOWED[now].includes(p.setup) && now !== p.regime ? 'the market changed character'
+    : best > 1 ? 'was well ahead, then reversed' : 'never got going';
+  return { r, best, worst, regimeIn: p.regime, regimeOut: now, verdict };
+}
+
 let eventId = 0;
 
 /** One market's account. Lira and dollar books are never mixed. */
@@ -40,19 +59,47 @@ export class Book {
   /** Called before and after every order, so a crash can't lose track of one. */
   persist: () => void = () => {};
 
-  constructor(readonly m: Market, private exec: Executor, saved?: BookState) {
+  /** `reviewAfter`: backtests assume someone checks and unlocks after this many sessions. Live, it stays locked. */
+  constructor(readonly m: Market, private exec: Executor, saved?: BookState, private reviewAfter: number | null = null) {
     this.s = saved ?? {
-      cash: m.startCash, positions: {}, pending: [], trades: [], curve: [], peak: m.startCash, dayStart: m.startCash,
-      day: '', lastEval: '', paused: false, cooldown: 0, dayHalt: false, seq: 0, holdBase: {}, fees: 0, since: '', splits: [],
+      cash: m.startCash, positions: {}, pending: [], trades: [], curve: [], dayStart: m.startCash,
+      day: '', lastEval: '', paused: false, seq: 0,
+      level: 'green', regime: 'chop', regimeNext: 'chop', volPct: 50, shadow: emptyShadow(), locked: null, weekFrom: 0, event: null, holdBase: {}, fees: 0, since: '', splits: [],
     };
   }
 
   get equity(): number { return this.s.cash + Object.values(this.s.positions).reduce((a, p) => a + p.qty * p.last, 0); }
   get blocked(): string | null {
+    if (this.s.locked) return `the safety lock tripped after a ${RISK.redWeek * 100}% weekly loss`;
     if (this.s.paused) return 'you paused buying';
-    if (this.s.cooldown > 0) return `account fell ${RISK.drawdown * 100}% from its peak, ${this.s.cooldown} sessions left`;
-    if (this.s.dayHalt) return `account lost ${RISK.dailyLoss * 100}% today`;
+    if (this.s.level === 'orange') return `the account is down ${RISK.orangeDay * 100}% today`;
+    if (this.s.event) return `sitting out ${this.s.event}`;
     return null;
+  }
+
+  /** The circuit breaker. Plain arithmetic: nothing else in the bot can overrule it. */
+  private guard() {
+    const s = this.s, day = this.equity / s.dayStart - 1;
+    const week = this.equity / (s.curve[Math.max(s.weekFrom, s.curve.length - 5)]?.equity ?? s.dayStart) - 1;
+    const next: Level = s.locked || week <= -RISK.redWeek ? 'red' : day <= -RISK.orangeDay ? 'orange'
+      : day <= -RISK.yellowDay || s.volPct >= RISK.yellowVol ? 'yellow' : 'green';
+    if (next === s.level) return;
+    s.level = next;
+    if (next === 'orange') this.emit({ kind: 'risk', text: `Down ${RISK.orangeDay * 100}% today. No new buys until tomorrow.` });
+    if (next === 'red' && !s.locked) {
+      s.locked = { day: s.day, sessions: 0 };
+      this.queueExits('was sold by the safety lock');
+      this.emit({ kind: 'risk', text: `Down ${RISK.redWeek * 100}% in a week. Selling everything and locking.` });
+    }
+  }
+
+  /** What a setup may risk right now, as a share of the account, or the reason it may not trade. */
+  allowance(setup: Setup): { risk: number; why: string | null } {
+    const s = this.s, plural = setup === 'dip' ? 'dips' : 'breakouts', st = standing(s.shadow.r[setup]);
+    if (!ALLOWED[s.regime].includes(setup)) return { risk: 0, why: `${plural} are switched off while the market is ${s.regime === 'storm' ? REGIME_NAME.storm : `in ${s.regime === 'chop' ? '' : 'a '}${REGIME_NAME[s.regime]}`}` };
+    if (!st.weight) return { risk: 0, why: `${plural} have been working worse than usual` };
+    if (!st.kelly) return { risk: 0, why: `${plural} have not shown a dependable edge` };
+    return { risk: Math.min(RISK.perTrade * st.weight, st.kelly) * (s.level === 'yellow' ? 0.5 : 1), why: null };
   }
 
   emit(e: Omit<BotEvent, 'id' | 'market' | 'day'>) { this.onEvent({ id: ++eventId, market: this.m.id, day: this.s.day, ...e }); }
@@ -60,16 +107,16 @@ export class Book {
   beginDay(day: string) {
     if (this.s.day === day) return;
     this.s.since ||= day;
-    this.s.day = day; this.s.dayStart = this.equity; this.s.dayHalt = false;
+    this.s.day = day; this.s.dayStart = this.equity; this.guard();
   }
 
   mark(prices: Map<string, number>) {
-    for (const p of Object.values(this.s.positions)) p.last = prices.get(p.sym) ?? p.last;
-    for (const [k, v] of prices) this.s.holdBase[k] ??= v;
-    if (!this.s.dayHalt && this.equity < this.s.dayStart * (1 - RISK.dailyLoss)) {
-      this.s.dayHalt = true;
-      this.emit({ kind: 'risk', text: `Down ${RISK.dailyLoss * 100}% today. No new buys until tomorrow.` });
+    for (const p of Object.values(this.s.positions)) {
+      p.last = prices.get(p.sym) ?? p.last;
+      p.high = Math.max(p.high, p.last); p.low = Math.min(p.low, p.last);
     }
+    for (const [k, v] of prices) this.s.holdBase[k] ??= v;
+    this.guard();
   }
 
   private newOrder(o: Omit<Order, 'id' | 'day'>): Order {
@@ -132,6 +179,7 @@ export class Book {
       s.positions[o.sym] = {
         sym: o.sym, qty: f.qty, entry: f.price, stop: f.price - o.stopDist, last: f.price,
         setup: o.setup, opened: s.day, heldBars: 0, fees: f.fee,
+        risk: o.stopDist, high: f.price, low: f.price, regime: s.regime,
       };
       this.emit({ kind: 'buy', sym: o.sym, qty: f.qty, price: f.price, text: `${o.sym} ${o.reason}` });
       return;
@@ -143,12 +191,12 @@ export class Book {
     s.cash += f.qty * f.price - f.fee;
     s.trades.push({
       sym: p.sym, setup: p.setup, qty: f.qty, entry: p.entry, exit: f.price, opened: p.opened, closed: s.day,
-      pnl, pnlPct: pnl / (p.entry * f.qty), reason: o.reason,
+      pnl, pnlPct: pnl / (p.entry * f.qty), reason: o.reason, ...autopsy(p, f.price, pnl / f.qty, s.regime),
     });
     p.qty -= f.qty; p.fees -= entryFee;
     if (p.qty <= 0) delete s.positions[o.sym];
     else s.pending.push(this.newOrder({ ...o, qty: p.qty })); // partly filled: queue the rest
-    this.emit({ kind: 'sell', sym: o.sym, qty: f.qty, price: f.price, pnl, text: `${o.sym} ${o.reason}` });
+    this.emit({ kind: 'sell', sym: o.sym, qty: f.qty, price: f.price, pnl, text: `${o.sym} ${o.reason}`, trade: s.trades[s.trades.length - 1] });
   }
 
   /** After the close: move stops, queue exits, then size and queue tomorrow's buys. */
@@ -156,6 +204,7 @@ export class Book {
     const s = this.s;
     if (day <= s.lastEval) return;
     s.lastEval = day;
+    s.day ||= day; // first run, before any session has opened
     s.pending = s.pending.filter(o => o.side === 'sell' && s.positions[o.sym]);
 
     for (const p of Object.values(s.positions)) {
@@ -169,13 +218,20 @@ export class Book {
         s.pending.push(this.newOrder({ sym: p.sym, side: 'sell', qty: p.qty, stopDist: 0, setup: p.setup, reason: x.reason }));
     }
 
-    const eq = this.equity;
-    if (s.cooldown > 0 && --s.cooldown === 0) { s.peak = eq; this.emit({ kind: 'info', text: 'Cooling-off period over. Buying again.' }); }
-    s.peak = Math.max(s.peak, eq);
-    if (s.cooldown === 0 && eq < s.peak * (1 - RISK.drawdown)) {
-      s.cooldown = RISK.cooldown;
-      this.emit({ kind: 'risk', text: `Down ${RISK.drawdown * 100}% from the peak. No new buys for ${RISK.cooldown} sessions.` });
+    // A change of mood needs two days in a row, so one odd day can't flip the strategy.
+    const mood = readMarket(history);
+    if (mood) {
+      s.volPct = mood.volPct;
+      if (mood.regime === s.regimeNext && mood.regime !== s.regime) {
+        s.regime = mood.regime;
+        this.emit({ kind: 'info', text: `Market now looks like ${s.regime === 'trend' ? 'a steady trend' : s.regime === 'chop' ? 'sideways chop' : 'a storm'}. Trading ${ALLOWED[s.regime].map(x => (x === 'dip' ? 'dips' : 'breakouts')).join(' and ')}.` });
+      }
+      s.regimeNext = mood.regime;
     }
+    if (s.locked && this.reviewAfter != null && ++s.locked.sessions >= this.reviewAfter) this.unlock();
+    this.guard();
+    stepShadow(s.shadow, this.m, day, history);
+    const eq = this.equity;
 
     const ideas = [...history].flatMap(([sym, h]) => {
       if (!h.length || h[h.length - 1].d !== day || s.positions[sym]) return [];
@@ -186,10 +242,10 @@ export class Book {
     let slots = RISK.maxOpen - Object.keys(s.positions).length;
     let cash = s.cash;
     for (const { sym, e, close } of ideas) {
-      const why = this.s.paused || s.cooldown > 0 ? this.blocked
-        : slots <= 0 ? `already holding ${RISK.maxOpen} shares`
-        : null;
-      const qty = Math.floor(Math.min((eq * RISK.perTrade) / e.stopDist, (eq * RISK.maxPosition) / close, (cash * 0.99) / close));
+      const allow = this.allowance(e.setup);
+      // A bad day only blocks that day, so orange doesn't stop tomorrow's buys being queued.
+      const why = (s.level === 'orange' ? null : this.blocked) ?? allow.why ?? (slots <= 0 ? `already holding ${RISK.maxOpen} shares` : null);
+      const qty = Math.floor(Math.min((eq * allow.risk) / e.stopDist, (eq * RISK.maxPosition) / close, (cash * 0.99) / close));
       if (why || qty < 1) { this.emit({ kind: 'refused', sym, text: `Passed on ${sym}: ${why ?? 'position would be too small'}` }); continue; }
       s.pending.push(this.newOrder({ sym, side: 'buy', qty, stopDist: e.stopDist, setup: e.setup, reason: e.reason }));
       slots--; cash -= qty * close;
@@ -206,17 +262,18 @@ export class Book {
     else this.s.curve.push({ d: day, equity: this.equity, hold });
   }
 
-  sellAll() {
-    this.s.paused = true;
+  private queueExits(reason: string) {
     this.s.pending = this.s.pending.filter(o => o.side === 'sell');
     for (const p of Object.values(this.s.positions))
       if (!this.s.pending.some(o => o.sym === p.sym))
-        this.s.pending.push(this.newOrder({ sym: p.sym, side: 'sell', qty: p.qty, stopDist: 0, setup: p.setup, reason: 'was closed by you' }));
-    this.persist();
+        this.s.pending.push(this.newOrder({ sym: p.sym, side: 'sell', qty: p.qty, stopDist: 0, setup: p.setup, reason }));
   }
+  sellAll() { this.s.paused = true; this.queueExits('was closed by you'); this.persist(); }
+  private unlock() { this.s.locked = null; this.s.weekFrom = this.s.curve.length; }
+  /** Resuming also releases the safety lock: this is the human sign-off. */
   setPaused(v: boolean) {
     this.s.paused = v;
-    if (!v && this.s.cooldown) { this.s.cooldown = 0; this.s.peak = this.equity; }
+    if (!v) { if (this.s.locked) this.unlock(); this.s.event = null; this.guard(); }
     this.persist();
   }
 
@@ -226,10 +283,13 @@ export class Book {
     if (!this.s.since || day <= this.s.since || this.s.splits.includes(key)) return;
     this.s.splits.push(key);
     if (this.s.holdBase[sym]) this.s.holdBase[sym] /= ratio;
+    for (const t of Object.values(this.s.shadow.open)) if (t.sym === sym && day > t.opened)
+      for (const k of ['entry', 'stop', 'last', 'risk', 'costs', 'high', 'low'] as const) t[k] /= ratio;
     this.s.pending = this.s.pending.filter(o => o.sym !== sym || o.side === 'sell'); // sized on the old price
     const p = this.s.positions[sym];
     if (p && day > p.opened) {
       p.qty = Math.floor(p.qty * ratio); p.entry /= ratio; p.stop /= ratio; p.last /= ratio;
+      p.risk /= ratio; p.high /= ratio; p.low /= ratio;
       for (const o of this.s.pending) if (o.sym === sym) o.qty = p.qty;
       this.emit({ kind: 'info', sym, text: `${sym} split ${ratio} for 1. Holding adjusted.` });
     }

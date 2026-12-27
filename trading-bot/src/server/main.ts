@@ -1,11 +1,14 @@
 import { createServer, type ServerResponse } from 'node:http';
 import { existsSync, readFileSync } from 'node:fs';
 import { extname, join, normalize, sep } from 'node:path';
+import type { MarketId } from '../core/types.ts';
 import { MARKET_IDS } from '../core/markets.ts';
+import Anthropic from '@anthropic-ai/sdk';
 import { ReplaySession, type Control, type Source } from '../core/session.ts';
 import { AlpacaPaper } from './alpaca.ts';
 import { loadHistory } from './history.ts';
 import { LiveSession } from './live.ts';
+import { askRadar } from './radar.ts';
 
 const root = join(import.meta.dirname, '../..');
 if (existsSync(join(root, '.env'))) process.loadEnvFile(join(root, '.env'));
@@ -21,7 +24,9 @@ async function build(): Promise<Source> {
   if (mode === 'paper') {
     const { ALPACA_KEY: k, ALPACA_SECRET: s } = process.env;
     if (!k !== !s) throw new Error('Set both ALPACA_KEY and ALPACA_SECRET, or neither.');
-    const live = new LiveSession(join(root, 'data'), k && s ? new AlpacaPaper(k, s) : null);
+    const claude = process.env.CLAUDE_CALENDAR === '1' ? new Anthropic() : null;
+    const radar = claude && ((id: MarketId, day: string) => askRadar(claude, id, day));
+    const live = new LiveSession(join(root, 'data'), k && s ? new AlpacaPaper(k, s) : null, undefined, radar);
     live.start();
     return live;
   }

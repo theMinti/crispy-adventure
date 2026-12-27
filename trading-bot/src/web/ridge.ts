@@ -63,7 +63,7 @@ export class Ridge {
   private y(s: SymbolView, i: number, v: number, k: number) {
     const n = this.scale.get(s.sym)!, o = this.old.get(s.sym);
     const lo = o ? o.lo + (n.lo - o.lo) * k : n.lo, hi = o ? o.hi + (n.hi - o.hi) * k : n.hi;
-    return this.base(i) - ((v - lo) / (hi - lo || 1)) * this.gap() * 1.75;
+    return this.base(i) - ((v - lo) / (hi - lo || 1)) * this.gap() * 1.6;
   }
   private kick() { if (!this.raf && this.visible) this.raf = requestAnimationFrame(this.draw); }
 

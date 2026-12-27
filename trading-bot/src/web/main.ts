@@ -6,25 +6,25 @@ import { synthetic } from '../core/synthetic.ts';
 import { css, day, money, move } from './format.ts';
 import { Ridge } from './ridge.ts';
 import { Sparks } from './sparks.ts';
-import { bookHtml, drawCurve, drawHours, feedHtml, odometer } from './panels.ts';
+import { bookHtml, moodHtml, drawCurve, drawHours, feedHtml, odometer } from './panels.ts';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const sparks = new Sparks($<HTMLCanvasElement>('sparks'));
 const ui = Object.fromEntries(MARKET_IDS.map(id => {
   const shore = $(`shore-${id}`), book = $(`book-${id}`), name = MARKETS[id].name;
-  shore.innerHTML = `<div class="top"><h2>${name}</h2><p class="sub"></p></div><div class="odo"></div>
+  shore.innerHTML = `<div class="top"><h2>${name}</h2><p class="sub"></p></div><div class="odo"></div><p class="mood"></p>
     <div class="stage"><canvas class="ridge" tabindex="0" role="img" aria-label="Price lines for eight ${name} shares over 90 sessions. Use the arrow keys to read values."></canvas><div class="tip" hidden></div></div>
     <p class="note">Last 90 sessions. Each line uses its own scale. Bright, filled lines are shares the bot holds.</p>`;
   book.innerHTML = `<p class="key"><span><i style="--c:var(--${id})"></i>${name} bot</span><span><i class="dash"></i>Buying all eight and holding</span></p><canvas class="curve" role="img"></canvas><div class="rest"></div>`;
   const q = <T extends Element>(s: string, r = shore) => r.querySelector(s) as T;
-  return [id, { ridge: new Ridge(q('.ridge'), q('.tip'), id), odo: q<HTMLElement>('.odo'), sub: q<HTMLElement>('.sub'), curve: q<HTMLCanvasElement>('.curve', book), rest: q<HTMLElement>('.rest', book) }];
-})) as Record<MarketId, { ridge: Ridge; odo: HTMLElement; sub: HTMLElement; curve: HTMLCanvasElement; rest: HTMLElement }>;
+  return [id, { ridge: new Ridge(q('.ridge'), q('.tip'), id), odo: q<HTMLElement>('.odo'), sub: q<HTMLElement>('.sub'), mood: q<HTMLElement>('.mood'), shore, curve: q<HTMLCanvasElement>('.curve', book), rest: q<HTMLElement>('.rest', book) }];
+})) as Record<MarketId, { ridge: Ridge; odo: HTMLElement; sub: HTMLElement; mood: HTMLElement; shore: HTMLElement; curve: HTMLCanvasElement; rest: HTMLElement }>;
 
 let shown: Snapshot | null = null, seen = -1, html: Record<string, string> = {};
 const put = (el: HTMLElement, key: string, s: string) => { if (html[key] !== s) { html[key] = s; el.innerHTML = s; } };
 
 function render(s: Snapshot) {
-  const first = !shown; shown = s;
+  const first = !shown, before = shown; shown = s;
   const label = { demo: '<b>Demo on invented prices.</b> Real company names, made-up numbers.', replay: '<b>Replay of real past prices.</b>', paper: '<b>Paper trading live quotes.</b>' }[s.mode];
   put($('mode'), 'mode', `${label}${s.mode === 'demo' ? '' : ` ${s.source}.`}`);
   $('warn').hidden = !s.warning; $('warn').textContent = s.warning ?? '';
@@ -36,6 +36,9 @@ function render(s: Snapshot) {
     odometer(u.odo, money(id, v.equity));
     const state = v.blocked ? `Not buying: ${v.blocked}` : v.open === false ? 'Exchange closed' : v.day ? day(v.day, true) : 'Waiting for prices';
     put(u.sub, id + 'sub', `${move(v.equity / v.start - 1)} since start. ${state}`);
+    put(u.mood, id + 'mood', moodHtml(v));
+    if (before && (before.markets[id].regime !== v.regime || before.markets[id].level !== v.level))
+      sparks.wave(u.shore.getBoundingClientRect(), v.level === 'red' ? css('--loss') : css(`--${id}`));
     u.ridge.set(v, s.stepMs);
     drawCurve(u.curve, v);
     u.curve.setAttribute('aria-label', `Bot ${(v.stats.ret * 100).toFixed(1)}%, buy and hold ${(v.stats.hold * 100).toFixed(1)}%`);
