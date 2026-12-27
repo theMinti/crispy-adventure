@@ -3,3 +3,5 @@ dist
 shots
 *.log
 .vite
+__pycache__
+*.pyc

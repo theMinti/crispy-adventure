@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 WORK = Path(os.environ.get('LYWORK', '/tmp/claude-0/s/449904809500/scratchpad/ly/build'))
 LEVEL = dict(ppp=.06, pp=.13, p=.28, mp=.42, mf=.55, f=.75, puf=.84, ff=.92, fff=1.0, dim=.2)
-RANGE = dict(vln1=(55, 103), vln2=(55, 100), vla=(48, 91), vc=(36, 84), cb=(28, 60), fl=(60, 98), ob=(58, 91), cl=(50, 94), bn=(34, 74),
+RANGE = dict(vln1=(55, 103), vln2=(55, 100), vla=(48, 91), vc=(36, 84), cb=(28, 60), fl=(60, 99), ob=(58, 91), cl=(50, 94), bn=(34, 74),
              hn=(41, 77), tp=(54, 84), tb=(40, 72), tu=(28, 58), timp=(40, 57), piccolo=(74, 108))
 
 
@@ -186,7 +186,7 @@ class Out:
         elif abs(pos / s.beat * 2 - round(pos / s.beat * 2)) < .01: a = -2
         else: a = -5
         h = (int(float(n.t) * 96) * 7919 + n.m * 131) % 5 - 2     # belirlenimci küçük insan payı
-        return int(max(8, min(127, round(26 + 88 * max(0, min(1.05, lv)) + a * (.6 + lv * .5) + 14 * n.acc + h * .6))))
+        return int(max(8, min(127, round(24 + 82 * max(0, min(1.05, lv)) + a * (.6 + lv * .5) + 12 * n.acc + h * .6))))
 
     q0 = 0
 

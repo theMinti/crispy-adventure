@@ -1,0 +1,10 @@
+import type { PieceId } from '../../core/types';
+import { Bes } from './bes';
+import { Carmen } from './carmen';
+import { Dvorak } from './dvorak';
+import { Grieg } from './grieg';
+import { Mozart } from './mozart';
+import { Nese } from './nese';
+import type { Diorama } from './paper';
+import { Yedi } from './yedi';
+export const SCENES: Record<PieceId, () => Diorama> = { mozart: () => new Mozart(), carmen: () => new Carmen(), nese: () => new Nese(), grieg: () => new Grieg(), yedi: () => new Yedi(), dvorak: () => new Dvorak(), bes: () => new Bes() };
