@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>İki Yaka</title>
+<meta name="claude:search" content="İki Yaka, a paper-trading bot dashboard for Borsa Istanbul and US stocks. Sixteen share-price lines flow across a cobalt and turquoise screen, trades burst into sparks, and each market shows its balance, holdings, stops and a comparison with buy and hold. You can pause buying, sell everything and change speed. Algorithmic trading simulator, stock bot, backtest replay.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<header>
+  <h1>İki Yaka</h1>
+  <p id="mode" role="status"></p>
+  <div id="play" class="controls" hidden>
+    <button id="run">Pause</button>
+    <div class="speeds" role="group" aria-label="Playback speed">
+      <button data-ms="2200">Slow</button><button data-ms="1100">Normal</button><button data-ms="300">Fast</button>
+    </div>
+  </div>
+</header>
+<p id="warn" role="alert" hidden></p>
+<main>
+  <section id="shores" aria-label="Prices">
+    <div class="shore" id="shore-BIST"></div>
+    <div class="shore" id="shore-US"></div>
+  </section>
+  <section id="hours" aria-label="Exchange hours"></section>
+  <section id="books" aria-label="Accounts">
+    <div class="book" id="book-BIST"></div>
+    <div class="book" id="book-US"></div>
+  </section>
+  <section id="log"><h2>What the bot did</h2><ol id="feed"></ol></section>
+</main>
+<footer>
+  <p>Paper money only. Nothing here can place a real order, and none of it is investment advice.</p>
+</footer>
+<canvas id="sparks" aria-hidden="true"></canvas>
+<script type="module" src="./main.ts"></script>
+</body>
+</html>

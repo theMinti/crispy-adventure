@@ -1,0 +1,27 @@
+{
+  "name": "iki-yaka",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Paper-trading bot for Borsa Istanbul and US stocks, with an animated dashboard",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "demo": "vite src/web",
+    "backtest": "tsx src/server/backtest.ts",
+    "replay": "vite build src/web && tsx src/server/main.ts replay",
+    "paper": "vite build src/web && tsx src/server/main.ts paper",
+    "build:single": "vite build src/web --mode single",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test test/*.test.ts"
+  },
+  "dependencies": {
+    "@fontsource-variable/archivo": "^6.0.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5",
+    "vite-plugin-singlefile": "^2.3.4"
+  }
+}
