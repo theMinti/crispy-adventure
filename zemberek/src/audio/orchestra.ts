@@ -21,7 +21,7 @@ const dB = (x: number) => 10 ** (x / 20), clamp = (x: number, a: number, b: numb
 const lev = (x: number) => -22 + 23 * clamp(x, 0, 1.12);
 
 interface Voice { src: AudioBufferSourceNode; gain: GainNode; sec: SectionId; key: number; kind: Kind; t0: number; ts: number; qEnd: number; tEnd: number; tStop: number; rate: number; g: number; vis: number; ring: boolean; dead: boolean; }
-interface Ev { t: number; q: number; s: SectionId; midi: number; vel: number; dur: number; art: Art; }
+interface Ev { t: number; q: number; s: SectionId; midi: number; vel: number; dur: number; art: Art; flub?: boolean; }
 interface Part { sec: SectionId; cfg: SecCfg; bank: string; inst: string; trim: number; n: number[]; legato: Uint8Array; chord: Uint8Array; i: number; }
 interface Bus { in: [GainNode, GainNode]; gain: GainNode; lp: BiquadFilterNode; }
 
@@ -31,7 +31,7 @@ export class Orchestra implements IOrchestra {
   private banks = new Map<string, Bank>(); private piece: PieceData | null = null; private parts: Part[] = []; private tempo = new Curve([[0, 100]]); private map = new TempoMap([[0, 100]]); private dyn = new Curve([[0, .6]]);
   private voices: Voice[] = []; private events: Ev[] = []; private cbs = new Set<(s: SectionId, midi: number, vel: number, durSec: number, art: Art) => void>();
   private hist = new History(); private q = 0; private tH = 0; private qStart = 0; private floorQ = 0; private pausedQ: number | null = null; private holdQ: number | null = null; private cutI = 0; private nextTick = 0;
-  private scaleT = 1; private scale = 1; private player = 1; private playerCur = 1; private spring = 1; private springTempo = 1; private spin = 1; private sag = 0; private sagApplied = 0; private slop = 0; private slopT = 0; private exprLast = -1;
+  private scaleT = 1; private scale = 1; private player = 1; private playerCur = 1; private spring = 1; private springTempo = 1; private spin = 1; private sag = 0; private sagApplied = 0; private slop = 0; private slopT = 0; private trouble = 0; private flubs = new Set<(s: SectionId) => void>(); private exprLast = -1;
   private level = Object.fromEntries(SECTIONS.map(s => [s, 1])) as Record<SectionId, number>; private act = Object.fromEntries(SECTIONS.map(s => [s, 0])) as Record<SectionId, number>; private sum = { ...this.act }; private actT = 0;
   private rr = 0; private rnd = rng(20260); private timer: ReturnType<typeof setInterval> | 0 = 0; private lastPump = 0; private look = LOOK; private token = 0;
   private clk = 0; private clkP = -1; private lat = -1; private lastPos = -1e9;
@@ -117,6 +117,23 @@ export class Orchestra implements IOrchestra {
   setSection(s: SectionId, v: number, ramp = .15): void { const b = this.bus[s]; if (!b) return; v = clamp(v, 0, 1.3); this.level[s] = v; const t = this.ctx.currentTime, tau = Math.max(.01, ramp / 3); b.gain.gain.setTargetAtTime(v ** 1.25, t, tau); b.lp.frequency.setTargetAtTime(v >= .95 ? 20000 : 1500 + 9000 * v * v, t, tau); }
   setSpring(v: number): void { this.spring = clamp(Number.isFinite(v) ? v : 1, 0, 1); }
   setSlop(v: number): void { this.slop = clamp(v, 0, 1); this.slopT = this.ctx.currentTime; }
+  setTrouble(v: number): void { this.trouble = clamp(v, 0, 1); }
+  /** bölümün o anki kayması (sn): kimi koşar, kimi geride kalır, yavaşça yer değiştirir */
+  private drift(s: SectionId, t: number) { const i = SECTIONS.indexOf(s), T = this.trouble; return T < .12 ? 0 : (T - .12) * 1.13 * (.02 + .08 * Math.sin(t * (.31 + .07 * (i % 5)) + i * 2.4)); }
+  onFlub(cb: (s: SectionId) => void): () => void { this.flubs.add(cb); return () => this.flubs.delete(cb); }
+  blurt(sections: readonly SectionId[], how: 'erken' | 'catlak' | 'uzat'): SectionId | null {
+    if (!this._playing) return null; const now = this.ctx.currentTime, on = now + .05, r = this.rnd; let p: Part | undefined; for (const s of sections) { const c = this.parts.filter(x => x.sec === s && x.sec !== 'perc'); if (c.length) { p = c[Math.floor(r() * c.length)]; break; } } if (!p) return null;
+    const N = p.n.length / 5, at = clamp(p.i - (how === 'uzat' ? 1 : 0), 0, N - 1), base = p.n[at * 5 + 2], hit = p.sec === 'timp', str = STRINGS.has(p.bank), loud = how === 'erken' ? .85 : how === 'uzat' ? .62 : .5, dur = how === 'erken' ? .34 : how === 'catlak' ? .42 : 1.15; const D = this.dyn.at(Math.max(0, this.q)), g = dB(clamp(lev(loud) - lev(D), -6, 13) + p.trim + (how === 'erken' ? 5 : 3));
+    // yanlış giriş yarım ton komşu iki sesle: hata olduğu tartışmasız duyulsun
+    const pitches = how === 'erken' && !hit ? [base + 1, base - 5] : [base]; let done = false;
+    for (const midi of pitches) {
+      let kind: Kind = hit ? 'stac' : p.bank === 'harp' || p.bank === 'glock' ? 'pizz' : 'sus'; const bank = this.banks.get(str ? p.bank + '-' + kind : p.bank); if (!bank?.kinds.has(kindKey(kind, p.inst))) continue; const s = this.pick(bank, kind, p.inst, midi, loud, false); if (!s) continue; const k = this.voices.length;
+      this.spawn({ s, bank, sec: p.sec, busK: 0, rate: s.n !== undefined ? 2 ** ((midi - s.n) / 12) : 1, on, g: g * s.g, leg: false, chase: false, x: loud, midi, kind, qEnd: this.q, dur, art: 0, key: midi }); const v = this.voices[this.voices.length - 1]; if (!v || this.voices.length <= k && v.t0 !== on) continue; done = true; const R = v.src.playbackRate, b = R.value;
+      if (how === 'catlak') { R.setValueAtTime(b * .9, v.ts); R.linearRampToValueAtTime(b * .985, on + .16); R.setValueAtTime(b * 1.06, on + .2); R.linearRampToValueAtTime(b, on + .3); } else if (how === 'uzat') { R.setValueAtTime(b, on + dur - .35); R.linearRampToValueAtTime(b * .9, on + dur + .12); }
+      if (v.src.loop) this.end(v, on + dur);
+    }
+    return done ? p.sec : null;
+  }
   private slopNow() { return this.slop * Math.exp(-(this.ctx.currentTime - this.slopT) / .9); }
   setVolume(v: number): void { this.out.gain.setTargetAtTime(clamp(v, 0, 1.5), this.ctx.currentTime, .03); }
   private lack() { return clamp(1 - this.spring / .35, 0, 1); }
@@ -181,12 +198,14 @@ export class Orchestra implements IOrchestra {
     let kind: Kind = art === 3 ? 'trem' : art === 2 ? 'pizz' : perc ? 'stac' : art === 1 && dur < .55 ? 'stac' : !leg && !chase && dur < (str ? .17 : .15) ? 'stac' : 'sus'; if (p.bank === 'harp' || p.bank === 'glock') kind = 'pizz';
     let name = p.bank; if (name === 'vln' && midi >= 89 && kind !== 'pizz' && kind !== 'trem') name = 'svl'; const bk = (k: Kind) => this.banks.get(str ? name + '-' + k : name); let bank = bk(kind); if (!bank?.kinds.has(kindKey(kind, p.inst))) for (const k of ['sus', 'stac', 'pizz', 'trem'] as Kind[]) { const b = bk(k); if (b?.kinds.has(kindKey(k, p.inst))) { bank = b; kind = k; break; } }
     if (!bank) return; if (!chase) { let k = this.events.length; const e: Ev = { t, q: q0, s: p.sec, midi, vel, dur, art }; this.events.push(e); while (k > 0 && this.events[k - 1].t > t) { this.events[k] = this.events[k - 1]; k--; } this.events[k] = e; }
-    const sl = this.slopNow(), jit = (ms: number) => (r() + r() - 1) * ms / 1000; const rel = clamp(lev(L) - lev(D), -9, 7), gBase = dB(rel + p.trim + (kind === 'pizz' ? 1.5 : kind === 'trem' ? -4 : kind === 'stac' && !perc ? 1 : 0)); const ens = perc || art === 2 && p.sec !== 'vln1' ? 1 : cfg.ens; const secJ = sl * jit(130), secC = sl * (r() - .5) * 70;
+    // birlik bozulunca bir masa komşu perdeye basar
+    let off = 0; if (!perc && !chase && this.trouble > .3 && dur > .12 && r() < (this.trouble - .3) * (p.sec === 'vln1' ? .1 : .2)) { off = r() < .5 ? 1 : -1; const ev = this.events.find(e => e.s === p.sec && e.q === q0 && e.midi === midi); if (ev) ev.flub = true; }
+    const sl = this.slopNow(), jit = (ms: number) => (r() + r() - 1) * ms / 1000; const rel = clamp(lev(L) - lev(D), -9, 7), gBase = dB(rel + p.trim + (kind === 'pizz' ? 1.5 : kind === 'trem' ? -4 : kind === 'stac' && !perc ? 1 : 0)); const ens = perc || art === 2 && p.sec !== 'vln1' ? 1 : cfg.ens; const secJ = sl * jit(130) + this.drift(p.sec, t), secC = sl * (r() - .5) * 70;
     // aynı davula/tele yeniden vuruş: eskileri hafifçe söndür
     if (kind === 'stac' && perc || kind === 'pizz') { let c = 0; for (let k = this.voices.length - 1; k >= 0; k--) { const v = this.voices[k]; if (v.sec === p.sec && v.ring && !v.dead && v.key === (p.inst ? p.inst.length : midi) && ++c > (perc ? 2 : 1)) this.damp(v, Math.max(this.ctx.currentTime, t), .12); } }
     for (let e = 0; e < ens; e++) {
-      const s = this.pick(bank, kind, p.inst, midi, clamp(x + (r() - .5) * .03, 0, 1.2), e === 1 || p.sec === 'vln2' && e === 0 && kind !== 'pizz'); if (!s) continue; const pitched = s.n !== undefined;
-      const cents = (pitched ? (r() - .5) * (perc ? 4 : 7) + (ens > 1 ? (e ? 5.5 : -4.5) : 0) : (r() - .5) * 24) + secC; const rate = (pitched ? 2 ** ((midi - s.n!) / 12) : 1) * 2 ** (cents / 1200); const on = t + (chase ? 0 : jit(perc ? 3 : 7) + (e ? .004 : 0) + secJ);
+      const mi = midi + (e === 0 ? off : 0), s = this.pick(bank, kind, p.inst, mi, clamp(x + (r() - .5) * .03, 0, 1.2), e === 1 || p.sec === 'vln2' && e === 0 && kind !== 'pizz'); if (!s) continue; const pitched = s.n !== undefined;
+      const cents = (pitched ? (r() - .5) * (perc ? 4 : 7) + (ens > 1 ? (e ? 5.5 : -4.5) : 0) : (r() - .5) * 24) + secC; const rate = (pitched ? 2 ** ((mi - s.n!) / 12) : 1) * 2 ** (cents / 1200); const on = t + (chase ? 0 : jit(perc ? 3 : 7) + (e ? .004 : 0) + secJ);
       const g = gBase * s.g * (ens > 1 ? .72 : 1) * (1 + (r() - .5) * .08); this.spawn({ s, bank, sec: p.sec, busK: (ens > 1 ? e : (p.chord[i] & 1)) as 0 | 1, rate, on, g, leg, chase, x, midi, kind, qEnd: q0 + dq, dur, art, key: p.inst ? p.inst.length : midi });
     }
   }
@@ -214,7 +233,7 @@ export class Orchestra implements IOrchestra {
   activity(s: SectionId): number { return this.act[s] ?? 0; }
   onNote(cb: (s: SectionId, midi: number, vel: number, durSec: number, art: Art) => void): () => void { this.cbs.add(cb); return () => this.cbs.delete(cb); }
   update(): void {
-    this.pump(); const h = this.heard(); let k = 0; while (k < this.events.length && this.events[k].t <= h) { const e = this.events[k++]; for (const cb of this.cbs) cb(e.s, e.midi, e.vel, e.dur, e.art); } if (k) this.events.splice(0, k);
+    this.pump(); const h = this.heard(); let k = 0; while (k < this.events.length && this.events[k].t <= h) { const e = this.events[k++]; for (const cb of this.cbs) cb(e.s, e.midi, e.vel, e.dur, e.art); if (e.flub) for (const cb of this.flubs) cb(e.s); } if (k) this.events.splice(0, k);
     const dt = clamp(h - this.actT, 0, .2); this.actT = h; for (const s of SECTIONS) this.sum[s] = 0;
     for (const v of this.voices) { if (h < v.t0) continue; let a = v.vis; if (!v.src.loop) a *= Math.exp(-(h - v.t0) / (v.ring ? .32 : .2)); if (h > v.tEnd) a *= Math.exp(-(h - v.tEnd) / .09); this.sum[v.sec] += a; }
     let all = 0, lo = 0, hi = 0; for (const s of SECTIONS) { const T = 1 - Math.exp(-1.15 * this.sum[s] * (this.level[s] ?? 1)); this.act[s] += (T - this.act[s]) * (1 - Math.exp(-dt / (T > this.act[s] ? .025 : .11))); const a = this.act[s] ** 1.5; all += a; if (LOW.has(s)) lo += a; if (HIGH.has(s)) hi += a; }

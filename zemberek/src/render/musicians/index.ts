@@ -27,7 +27,11 @@ interface Fig {
   pend: number; pDur: number; pArt: number; pVel: number; pMidi: number; pSign: number;   // bekleyen nota
   t0: number; dur: number; art: number; vel: number; midi: number; bs0: number; bs1: number; bow: number; lift: number; pizz: number; accent: number;
   slide: number; shift: number; pluck: number; hand: number; hitR: number; hitL: number; ptR: number; ptL: number; ioi: number; fl: Float32Array; fr: Float32Array;
+  // hataya tepki: tür, başlangıç, süre, bakılan yerel açı; yüz taban değerleri
+  rk: React; r0: number; rd: number; ry: number; smile: number; blush: number;
 }
+/** 0 yok, 1 şaşkın, 2 utanmış, 3 ters bakış, 4 onay */
+type React = 0 | 1 | 2 | 3 | 4;
 interface Sec { last: number; lastEnd: number; sign: number; onsets: Float64Array | null; ptr: number; next: number }
 
 const UP = new V(0, 1, 0), XA = new V(1, 0, 0);
@@ -70,7 +74,7 @@ export class Musicians implements RenderModule {
       let toolLen = inst.toolLength ?? .34; if (inst.toolLength === undefined && inst.tool) { inst.tool.computeBoundingBox(); toolLen = inst.tool.boundingBox!.max.x; }
       const by = seat.standing ? BODY.stand : BODY.sit;
       this.figs.push({ seat, k, sec: secIx[seat.section], inst, pose, seed: k + 1, delay: (h(12) - .5) * .08, amp: .82 + .3 * h(13), c: Math.cos(seat.ry), s: Math.sin(seat.ry), hipSit: by.hipY, knee: inst.kneeX ?? (skirt ? .082 : .115), toolLen, eyePitch: -Math.atan2(EYE.y - seat.y - by.headY, r),
-        ready: seat.standing ? 1 : 0, readyV: 0, slump: 0, slumpV: 0, sleep: 0, att: 0, look: 0, stand: 0, shiver: 0, keyA: h(14) * 6, nextStep: 0, pend: -1, pDur: 0, pArt: 0, pVel: 0, pMidi: 60, pSign: 1, t0: -9, dur: .1, art: 0, vel: .6, midi: 60, bs0: 0, bs1: 0, bow: 0, lift: 1, pizz: 0, accent: 0, slide: 0, shift: 0, pluck: -9, hand: 0, hitR: -9, hitL: -9, ptR: 0, ptL: 0, ioi: 1, fl: new Float32Array(4), fr: new Float32Array(4) });
+        ready: seat.standing ? 1 : 0, readyV: 0, slump: 0, slumpV: 0, sleep: 0, att: 0, look: 0, stand: 0, shiver: 0, keyA: h(14) * 6, nextStep: 0, pend: -1, pDur: 0, pArt: 0, pVel: 0, pMidi: 60, pSign: 1, t0: -9, dur: .1, art: 0, vel: .6, midi: 60, bs0: 0, bs1: 0, bow: 0, lift: 1, pizz: 0, accent: 0, slide: 0, shift: 0, pluck: -9, hand: 0, hitR: -9, hitL: -9, ptR: 0, ptL: 0, ioi: 1, fl: new Float32Array(4), fr: new Float32Array(4), rk: 0, r0: -9, rd: 1, ry: 0, smile: .6 + .6 * h(16), blush: h(17) });
       this.put(this.figs[k], B.seat, mI.identity()); // sandalye, sehpa, timpani: sabit
       // sabit yüz değerleri
       const o = (k * TEX_W + F0 + 4) * 4, D = this.batch.data; const brow = hair.clone().multiplyScalar(style === 4 || hair.r > .4 ? .55 : .8); D[o] = brow.r; D[o + 1] = brow.g; D[o + 2] = brow.b; D[o + 3] = fem ? 1 : 0; const ir = pick(irises, 15); D[o + 4] = ir.r; D[o + 5] = ir.g; D[o + 6] = ir.b; D[o + 7] = fem ? 1 : 0; D[o + 8] = .6 + .6 * h(16); D[o + 9] = h(17);
@@ -86,9 +90,24 @@ export class Musicians implements RenderModule {
         if (chord && f.pend >= 0) { f.pDur = Math.max(f.pDur, e.dur); continue; } if (chord) { f.dur = Math.max(f.dur, e.dur); continue; }
         f.pend = t + .04 + f.delay; f.pDur = e.dur; f.pArt = e.art; f.pVel = e.vel / 127; f.pMidi = e.midi; f.pSign = S.sign; if (f.delay <= -.03) this.fire(f, t);
       }
-    } else if (e.k === 'wind') { for (const f of this.figs) f.shiver = Math.min(1, f.shiver + .35 + .65 * Math.min(1, Math.abs(e.amount) * 4)); }
-    else if (e.k === 'phase') { for (const S of Object.values(this.secs)) { S.ptr = 0; S.last = S.lastEnd = -9; } for (const f of this.figs) { f.pend = -1; f.dur = 0; f.t0 = ctx.time - 9; f.hitR = f.hitL = -9; } }
+    } else if (e.k === 'react') this.react(e, ctx.time);
+    else if (e.k === 'wind') { for (const f of this.figs) f.shiver = Math.min(1, f.shiver + .35 + .65 * Math.min(1, Math.abs(e.amount) * 4)); }
+    else if (e.k === 'phase') { for (const S of Object.values(this.secs)) { S.ptr = 0; S.last = S.lastEnd = -9; } for (const f of this.figs) { f.pend = -1; f.dur = 0; f.t0 = ctx.time - 9; f.hitR = f.hitL = -9; f.rk = 0; } }
     else if (e.k === 'rose') for (let i = 0; i < 6; i++) this.figs[i * 9].look = 1;
+  }
+  /** a'nın b'ye bakması için baş açısı (yerel) */
+  private toward(a: Fig, x: number, z: number): number { let d = Math.atan2(x - a.seat.x, z - a.seat.z) - a.seat.ry; d = Math.atan2(Math.sin(d), Math.cos(d)); return clamp(d, -1.25, 1.25); }
+  private set(f: Fig, k: React, t0: number, d: number, ry = 0): void { if (f.rk === 2 && k !== 2 && k !== 4 && t0 < f.r0 + f.rd) return; f.rk = k; f.r0 = t0; f.rd = d; f.ry = ry; }
+  private react(e: Extract<GameEvent, { k: 'react' }>, t: number): void {
+    const F = this.figs, mine = F.filter(f => e.sections.includes(f.seat.section)), h = (f: Fig, n: number) => hash(f.seed * 3.3 + n + Math.floor(t * 2));
+    if (e.how === 'sasir') for (const f of mine) { const near = F.filter(g => g !== f && Math.hypot(g.seat.x - f.seat.x, g.seat.z - f.seat.z) < 1.7), g = near[Math.floor(h(f, 1) * near.length)]; this.set(f, 1, t + .3 * h(f, 2), 1.7 + .8 * h(f, 3), g ? this.toward(f, g.seat.x, g.seat.z) : .6); }
+    else if (e.how === 'evet') for (const f of mine) this.set(f, 4, t + .35 * h(f, 4), 1.3);
+    else if (e.how === 'bak') {
+      const T = F.filter(f => f.seat.section === e.at); if (!T.length) return; const x = T[0].seat.x, z = T[0].seat.z, own = e.sections.length === 1;
+      for (const f of mine) { if (f === T[0] || !own && f.seat.section === e.at) continue; const d = Math.hypot(f.seat.x - x, f.seat.z - z); if (h(f, 5) > (d < 2.6 ? .95 : d < 4.5 ? .6 : .3)) continue; this.set(f, 3, t + .22 + .5 * h(f, 6), 1.5 + .7 * h(f, 7), this.toward(f, x, z)); }
+    } else for (const f of e.solo ? mine.slice(0, 1) : mine) { // utan, uzat
+      if (e.how === 'uzat') { f.pend = -1; f.pDur = 1.15; f.pArt = 0; f.pVel = .7; f.pMidi = f.midi; f.pSign = -f.pSign || 1; f.ready = Math.max(f.ready, .8); this.fire(f, t); this.set(f, 2, t + 1.05, 2.2); } else this.set(f, 2, t + (e.solo ? 0 : .1 * h(f, 8)), 1.9 + .5 * h(f, 9));
+    }
   }
   private fire(f: Fig, t: number): void {
     f.pend = -1; const m = f.inst.motion; f.t0 = t; f.dur = f.pDur; f.art = f.pArt; f.vel = f.pVel; f.midi = f.pMidi; f.accent = f.pArt === 4 ? 1 : f.pVel * .45;
@@ -112,10 +131,10 @@ export class Musicians implements RenderModule {
       const sec = f.seat.section, S = this.secs[sec], zone = ZONE_OF[sec], att = clamp(ctx.attention[zone] ?? 0), level = clamp(ctx.level[sec] ?? 1), act = clamp(ctx.activity[sec] ?? 0), play = ctx.phase === 'play';
       if (f.pend >= 0 && t >= f.pend) this.fire(f, t);
       // --- durum
-      const sleepT = play && att < .3 && !dead ? ss(.5, .2, level) : ctx.phase === 'menu' && hash(f.seed * 3.1) < .16 ? .9 : 0; f.sleep += (sleepT - f.sleep) * damp(dt, sleepT > f.sleep ? 1.3 : 6);
+      const sleepT = play && att < .3 && !dead ? ss(.5, .2, level) * (f.rk && t < f.r0 + f.rd ? 0 : 1) : ctx.phase === 'menu' && hash(f.seed * 3.1) < .16 ? .9 : 0; f.sleep += (sleepT - f.sleep) * damp(dt, sleepT > f.sleep ? 1.3 : 6);
       const slumpT = dead ? 1 : ctx.phase === 'wind' ? ss(.55, .05, spring) * .9 : ss(.2, .02, spring) * .45; f.slumpV += ((slumpT - f.slump) * (dead ? 26 : 40) - f.slumpV * (dead ? 4.2 : 8)) * dt; f.slump = clamp(f.slump + f.slumpV * dt, 0, 1.12);
       f.att += (att * (1 - f.slump) - f.att) * damp(dt, 7); f.shiver *= Math.exp(-dt * 2.6); f.accent *= Math.exp(-dt * 7);
-      const tuneOn = ctx.phase === 'tune' && hash(Math.floor(t / 2.7 + f.seed * .37) + f.seed * 9) < .66; const want = dead ? 0 : play ? (act > .03 || t < S.lastEnd + 1.5 || att > .15 || S.next < 1.6 ? 1 : 0) : tuneOn ? 1 : 0; const readyT = want * (1 - .55 * f.sleep) * (1 - f.slump);
+      const tuneOn = ctx.phase === 'tune' && hash(Math.floor(t / 2.7 + f.seed * .37) + f.seed * 9) < .66; const want = dead ? 0 : play ? (act > .03 || t < S.lastEnd + 1.5 || att > .15 || S.next < 1.6 ? 1 : 0) : tuneOn ? 1 : 0; const rk = f.rk === 1 || f.rk === 2 ? ss(.05, .3, t - f.r0) * (1 - ss(f.rd - .5, f.rd, t - f.r0)) * (f.rk === 1 ? .62 : .42) : 0; const readyT = want * (1 - .55 * f.sleep) * (1 - f.slump) * (1 - rk);
       f.readyV += ((readyT - f.ready) * 60 - f.readyV * 13) * dt; f.ready = clamp(f.ready + f.readyV * dt, 0, 1.02);
       const standT = ctx.phase === 'bow' ? ss(.15, 1.25, ctx.phaseTime - .35 * hash(f.seed * 5.7)) : 0; f.stand += (standT - f.stand) * damp(dt, 14);
       f.keyA += dt * (.35 + 1.5 * spring * (.5 + ctx.energy.all)) * (dead ? 0 : 1) - f.shiver * dt * 9;
@@ -164,13 +183,15 @@ export class Musicians implements RenderModule {
 
   private solve(f: Fig, ctx: FrameCtx, jerk: number, tuneOn: boolean): void {
     const t = ctx.time, beat = ctx.beat, m = f.inst.motion, pose = f.pose, sit = !f.seat.standing, wake = 1 - f.slump, awake = wake * (1 - f.sleep), calm = ctx.reducedMotion ? .4 : 1, r = clamp(f.ready), S = this.secs[f.seat.section];
+    // --- tepki zarfı: e saniye, w ağırlık
+    const re = t - f.r0, w = f.rk && awake > .2 ? ss(0, f.rk === 2 ? .09 : .22, re) * (1 - ss(f.rd - .4, f.rd, re)) : 0; if (f.rk && re > f.rd) f.rk = 0; const tr = clamp(ctx.trouble ?? 0), R1 = f.rk === 1 ? w : 0, R2 = f.rk === 2 ? w : 0, R3 = f.rk === 3 ? w : 0, R4 = f.rk === 4 ? w : 0, jolt = R2 * (1 - ss(.1, .45, re)), duck = R2 * ss(.12, .5, re), nodYes = R4 * Math.max(0, Math.sin(re * 9)) ** 2;
     const play = ctx.phase === 'play' ? 1 : 0, live = play * r * awake; const ph = f.seed * 1.7, dir = f.sec & 1 ? 1 : -1;
     // --- beden
-    const bounce = Math.pow(.5 + .5 * Math.cos((beat - f.delay * 3) * Math.PI * 2), 4), swing = Math.sin((beat + f.delay * 2) * Math.PI) * dir; const breath = Math.sin(t * (1.5 - .6 * f.sleep) + ph); const amp = (.45 + .8 * ctx.dyn) * f.amp * calm;
+    const bounce = Math.pow(.5 + .5 * Math.cos((beat - f.delay * 3 - tr * (hash(f.sec * 3.7 + 1) * .7 + hash(f.seed) * .3)) * Math.PI * 2), 4), swing = Math.sin((beat + f.delay * 2) * Math.PI) * dir; const breath = Math.sin(t * (1.5 - .6 * f.sleep) + ph); const amp = (.45 + .8 * ctx.dyn) * f.amp * calm;
     let bowA = 0; if (ctx.phase === 'bow') { const u = ctx.phaseTime - f.delay * 3, c = u < 6.2 ? u : 6.2 + ((u - 6.2) % 7); bowA = ss(1.6, 2.35, c) - ss(3.1, 3.9, c) + .8 * (ss(8.4, 9.1, c) - ss(9.7, 10.4, c)); }
     const nod = f.sleep * (.5 + .5 * Math.sin(t * .8 + ph)), startle = f.sleep * Math.pow(Math.max(0, Math.sin(t * .8 + ph - 1.35)), 24);
-    let pitch = .03 + .012 * breath * wake + live * amp * (.022 * bounce + .05 * f.accent) - .055 * f.att + f.sleep * (.12 + .10 * nod - .10 * startle) + f.slump * pose.slump + bowA * .85 - .03 * f.stand;
-    let roll = live * amp * .042 * swing + .012 * noise(t * .4, f.seed) * awake + f.sleep * .06 * dir + f.slump * .10 * (hash(f.seed) - .5) * 2, yaw = live * amp * .05 * Math.sin(beat * Math.PI * .5 + ph * .2) + .03 * noise(t * .3, f.seed + 7) * awake;
+    let pitch = .03 + .012 * breath * wake + live * amp * (.022 * bounce + .05 * f.accent) - .055 * f.att - .07 * jolt * calm + .13 * duck + .04 * R3 + f.sleep * (.12 + .10 * nod - .10 * startle) + f.slump * pose.slump + bowA * .85 - .03 * f.stand;
+    let roll = live * amp * .042 * swing + .012 * noise(t * .4, f.seed) * awake + f.sleep * .06 * dir + f.slump * .10 * (hash(f.seed) - .5) * 2, yaw = live * amp * .05 * Math.sin(beat * Math.PI * .5 + ph * .2) + .03 * noise(t * .3, f.seed + 7) * awake + f.ry * (.16 * R3 + .10 * R1);
     const idle = (1 - play) * awake; if (jerk) { roll += jerk * .035 * noise(t * 7, f.seed + 3) * wake; pitch += jerk * .04 * noise(t * 6, f.seed + 5) * wake; }
     if (f.shiver > .01) { roll += f.shiver * .03 * Math.sin(t * 44 + ph) * calm; yaw += f.shiver * .025 * Math.sin(t * 37 + ph) * calm; pitch -= f.shiver * .05; }
     if (m.kind === 'wind') { roll += live * m.sway * swing; yaw += live * m.sway * .8 * noise(t * .5, f.seed); }
@@ -187,6 +208,9 @@ export class Musicians implements RenderModule {
     // --- baş
     const H = f.inst.head, hp = H ? H[0] * r : 0, hyw = H ? H[1] * r : 0, hr = H ? H[2] * r : 0; const lk = clamp(f.look) * awake * (1 - bowA); const chat = idle * (ctx.phase === 'wind' || ctx.phase === 'bow' ? 0 : 1) * (1 - r) * ss(.05, .3, noise(t * .22, f.seed * .5 + 3)) * (f.k & 1 ? 1 : -1); const drift = idle * noise(t * .27, f.seed + 21);
     let hPitch = mix(.14, f.eyePitch * .75 - pitch * .8, lk) + hp * (1 - .6 * lk) + live * amp * .035 * bounce + f.sleep * (.30 + .22 * nod - .5 * startle) + f.slump * .55 + bowA * .25 + .04 * drift, hYaw = hyw * (1 - .55 * lk) + chat * .75 + drift * .25 * (1 - lk) - yaw * .6 + live * .05 * noise(t * .6, f.seed + 2), hRoll = hr * (1 - .3 * lk) - roll * .7 + f.sleep * .18 * dir + f.slump * .22 * (hash(f.seed + 4) - .5) * 2 + chat * .08 + (tuneOn ? .08 * noise(t * .7, f.seed) : 0);
+    if (w > 0) { // şaşkın: başı yana eğip komşuyla şef arasında gidip gelir; utanan gömülür; bakan başını sallar; onaylayan iki kez başını eğer
+      const sw = R1 * (.5 + .5 * Math.sin(re * 4.2 - .6)); hYaw = mix(hYaw, f.ry * .8, clamp(sw + R3)); hYaw += R3 * .10 * Math.sin(re * 11) * ss(.5, .8, re) * calm; hRoll += R1 * .24 * dir * calm; hPitch = mix(hPitch, .08, .7 * R3); hPitch += duck * .34 - jolt * .22 + nodYes * .20 * calm - R1 * .04;
+    }
     if (chat) hPitch += .05 * Math.sin(t * 5 + ph) * Math.abs(chat); hPitch = clamp(hPitch, -.45, .85);
     mHd.compose(_a.set(0, .635, 0), _q.setFromEuler(_e.set(hPitch, hYaw, hRoll, 'YXZ')), _one); mHd.multiply(mB.makeTranslation(0, .128, .008)); mH.multiplyMatrices(mT, mHd); this.put(f, B.head, mH);
     // --- sırt anahtarı
@@ -224,8 +248,9 @@ export class Musicians implements RenderModule {
     this.arm(f, false, gR, true);
     if (tool && f.inst.tool) { mA.compose(gR, _q.setFromUnitVectors(XA, tdR), _one); this.put(f, B.tool, mA); }
     // --- yüz ve parmaklar
-    const D = this.batch.data, o = (f.k * TEX_W + F0) * 4; const bt = (t + f.seed * 1.37) % (2.6 + 2.4 * hash(f.seed + 8)); const blink = bt < .16 ? 1 - Math.abs(bt / .08 - 1) : 0; const gx = clamp(-(hYaw + yaw) * 1.6 * lk + (1 - lk) * (.35 * noise(t * .5, f.seed + 60) - .4 * hyw), -1, 1), gy = clamp((-(f.eyePitch) + hPitch + pitch) * 1.4 * lk - (1 - lk) * .35 * play, -1, 1);
-    D[o] = gx; D[o + 1] = gy; D[o + 2] = Math.max(blink, clamp(f.sleep * 1.4 - startle * 2), clamp(f.slump * 1.5 - .25), .06); D[o + 3] = .25 * breath * (1 - f.sleep) + 1.1 * f.att + .5 * f.accent * live + f.shiver * 1.2 - .5 * f.sleep;
+    const D = this.batch.data, o = (f.k * TEX_W + F0) * 4; const bt = (t + f.seed * 1.37) % (2.6 + 2.4 * hash(f.seed + 8)); const blink = bt < .16 ? 1 - Math.abs(bt / .08 - 1) : 0; const gx0 = clamp(-(hYaw + yaw) * 1.6 * lk + (1 - lk) * (.35 * noise(t * .5, f.seed + 60) - .4 * hyw), -1, 1), gx = mix(gx0, clamp(f.ry * 1.6, -1, 1), clamp(R3 + R1 * (.5 + .5 * Math.sin(re * 4.2)))), gy0 = clamp((-(f.eyePitch) + hPitch + pitch) * 1.4 * lk - (1 - lk) * .35 * play, -1, 1), gy = mix(gy0, .8, duck);
+    D[o] = gx; D[o + 1] = gy; D[o + 2] = Math.max(blink, clamp(f.sleep * 1.4 - startle * 2), clamp(f.slump * 1.5 - .25), .06); D[o + 3] = .25 * breath * (1 - f.sleep) + 1.1 * f.att + .5 * f.accent * live + f.shiver * 1.2 - .5 * f.sleep + 1.5 * jolt + 1.1 * R1 + .7 * duck - 1.5 * R3 - .7 * tr * live;
+    D[o + 24] = mix(f.smile, -1.3, clamp(.75 * tr * live + R3 + .8 * duck)) + R4 * 1.0; D[o + 25] = f.blush + 2.4 * R2; D[o + 27] = clamp(jolt * 1.2 + R1 * .55 * (1 - ss(.7, 1.3, re)));
     const on = t - f.t0 < f.dur ? 1 : .35; for (let i = 0; i < 4; i++) { D[o + 4 + i] = mix(.15, f.fl[i], r * on); D[o + 8 + i] = m.kind === 'wind' ? mix(.15, f.fr[i], r * on) : .2; }
     const z = ZONES[ZONE_OF[f.seat.section]].color, g = f.att * .55 * (1 - f.slump); D[o + 12] = ((z >> 16) / 255) ** 2.2 * g; D[o + 13] = (((z >> 8) & 255) / 255) ** 2.2 * g; D[o + 14] = ((z & 255) / 255) ** 2.2 * g; const blow = (m.kind === 'wind' || m.kind === 'slide') && t - f.t0 < f.dur && !tuneOn ? .45 + .55 * f.vel : 0; D[o + 15] += (blow * live + .25 * f.sleep * (.5 + .5 * breath) - D[o + 15]) * .35;
   }

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { GeoBuilder } from '../shared/geo';
 import { toyMaterial } from '../shared/stage';
 
-/** Doku düzeni (satır = figür): 0..56 kemikler (19 × 3 texel, satır-öncelikli 3×4), sonra F0 (bakışX, bakışY, kapak, kaş) F1 sol parmaklar F2 sağ parmaklar F3 (parıltı rgb, yanak) S0 (kaş rgb, kirpik) S1 (iris rgb, ruj) S2 (gülüş, allık, -, -) */
+/** Doku düzeni (satır = figür): 0..56 kemikler (19 × 3 texel, satır-öncelikli 3×4), sonra F0 (bakışX, bakışY, kapak, kaş) F1 sol parmaklar F2 sağ parmaklar F3 (parıltı rgb, yanak) S0 (kaş rgb, kirpik) S1 (iris rgb, ruj) S2 (gülüş, allık, -, açık ağız) */
 export const B = { seat: 0, pelvis: 1, thL: 2, thR: 3, shL: 4, shR: 5, torso: 6, head: 7, uaL: 8, uaR: 9, faL: 10, faR: 11, haL: 12, haR: 13, key: 14, inst: 15, tool: 16, toolL: 17, slide: 18 } as const;
 export const BONES = 19, F0 = 57, TEX_W = 64;
 /** vertex canlandırma kanalı: 1..4 sol parmak, 5..8 sağ parmak, 9 yanak */
@@ -78,6 +78,8 @@ if(vMatK.w>3.5&&vObj.z>-.01){
   float mw=.155; float mx=u.x/mw; float my=-.50+s2.x*.075*mx*mx; float lipR=mix(.020,.052*(1.-.25*exp(-mx*mx*18.)),s1.w)*sqrt(max(0.,1.-mx*mx)); vec3 lipC=mix(vec3(.36,.07,.05),vec3(.72,.07,.08),s1.w);
   if(u3.z>.2) c=mix(c,lipC,(1.-smoothstep(-aa,aa,abs(u.y-my)-lipR))*step(abs(mx),1.));
   if(u3.z>.2) c=mix(c,vec3(.10,.015,.015),s1.w*(1.-smoothstep(-aa,aa,abs(u.y-my)-.008))*step(abs(mx),.9));
+  // şaşkın ağız: yuvarlak açıklık
+  if(u3.z>.2&&s2.w>.02){float od=length((u-vec2(0.,-.51))/vec2(.055+.02*s2.w,.03+.075*s2.w))-1.; float oa=aa*12.; c=mix(c,lipC,1.-smoothstep(-oa,oa,od-.28)); c=mix(c,vec3(.05,.008,.01),1.-smoothstep(-oa,oa,od));}
   diffuseColor.rgb=c;
 }`;
 

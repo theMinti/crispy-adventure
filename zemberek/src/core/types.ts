@@ -99,6 +99,12 @@ export interface IOrchestra {
   hold(q: number): void; release(): void;
   /** hafif kakofoni: kötü vuruşta kısa süre bölümlerde zaman/perde saçılması 0..1 */
   setSlop(v: number): void;
+  /** birlik kaybı 0..1 (kalıcı): bölümler birbirinden kayar, yanlış notalar çıkar */
+  setTrouble(v: number): void;
+  /** şef hatasına tek başına ses: 'erken' yanlış yerde giriş, 'catlak' çekingen giriş, 'uzat' durmayan nota. Çalan bölümü döndürür */
+  blurt(sections: readonly SectionId[], how: 'erken' | 'catlak' | 'uzat'): SectionId | null;
+  /** yanlış nota duyulduğu anda */
+  onFlub(cb: (s: SectionId) => void): () => void;
   setVolume(v: number): void;
   /** görsel için: bölümün anlık ses enerjisi 0..1 ve son nota başlangıcı */
   activity(s: SectionId): number;
@@ -119,6 +125,8 @@ export type GameEvent =
   | { k: 'note'; section: SectionId; midi: number; vel: number; dur: number; art: Art }
   | { k: 'phase'; phase: Phase; piece: PieceId | null }
   | { k: 'mark'; name: string; index: number }
+  /** orkestranın hataya karşılığı; solo: bölümden tek kişi, at: bakılan bölüm */
+  | { k: 'react'; how: 'sasir' | 'utan' | 'bak' | 'evet' | 'uzat'; sections: readonly SectionId[]; at?: SectionId; solo?: boolean }
   | { k: 'rose' } | { k: 'wind'; amount: number };
 export interface FrameCtx {
   time: number; dt: number;
@@ -134,6 +142,7 @@ export interface FrameCtx {
   spring: number;                             // zemberek gerilimi 0..1
   dyn: number;                                // hedef gürlük 0..1
   combo: number;
+  trouble?: number;                           // orkestranın birlik kaybı 0..1
   input: InputFrame;
   camera: import('three').PerspectiveCamera;
   quality: 'low' | 'high';

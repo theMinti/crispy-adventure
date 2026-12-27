@@ -25,6 +25,19 @@ Kamerayla el takibi için sayfa `https` (ya da `localhost`) üzerinden açılmal
 
 `Esc` duraklatır. Zorluklar: Çırak, Kalfa, Usta. **Konser** puanlıdır; **Serbest kürsü**'de orkestra tempoyu doğrudan senden alır.
 
+## Orkestra hatana karşılık verir
+
+| Hata | Karşılık |
+|---|---|
+| Vuruş kaçar | bölümler birbirinden kayar, yanlış notalar çıkar, müzisyenler birbirine bakar; birkaç iyi vuruşla toparlanıp başlarıyla onaylarlar |
+| Giriş unutulur | bölüm susar, biri çatlak bir notayla girer; geç de olsa işaret verirsen hemen toparlar |
+| Yanlış bölüme işaret | o bölüm yanlış yerde girer, utanır, komşuları dönüp bakar |
+| Kesiş kaçar | biri tek başına çalmaya devam eder |
+| Yersiz kesiş | herkes bir an susar |
+| Erken/geç vuruş | tempo koluna uyar (±%10) |
+
+Mantık `src/game/reaction.ts`, ses `src/audio/orchestra.ts` (`setTrouble`, `blurt`), beden dili `src/render/musicians/index.ts`.
+
 ## Yapı
 
 - `src/core/`: ortak tipler, sahne yerleşimi, arayüz sözleşmesi
