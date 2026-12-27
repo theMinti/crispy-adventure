@@ -1,5 +1,5 @@
 export type MarketId = 'BIST' | 'US';
-export type Setup = 'breakout' | 'dip';
+export type Setup = 'breakout' | 'dip' | 'leader';
 export type Regime = 'trend' | 'chop' | 'storm';
 /** Green trades normally, yellow at half size, orange stops buying, red sells and locks. */
 export type Level = 'green' | 'yellow' | 'orange' | 'red';

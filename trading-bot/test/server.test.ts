@@ -101,5 +101,5 @@ test('Claude can only block buys, and its failure does not stop the bot', async 
   await s.tick(new Date('2026-12-25T21:30:00Z'));
   assert.match(s.books.US.blocked!, /Fed/); assert.equal(s.books.US.s.pending.length, 0);
   assert.equal(s.books.BIST.s.lastEval, '2026-12-25'); assert.equal(s.books.BIST.blocked, null);
-  assert.ok(s.books.US.s.shadow.r.dip.length > 0, 'shadow record is built from history on first run');
+  assert.equal(s.books.BIST.s.pending.length > 0 || !s.books.BIST.s.rising, true, 'the first review runs straight away');
 });

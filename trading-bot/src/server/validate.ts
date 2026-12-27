@@ -1,85 +1,55 @@
-import type { Bar, MarketId, Setup } from '../core/types.ts';
-import { MARKETS, MARKET_IDS } from '../core/markets.ts';
-import { WARMUP, evaluate } from '../core/strategy.ts';
-import { openTrade, stepTrade } from '../core/shadow.ts';
+import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
+import type { MarketId } from '../core/types.ts';
+import { PLAN, PLANS } from '../core/book.ts';
+import { MARKET_IDS } from '../core/markets.ts';
 import { expectedMaxSharpe, probabilisticSharpe } from '../core/luck.ts';
-import { synthetic } from '../core/synthetic.ts';
 import { loadHistory } from './history.ts';
+import { label, pct, run } from './study.ts';
 
 /**
- * Tests each setup on its own, before position limits, sizing or regimes.
- * The rules are fixed, so there is no training step. Folds check that results hold up across periods,
- * and trades that straddle two folds are dropped so one trade can't count twice.
+ * Every plan on two periods: 2007 to 2016, used to choose, and 2017 on, used to check the choice.
+ * Then three doubts about the chosen plan: double costs, random picks, and whether it truly beats holding.
  */
-const FOLD = 126, SETUPS: Setup[] = ['breakout', 'dip'];
-interface Outcome { r: number; r2: number; exit: number }
-interface Trade extends Outcome { i: number; day: string; sym: string }
+const PERIODS = [['2007-01-01', '2016-12-31'], ['2017-01-01', new Date().toISOString().slice(0, 10)]] as const, DRAWS = 40;
 
-const fake = process.argv.includes('--synthetic');
-const data = fake ? { BIST: synthetic('BIST', 1500), US: synthetic('US', 1500) } : await loadHistory('10y').catch(e => { console.error(e.message); process.exit(1); });
+/** Monthly return over holding the whole list, so lira inflation cancels out. */
+const lead = (curve: { d: string; equity: number; hold: number }[]) => {
+  const ends = curve.filter((p, i) => curve[i + 1]?.d.slice(0, 7) !== p.d.slice(0, 7));
+  return ends.slice(1).map((p, i) => p.equity / ends[i].equity - p.hold / ends[i].hold);
+};
+const mean = (x: number[]) => x.reduce((a, b) => a + b, 0) / x.length, sd = (x: number[]) => { const m = mean(x); return Math.sqrt(mean(x.map(v => (v - m) ** 2))); };
 
-/** What would have happened buying at the open after day i. Null if the trade is still open at the end. */
-function outcome(id: MarketId, sym: string, b: Bar[], i: number, setup: Setup, stopDist: number): Outcome | null {
-  const m = MARKETS[id], out = [1, 2].map(cost => {
-    const t = openTrade(m, sym, setup, stopDist, b[i + 1], cost);
-    for (let j = i + 1; j < b.length; j++) { const r = stepTrade(m, t, b.slice(Math.max(0, j - 299), j + 1), cost); if (r != null) return { r, j }; }
-    return null;
-  });
-  return out[0] && out[1] && { r: out[0].r, r2: out[1].r, exit: out[0].j };
-}
-
-const mean = (x: number[]) => x.reduce((a, b) => a + b, 0) / (x.length || 1);
-const corr = (a: number[], b: number[]) => { const x = mean(a), y = mean(b), s = (f: (i: number) => number) => a.reduce((t, _, i) => t + f(i), 0); return s(i => (a[i] - x) * (b[i] - y)) / Math.sqrt(s(i => (a[i] - x) ** 2) * s(i => (b[i] - y) ** 2)); };
-let seed = 1; const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-
-const rows: Record<string, Record<string, string | number>> = {}, months = new Map<string, Map<string, number>>();
-const raw: { key: string; x: number[] }[] = [];
-for (const id of MARKET_IDS) {
-  const days = [...new Set([...data[id].values()].flatMap(b => b.map(x => x.d)))].sort(), at = new Map(days.map((d, i) => [d, i]));
-  for (const setup of SETUPS) {
-    const trades: Trade[] = [], pools: number[][] = [], hits: number[] = [];
-    for (const [sym, b] of data[id]) {
-      let free = 0, n = 0; const pool: number[] = [];
-      for (let i = WARMUP - 1; i < b.length - 1; i++) {
-        const v = evaluate(b.slice(Math.max(0, i - 299), i + 1)); if (!v?.trendUp) continue;
-        const signal = v.entry?.setup === setup && i >= free, sample = i % 3 === 0; // every third uptrend day is plenty for the random pool
-        if (!signal && !sample) continue;
-        const o = outcome(id, sym, b, i, setup, 2.5 * v.atr); if (!o) continue;
-        if (sample) pool.push(o.r);
-        if (signal) { trades.push({ ...o, i, day: b[i + 1].d, sym }); free = o.exit; n++; }
-      }
-      pools.push(pool); hits.push(n);
-    }
-    // Same shares, same number of trades, same exits, random entry days.
-    const got = mean(trades.map(t => t.r)); let beat = 0; const DRAWS = 2000;
-    for (let k = 0; k < DRAWS; k++) {
-      let sum = 0, n = 0;
-      pools.forEach((p, s) => { if (p.length) for (let q = 0; q < hits[s]; q++) { sum += p[Math.floor(rand() * p.length)]; n++; } });
-      if (sum / n >= got) beat++;
-    }
-    const folds: number[][] = [];
-    for (const t of trades) {
-      const a = Math.floor((at.get(t.day)! - WARMUP) / FOLD), z = Math.floor((at.get(data[id].get(t.sym)![t.exit].d)! - WARMUP) / FOLD);
-      if (a === z) (folds[a] ??= []).push(t.r);
-    }
-    const used = folds.filter(f => f?.length >= 3), good = used.filter(f => mean(f) > 0).length / (used.length || 1);
-    const mo = new Map<string, number>(); for (const t of trades) mo.set(t.day.slice(0, 7), (mo.get(t.day.slice(0, 7)) ?? 0) + t.r);
-    const key = `${MARKETS[id].name}, ${setup}`; months.set(key, mo); raw.push({ key, x: trades.map(t => t.r) });
-    rows[key] = {
-      trades: trades.length, 'average R': got.toFixed(3), 'at 2x costs': mean(trades.map(t => t.r2)).toFixed(3),
-      'periods in profit': `${Math.round(good * 100)}% of ${used.length}`, 'random entry': mean(pools.flat()).toFixed(3), 'random did as well': `${((100 * beat) / DRAWS).toFixed(1)}%`,
-      gates: [mean(trades.map(t => t.r2)) > 0 ? '' : 'costs', good >= 0.7 ? '' : 'periods', beat / DRAWS < 0.05 ? '' : 'luck'].filter(Boolean).join(', ') || 'all passed',
-    };
+if (!isMainThread) {
+  const { data, id, from, to, seeds } = workerData, out: any = {};
+  if (seeds) out.random = await Promise.all((seeds as number[]).map(async seed => {
+    let s = seed; const rank = () => (s = (s * 48271) % 2147483647) / 2147483647;
+    return (await run(data, id, from, to, { ...PLAN, rank })).stats.ret;
+  }));
+  else {
+    const all = await Promise.all(Object.entries(PLANS).map(async ([name, plan]) => ({ name, ...(await run(data, id, from, to, plan)) })));
+    out.rows = all.map(({ name, stats: s, locks }) => ({ name, ret: s.ret, hold: s.hold, dd: s.maxDd, sharpe: s.sharpe, trades: s.trades, locks }));
+    const monthly = all.map(a => lead(a.curve)), sr = monthly.map(m => mean(m) / sd(m));
+    out.beats = probabilisticSharpe(monthly[Object.keys(PLANS).indexOf('leaders')], expectedMaxSharpe(sr.length, sd(sr)));
+    out.double = (await run(data, id, from, to, PLAN, 2)).stats.ret;
   }
+  parentPort!.postMessage(out);
+} else {
+  console.log('Downloading 20 years of prices, then testing. This takes a minute or two.');
+  const data = await loadHistory('2005-01-01').catch(e => { console.error(e.message); process.exit(1); });
+  const work = (w: object) => new Promise<any>((ok, no) => { const t = new Worker(new URL(import.meta.url), { workerData: { data, ...w }, execArgv: process.execArgv }); t.once('message', ok); t.once('error', no); });
+  const jobs = MARKET_IDS.flatMap(id => PERIODS.map(([from, to]) => ({ id, from, to })));
+  const main = await Promise.all(jobs.map(work));
+  const half = (k: number) => Array.from({ length: DRAWS / 2 }, (_, i) => 1000 * (k * DRAWS / 2 + i + 1) + 7);
+  const luck = await Promise.all(MARKET_IDS.flatMap(id => [0, 1].map(k => work({ id, from: PERIODS[1][0], to: PERIODS[1][1], seeds: half(k) }))));
+  const title: Record<string, string> = { adaptive: 'Breakouts and dips (previous bot)', breakouts: 'Breakouts only', leaders: 'Leaders (in use)', leadersNoBreaker: 'Leaders, no safety lights', leadersAlways: 'Leaders, no lights, never in cash' };
+  jobs.forEach((j, i) => {
+    console.log(`\n${label(j.id as MarketId)}, ${j.from.slice(0, 4)} to ${j.to.slice(0, 4)}. Holding the whole list: ${pct(main[i].rows[0].hold)}`);
+    console.table(Object.fromEntries(main[i].rows.map((r: any) => [title[r.name], { return: pct(r.ret), 'worst fall': `${(r.dd * 100).toFixed(0)}%`, Sharpe: r.sharpe.toFixed(2), trades: r.trades, 'times locked': r.locks }])));
+  });
+  console.log('\nThe strategy in use, 2017 on:');
+  console.table(Object.fromEntries(MARKET_IDS.map((id, i) => {
+    const m = main[i * 2 + 1], got = m.rows.find((r: any) => r.name === 'leaders').ret, rnd = [...luck[i * 2].random, ...luck[i * 2 + 1].random].sort((a, b) => a - b);
+    return [label(id), { return: pct(got), 'at double costs': pct(m.double), 'random picks, typical': pct(rnd[rnd.length >> 1]), 'random did as well': `${rnd.filter(x => x >= got).length} of ${rnd.length}`, 'chance it truly beats holding': `${Math.round(m.beats * 100)}%` }];
+  })));
+  console.log('Random picks follow the same rules but choose shares by lot instead of by strength.');
 }
-const sr = raw.map(t => { const mu = mean(t.x); return mu / Math.sqrt(mean(t.x.map(v => (v - mu) ** 2))); }), avg = mean(sr);
-const hurdle = expectedMaxSharpe(sr.length, Math.sqrt(sr.reduce((a, s) => a + (s - avg) ** 2, 0) / (sr.length - 1)));
-raw.forEach(t => { rows[t.key]['real after 4 tries'] = `${(100 * probabilisticSharpe(t.x, hurdle)).toFixed(0)}%`; });
-
-console.log(fake ? '\nINVENTED PRICES. This checks the code, not the strategy.\n' : '\nReal daily prices, 10 years. R is profit divided by the amount risked.\n');
-console.table(rows);
-for (const id of MARKET_IDS) {
-  const [a, b] = SETUPS.map(s => months.get(`${MARKETS[id].name}, ${s}`)!), k = [...new Set([...a.keys(), ...b.keys()])];
-  console.log(`${MARKETS[id].name}: the two setups' monthly results have a correlation of ${corr(k.map(x => a.get(x) ?? 0), k.map(x => b.get(x) ?? 0)).toFixed(2)} (below 0.35 is good).`);
-}
-console.log('Gates: "costs" means it loses money when costs double, "periods" that under 70% of half-years were profitable, "luck" that random entries did as well at least 5% of the time.');

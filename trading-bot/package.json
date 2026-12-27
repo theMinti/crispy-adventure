@@ -1,7 +1,7 @@
 {
   "name": "iki-yaka",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "description": "Paper-trading bot for Borsa Istanbul and US stocks, with an animated dashboard",
   "engines": {
@@ -11,7 +11,9 @@
     "demo": "vite src/web",
     "backtest": "tsx src/server/backtest.ts",
     "validate": "tsx src/server/validate.ts",
+    "universe": "tsx src/server/refresh.ts",
     "replay": "vite build src/web && tsx src/server/main.ts replay",
+    "explore": "vite build src/web && tsx src/server/main.ts explore",
     "paper": "vite build src/web && tsx src/server/main.ts paper",
     "build:single": "vite build src/web --mode single",
     "typecheck": "tsc --noEmit",
@@ -19,7 +21,12 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",
-    "@fontsource-variable/archivo": "^6.0.1"
+    "@fontsource-variable/archivo": "^6.0.1",
+    "@perspective-dev/client": "^5.13.1",
+    "@perspective-dev/server": "^5.13.1",
+    "@perspective-dev/viewer": "^5.13.1",
+    "@perspective-dev/viewer-charts": "^5.13.1",
+    "@perspective-dev/viewer-datagrid": "^5.13.1"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

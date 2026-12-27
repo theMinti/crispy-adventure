@@ -31,7 +31,14 @@ export function evaluate(all: Bar[]): View | null {
   return { trendUp, rsi2: r, atr: a, entry };
 }
 
+/** Twelve-month return, leaving out the latest month, which tends to reverse. Null if below its 200-day average or too new. */
+export function momentum(all: Bar[]): number | null {
+  const n = all.length; if (n < 253) return null;
+  return all[n - 1].c > sma(all.slice(-200).map(b => b.c), 200) ? all[n - 22].c / all[n - 253].c - 1 : null;
+}
+
 export function shouldExit(all: Bar[], p: Position): Exit | null {
+  if (p.setup === 'leader') return null; // reviewed once a month in the book
   const c = all.slice(-WINDOW).map(x => x.c), last = c[c.length - 1];
   if (p.setup === 'dip') {
     if (last > sma(c, 5)) return { reason: 'bounced back above its 5-day average' };

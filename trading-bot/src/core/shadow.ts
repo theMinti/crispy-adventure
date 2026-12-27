@@ -5,7 +5,7 @@ import { evaluate, shouldExit, trailStop } from './strategy.ts';
 /** A trade that is followed but never given money. Results are in R: profit divided by the amount risked. */
 export interface ShadowTrade extends Position { costs: number; leaving: string | null }
 export interface ShadowState { open: Record<string, ShadowTrade>; queued: { sym: string; setup: Setup; stopDist: number }[]; r: Record<Setup, number[]>; day: string }
-export const emptyShadow = (): ShadowState => ({ open: {}, queued: [], r: { breakout: [], dip: [] }, day: '' });
+export const emptyShadow = (): ShadowState => ({ open: {}, queued: [], r: { breakout: [], dip: [], leader: [] }, day: '' });
 
 export function openTrade(m: Market, sym: string, setup: Setup, stopDist: number, bar: Bar, costMult = 1): ShadowTrade {
   const price = roundTick(m, bar.o * (1 + m.slip * costMult), 'buy');
@@ -28,7 +28,7 @@ export function stepTrade(m: Market, t: ShadowTrade, h: Bar[], costMult = 1): nu
 }
 
 /** Follows every signal on every share, including the ones the account skips. */
-export function stepShadow(s: ShadowState, m: Market, day: string, hist: Map<string, Bar[]>) {
+export function stepShadow(s: ShadowState, m: Market, day: string, hist: Map<string, Bar[]>, members: ReadonlySet<string> = new Set(hist.keys())) {
   if (day <= s.day) return;
   s.day = day;
   const today = (sym: string) => { const h = hist.get(sym); return h?.length && h[h.length - 1].d === day ? h : null; };
@@ -39,7 +39,7 @@ export function stepShadow(s: ShadowState, m: Market, day: string, hist: Map<str
     const r = stepTrade(m, t, h);
     if (r != null) { delete s.open[k]; s.r[t.setup].push(r); if (s.r[t.setup].length > 400) s.r[t.setup].shift(); }
   }
-  for (const sym of hist.keys()) {
+  for (const sym of members) {
     const h = today(sym), e = h && evaluate(h)?.entry;
     if (e && !s.open[`${sym} ${e.setup}`]) s.queued.push({ sym, setup: e.setup, stopDist: e.stopDist });
   }

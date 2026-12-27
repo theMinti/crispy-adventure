@@ -3,37 +3,47 @@
 <head>
 <meta charset="utf-8">
 <title>İki Yaka</title>
-<meta name="claude:search" content="İki Yaka, a paper-trading bot dashboard for Borsa Istanbul and US stocks. Sixteen share-price lines flow across a cobalt and turquoise screen, trades burst into sparks, and each market shows its balance, holdings, stops and a comparison with buy and hold. You can pause buying, sell everything and change speed. Algorithmic trading simulator, stock bot, backtest replay.">
+<meta name="claude:search" content="İki Yaka, a paper-trading bot dashboard for Borsa Istanbul and US stocks. Thirty shares per market race up and down a live ranking, and lines show where the bot buys and sells. A cobalt band charts each account against simply holding the shares. You can pause, speed up, skip ahead, open any share, stop buying or sell everything. Stock bot, momentum strategy, trading simulator, backtest replay.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="./style.css">
 </head>
-<body>
-<header>
-  <h1>İki Yaka</h1>
-  <p id="mode" role="status"></p>
-  <div id="play" class="controls" hidden>
-    <button id="run">Pause</button>
-    <div class="speeds" role="group" aria-label="Playback speed">
-      <button data-ms="2200">Slow</button><button data-ms="1100">Normal</button><button data-ms="300">Fast</button>
-    </div>
-  </div>
-</header>
-<p id="warn" role="alert" hidden></p>
+<body data-show="BIST">
+<div class="field">
+  <canvas id="water" aria-hidden="true"></canvas>
+  <header><h1>İki Yaka</h1><p id="mode"></p></header>
+  <p id="warn" role="alert" hidden></p>
+  <div class="tabs" role="group" aria-label="Market"></div>
+  <div class="two" id="accounts"></div>
+</div>
 <main>
-  <section id="shores" aria-label="Prices">
-    <div class="shore" id="shore-BIST"></div>
-    <div class="shore" id="shore-US"></div>
+  <section aria-labelledby="race-h">
+    <div class="lead"><h2 id="race-h">The race</h2>
+    <p>At its monthly check the bot buys the ten shares that rose most over the past year. It keeps each one until it drops out of the top fifteen. Select a share for its chart.</p></div>
+    <div class="tabs" role="group" aria-label="Market"></div>
+    <div class="two" id="races"></div>
   </section>
-  <section id="hours" aria-label="Exchange hours"></section>
-  <section id="books" aria-label="Accounts">
-    <div class="book" id="book-BIST"></div>
-    <div class="book" id="book-US"></div>
+  <section aria-labelledby="log-h">
+    <div class="lead"><h2 id="log-h">What the bot did</h2>
+    <div class="seg" role="group" aria-label="Show"><button data-log="trades">Trades</button><button data-log="all">All activity</button></div></div>
+    <ol id="feed"></ol>
+    <p id="explore" hidden><a href="./explore.html">Open every trade in the trade explorer</a></p>
   </section>
-  <section id="log"><h2>What the bot did</h2><ol id="feed"></ol></section>
+  <section aria-labelledby="proof-h">
+    <div class="lead"><h2 id="proof-h">Holding still wins</h2>
+    <p>The same rules on real prices, January 2017 to December 2026, with costs. The bot fell less at its worst, and earned less than holding every share on its list.</p></div>
+    <div class="two" id="proof"></div>
+    <p class="fine">Dividends are left out. The lira lost most of its value over these years: in dollars, the Istanbul account shrank by about 60%.</p>
+  </section>
 </main>
-<footer>
-  <p>Paper money only. Nothing here can place a real order, and none of it is investment advice.</p>
-</footer>
+<footer><p>Paper money only. Nothing here can place a real-money order, and none of it is investment advice.</p></footer>
+<div id="dock" hidden>
+  <button id="run" class="play"></button>
+  <div class="when"><b id="date"></b><div class="track"><i id="bar"></i></div></div>
+  <div class="seg" role="group" aria-label="Speed"><button data-ms="2200">Slow</button><button data-ms="1100">Normal</button><button data-ms="300">Fast</button></div>
+  <button data-act="skip">Skip 3 months</button><button data-act="restart">Start again</button>
+</div>
+<dialog id="share" aria-labelledby="share-h"></dialog>
+<dialog id="sure" aria-labelledby="sure-h"></dialog>
 <canvas id="sparks" aria-hidden="true"></canvas>
 <script type="module" src="./main.ts"></script>
 </body>

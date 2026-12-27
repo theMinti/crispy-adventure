@@ -1,8 +1,9 @@
-import { MARKETS, MARKET_IDS, inSession, localClock } from '../core/markets.ts';
 import type { MarketId, BotEvent } from '../core/types.ts';
 import type { MarketView } from '../core/snapshot.ts';
-import { REGIME_NAME } from '../core/regime.ts';
-import { css, day, esc, money, move, pct } from './format.ts';
+import { nameOf } from '../core/universe.ts';
+import { day, esc, money, move } from './format.ts';
+
+export const CITY: Record<MarketId, string> = { BIST: 'Istanbul', US: 'New York' };
 
 /** Rolling digits. Only the columns that changed move. */
 export function odometer(el: HTMLElement, text: string) {
@@ -15,76 +16,44 @@ export function odometer(el: HTMLElement, text: string) {
   [...text].forEach((ch, i) => { const r = el.children[i].querySelector('i'); if (r) r.style.transform = `translateY(${-ch * 10}%)`; });
 }
 
-export function drawCurve(c: HTMLCanvasElement, v: MarketView) {
-  const d = Math.min(devicePixelRatio, 2), w = c.clientWidth, h = c.clientHeight, g = c.getContext('2d')!;
-  c.width = w * d; c.height = h * d; g.setTransform(d, 0, 0, d, 0, 0);
-  const p = v.curve;
-  if (p.length < 2) { g.font = '16px "Archivo Variable", sans-serif'; g.fillStyle = css('--mist'); g.fillText('The comparison starts after two sessions.', 0, h / 2); return; }
-  const all = [v.start, ...p.flatMap(x => [x.equity, x.hold])], lo = Math.min(...all), hi = Math.max(...all), pad = 64;
-  const X = (i: number) => (i / (p.length - 1)) * (w - pad), Y = (x: number) => 12 + (1 - (x - lo) / (hi - lo || 1)) * (h - 36);
-  g.font = '13px "Archivo Variable", sans-serif'; g.fillStyle = css('--mist'); g.strokeStyle = css('--line'); g.lineWidth = 1;
-  g.beginPath(); g.moveTo(0, Y(v.start)); g.lineTo(w - pad, Y(v.start)); g.stroke();
-  g.fillText(day(p[0].d, true), 0, h - 4); g.textAlign = 'right'; g.fillText(day(p[p.length - 1].d, true), w - pad, h - 4); g.textAlign = 'left';
-  const line = (k: 'equity' | 'hold', color: string, dash: number[]) => {
-    g.beginPath(); p.forEach((x, i) => (i ? g.lineTo(X(i), Y(x[k])) : g.moveTo(X(i), Y(x[k])))); g.setLineDash(dash); g.strokeStyle = color; g.lineWidth = 2; g.lineJoin = 'round'; g.stroke(); g.setLineDash([]);
-  };
-  line('hold', css('--mist'), [5, 4]); line('equity', css(`--${v.id}`), []);
-  const e = p[p.length - 1]; let ye = Y(e.equity) + 4, yh = Y(e.hold) + 4;
-  if (Math.abs(ye - yh) < 16) { const m = (ye + yh) / 2, s = ye <= yh ? -8 : 8; ye = m + s; yh = m - s; }
-  g.fillText(pct(e.hold / v.start - 1), w - pad + 8, yh); g.fillStyle = css('--slip'); g.font = '700 13px "Archivo Variable", sans-serif'; g.fillText(pct(e.equity / v.start - 1), w - pad + 8, ye);
+const LIGHT = { green: 'Safety light green', yellow: 'Safety light yellow, buying at half size', orange: 'Safety light orange, no buying today', red: 'Safety light red. The bot sold everything and locked' };
+export function stateHtml(v: MarketView) {
+  const next = v.day ? new Date(Date.UTC(+v.day.slice(0, 4), +v.day.slice(5, 7), 1)).toLocaleDateString('en-GB', { month: 'long', timeZone: 'UTC' }) : '';
+  const buys = v.pending.filter(o => o.side === 'buy').length, sells = v.pending.length - buys;
+  const say = [`${LIGHT[v.level]}.`, v.open === false ? 'The exchange is closed.' : v.open ? 'The exchange is open.' : '',
+    v.locked ? 'It stays locked until you press Resume buying.' : v.blocked ? `Not buying: ${esc(v.blocked)}.` : '',
+    v.pending.length ? `At the next open: ${[buys && `${buys} to buy`, sells && `${sells} to sell`].filter(Boolean).join(', ')}.` : '',
+    !v.rising ? 'The market as a whole is below its 200-day average, so the bot moves to cash at its monthly check.' : '', next && `Next check at the start of ${next}.`];
+  return `<i class="lamp ${v.level}"></i><span>${say.filter(Boolean).join(' ')}</span>`;
 }
+export const factsHtml = (v: MarketView) => { const s = v.stats; return `<div><dt>Holding</dt><dd>${v.positions.length} of ${v.slots}</dd></div><div><dt>Cash</dt><dd>${money(v.id, v.cash)}</dd></div>
+  <div><dt>Worst fall</dt><dd>${(s.maxDd * 100).toFixed(1)}%</dd></div><div><dt>Trades won</dt><dd>${s.trades ? `${Math.round(s.winRate * s.trades)} of ${s.trades}` : 'None yet'}</dd></div>`; };
 
-const LIGHT = { green: 'Safety light green', yellow: 'Safety light yellow, buying at half size', orange: 'Safety light orange, no buying today', red: 'Safety light red, locked' };
-export const moodHtml = (v: MarketView) => `<i class="lamp ${v.level}"></i><span>${LIGHT[v.level]}. Market in ${v.regime === 'trend' ? 'a steady trend' : v.regime === 'chop' ? REGIME_NAME.chop : 'a storm'}.</span>`;
-
-export function bookHtml(v: MarketView) {
-  const s = v.stats, name = MARKETS[v.id].name, few = s.trades < 1;
-  const rows = v.positions.map(p => {
-    const lo = Math.min(p.stop, p.last), hi = Math.max(p.entry, p.last) + (p.entry - p.stop > 0 ? (p.entry - p.stop) * .4 : p.entry * .02);
-    const at = (x: number) => Math.max(0, Math.min(100, ((x - lo) / (hi - lo || 1)) * 100)), a = at(p.entry), b = at(p.last), gain = p.last / p.entry - 1;
-    return `<li><span class="n">${esc(p.sym)}<small>${p.qty.toLocaleString('en-US')} sh</small></span>
-      <span class="gauge" role="img" aria-label="Now ${money(v.id, p.last, 2)}, bought at ${money(v.id, p.entry, 2)}, stop at ${money(v.id, p.stop, 2)}" title="Stop ${money(v.id, p.stop, 2)}, bought ${money(v.id, p.entry, 2)}">
-        <s style="left:${at(p.stop)}%"></s><u class="${b < a ? 'neg' : ''}" style="left:${Math.min(a, b)}%;width:${Math.abs(b - a)}%"></u><em style="left:${b}%"></em></span>
-      <span class="r">${move(gain)}<small>${money(v.id, p.last, 2)}</small></span></li>`;
+export function feedHtml(events: BotEvent[], trades: boolean) {
+  const list = events.filter(e => !trades || e.kind === 'buy' || e.kind === 'sell').slice(-14).reverse();
+  if (!list.length) return `<li class="none"><span>${trades ? 'No trades yet. The bot buys at its monthly check.' : 'Nothing yet.'}</span></li>`;
+  return list.map(e => {
+    const verb = e.kind === 'buy' ? 'Bought' : e.kind === 'sell' ? 'Sold' : '', why = verb && e.sym ? e.text.slice(e.sym.length + 1) : e.text;
+    return `<li style="--c:var(--${e.market})"><time>${e.day ? day(e.day, true) : ''}</time><span class="mk">${CITY[e.market]}</span>
+      <span class="tx">${verb ? `${verb} ${e.qty?.toLocaleString('en-US')} <b>${esc(nameOf(e.market, e.sym!))}</b> at ${money(e.market, e.price!, 2)}. It ${esc(why)}.${e.trade ? ` <small>${esc(e.trade.verdict[0].toUpperCase() + e.trade.verdict.slice(1))}.</small>` : ''}` : esc(why)}</span>
+      <span class="pl">${e.pnl != null ? `<span class="${e.pnl < 0 ? 'down' : ''}">${e.pnl < 0 ? '▼' : '▲'} ${money(e.market, e.pnl)}</span>` : ''}</span></li>`;
   }).join('');
-  const queued = v.pending.map(o => `${o.side === 'buy' ? 'Buy' : 'Sell'} ${esc(o.sym)}`).join(', ');
-  return `<dl class="facts"><div><dt>Trades closed</dt><dd>${s.trades}</dd></div><div><dt>Won</dt><dd>${few ? 'None yet' : `${Math.round(s.winRate * 100)}%`}</dd></div>
-    <div><dt>Worst fall</dt><dd>${(s.maxDd * 100).toFixed(1)}%</dd></div><div><dt>Cash</dt><dd>${money(v.id, v.cash)}</dd></div></dl>
-    <h3>How much each strategy may trade</h3>
-    <ul class="setups" style="--c:var(--${v.id})">${v.setups.map(x => `<li><span class="n">${x.setup === 'dip' ? 'Dips' : 'Breakouts'}</span>
-      <span class="bar"><u style="width:${Math.min(100, x.size * 100)}%"></u></span><span class="r">${x.why ? 'Off' : `${Math.round(x.size * 100)}% size`}</span>
-      <small>${x.why ? `${esc(x.why[0].toUpperCase() + x.why.slice(1))}.` : x.tested < 40 ? `Half size at most until 40 test trades. ${x.tested} so far.` : `${x.tested} test trades, averaging ${x.meanR < 0 ? '−' : '+'}${Math.abs(x.meanR).toFixed(2)} of the amount risked.`}</small></li>`).join('')}</ul>
-    <h3>Holding ${v.positions.length} of 5</h3>
-    <ul class="pos" style="--c:var(--${v.id})">${rows}${'<li class="empty">Free slot</li>'.repeat(Math.max(0, 5 - v.positions.length))}</ul>
-    <p class="note">${v.positions.length ? 'The tick marks the stop price, the dot the price now. ' : 'Waiting for a breakout or a sharp dip inside an uptrend. '}${queued ? `Next open: ${queued}.` : 'Nothing queued for the next open.'} ${esc(v.broker)}.</p>
-    <div class="actions"><button data-act="${v.blocked ? 'resumeBuys' : 'pauseBuys'}" data-m="${v.id}">${v.blocked ? 'Resume buying' : 'Pause buying'}</button>
-    <button data-act="sellAll" data-m="${v.id}" aria-label="Sell everything in ${name}">Sell everything</button></div>`;
 }
 
-/** Real opening hours today on a 24-hour Istanbul clock, whatever mode the bot is in. */
-export function drawHours(el: HTMLElement) {
-  const now = new Date(), ist = localClock('Europe/Istanbul', now), ny = localClock('America/New_York', now);
-  let shift = ist.minutes - ny.minutes; if (shift < 0) shift += 1440;
-  const at = (m: number) => (m / 1440) * 100;
-  const text = MARKET_IDS.map(id => {
-    const m = MARKETS[id], c = localClock(m.tz, now), t = `${String(Math.floor(c.minutes / 60)).padStart(2, '0')}:${String(c.minutes % 60).padStart(2, '0')}`;
-    return `${m.name} ${t}, ${inSession(m, now) ? 'in trading hours' : c.weekday % 6 === 0 ? 'closed for the weekend' : 'closed'}`;
-  }).join('. ');
-  el.innerHTML = `<div class="band" role="img" aria-label="${text}">${MARKET_IDS.map((id, i) => {
-    const m = MARKETS[id], off = id === 'US' ? shift : 0, rest = localClock(m.tz, now).weekday % 6 === 0;
-    return `<div class="s" style="top:${i * 22}px;left:${at(m.open + off)}%;width:${at(m.close - m.open)}%;${rest ? `background:color-mix(in srgb, var(--${id}) 30%, var(--deep));color:var(--slip)` : `background:var(--${id})`}">${m.name}</div>`;
-  }).join('')}<div class="now" style="left:${at(ist.minutes)}%"></div></div>
-  <div class="ticks">${[0, 6, 12, 18, 24].map(x => `<span style="left:${at(x * 60)}%">${String(x).padStart(2, '0')}:00</span>`).join('')}</div>
-  <p class="note">${text}. The scale is Istanbul time, and public holidays are not marked.</p>`;
-}
+/** From `npm run backtest` on 27 December 2026. Return and worst fall, in percent. */
+const PROOF: Record<MarketId, [string, number, number][]> = {
+  BIST: [['The bot', 488, 26], ['Holding the list', 1433, 35], ['BIST 100', 1324, 32]],
+  US: [['The bot', 268, 24], ['Holding the list', 318, 32], ['S&P 500 fund', 229, 34]],
+};
+export const proofHtml = (id: MarketId) => { const top = Math.max(...PROOF[id].map(x => x[1])); return `<div class="proof" style="--c:var(--${id})"><h3>${CITY[id]}</h3><dl class="bars">${PROOF[id].map(([n, r, f], i) =>
+  `<dt>${esc(n)}</dt><dd><i class="${i ? '' : 'me'}" style="width:${(r / top) * 48}%"></i><span><b>+${r.toLocaleString('en-US')}%</b> <small>fell ${f}% at worst</small></span></dd>`).join('')}</dl></div>`; };
 
-export function feedHtml(events: BotEvent[]) {
-  if (!events.length) return '<li><span></span>No activity yet. Trades and skipped trades will appear here.</li>';
-  return events.slice(-16).reverse().map(e => {
-    const verb = e.kind === 'buy' ? 'Bought' : e.kind === 'sell' ? 'Sold' : '';
-    const why = verb && e.sym ? e.text.slice(e.sym.length + 1) : e.text;
-    return `<li class="${e.kind}" style="--c:var(--${e.market})"><time>${e.day ? day(e.day) : ''}</time>
-      <span>${verb ? `${verb} ${e.qty?.toLocaleString('en-US')} <b>${esc(e.sym!)}</b> at ${money(e.market, e.price!, 2)}. It ${esc(why)}.${e.trade ? ` <small>Post-mortem: ${esc(e.trade.verdict)}.</small>` : ''}` : `${e.sym ? '' : `<b>${MARKETS[e.market].name}</b> `}${esc(why)}`}</span>
-      <span>${e.pnl != null ? `<span class="${e.pnl < 0 ? 'down' : ''}">${e.pnl < 0 ? '▼' : '▲'} ${money(e.market, e.pnl)}</span>` : ''}</span></li>`;
-  }).join('');
+export function shareHtml(v: MarketView, sym: string) {
+  const r = v.rows.find(x => x.sym === sym), p = v.positions.find(x => x.sym === sym); if (!r) return null;
+  const rank = r.strength == null ? 0 : v.rows.indexOf(r) + 1;
+  const facts: [string, string][] = [['Price', money(v.id, r.last, 2)], ['Today', move(r.chg)], ['Past year', r.strength == null ? 'Below its 200-day average' : move(r.strength, 0)]];
+  if (p) facts.push(['Bought at', money(v.id, p.entry, 2)], ['Result so far', move(p.last / p.entry - 1)], ['Worth', money(v.id, p.qty * p.last)], ['Bought on', day(p.opened, true)], ['Sells if it hits', money(v.id, p.stop, 2)]);
+  const say = r.queued ? `The bot will ${r.queued} it at the next open.` : p ? (rank && rank <= v.keep ? `The bot holds it. It is sold if it drops below place ${v.keep}.` : 'The bot holds it, but it has dropped too far and is due to be sold at the next monthly check.')
+    : !rank || rank > v.slots || r.strength! <= 0 ? 'The bot does not hold it.' : v.rising ? 'The bot does not hold it. It is in the top ten now, so it can be bought at the next monthly check.' : 'The bot does not hold it, and is not buying while the market as a whole is falling.';
+  return { title: `${esc(r.name)}${rank ? `, place ${rank}` : ''}`, say, facts: facts.map(([k, x]) => `<div><dt>${k}</dt><dd>${x}</dd></div>`).join(''), row: r, stop: p?.stop };
 }
