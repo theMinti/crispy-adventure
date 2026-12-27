@@ -31,10 +31,10 @@
 
 /* Ad */
 .zemberek-ui .ad { width: max-content; }
-.zemberek-ui .ad h1 { font-size: var(--ad, clamp(52px, 9.2vw, 148px)); line-height: .86; letter-spacing: -.012em; color: var(--fildisi); filter: drop-shadow(0 .035em 0 #0b2b30) drop-shadow(0 .1em .18em rgba(3, 18, 21, .6)); }
-.zemberek-ui .ad-alt { position: relative; height: calc(var(--ad, clamp(52px, 9.2vw, 148px)) * .5); margin-top: calc(var(--ad, clamp(52px, 9.2vw, 148px)) * .1); filter: drop-shadow(0 3px 5px rgba(3, 18, 21, .6)); }
-.zemberek-ui .ad-alt i { position: absolute; left: .1em; top: 0; right: calc(var(--ad, clamp(52px, 9.2vw, 148px)) * .57); height: max(3px, calc(var(--ad, clamp(52px, 9.2vw, 148px)) * .046)); background: var(--pirinc); border-radius: 3px 0 0 3px; }
-.zemberek-ui .ad-yay { position: absolute; right: 0; top: calc(var(--ad, clamp(52px, 9.2vw, 148px)) * -.103); width: calc(var(--ad, clamp(52px, 9.2vw, 148px)) * 1.09); height: calc(var(--ad, clamp(52px, 9.2vw, 148px)) * 1.09); }
+.zemberek-ui .ad h1 { font-size: var(--ad, clamp(52px, 7.5vw, 124px)); line-height: .86; letter-spacing: -.012em; color: var(--fildisi); filter: drop-shadow(0 .035em 0 #0b2b30) drop-shadow(0 .1em .18em rgba(3, 18, 21, .6)); }
+.zemberek-ui .ad-alt { position: relative; height: calc(var(--ad, clamp(52px, 7.5vw, 124px)) * .5); margin-top: calc(var(--ad, clamp(52px, 7.5vw, 124px)) * .1); filter: drop-shadow(0 3px 5px rgba(3, 18, 21, .6)); }
+.zemberek-ui .ad-alt i { position: absolute; left: .1em; top: 0; right: calc(var(--ad, clamp(52px, 7.5vw, 124px)) * .57); height: max(3px, calc(var(--ad, clamp(52px, 7.5vw, 124px)) * .046)); background: var(--pirinc); border-radius: 3px 0 0 3px; }
+.zemberek-ui .ad-yay { position: absolute; right: 0; top: calc(var(--ad, clamp(52px, 7.5vw, 124px)) * -.103); width: calc(var(--ad, clamp(52px, 7.5vw, 124px)) * 1.09); height: calc(var(--ad, clamp(52px, 7.5vw, 124px)) * 1.09); }
 .zemberek-ui .sarmal { fill: none; stroke: var(--pirinc); stroke-width: 4.4; stroke-linejoin: round; stroke-linecap: round; }
 .zemberek-ui .anahtar { fill: var(--fildisi); transform-box: view-box; transform-origin: 0 0; }
 
@@ -57,7 +57,7 @@
 .zemberek-ui .baslik { display: flex; flex-direction: column; justify-content: space-between; }
 .zemberek-ui .baslik::before { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, rgba(7, 34, 39, .72), rgba(7, 34, 39, .3) 34%, transparent 56%); }
 .zemberek-ui .baslik > * { position: relative; }
-.zemberek-ui .alt-satir { font-size: clamp(19px, 2vw, 27px); font-weight: 500; margin-top: calc(clamp(52px, 9.2vw, 148px) * -.3); text-shadow: 0 1px 8px var(--derin); }
+.zemberek-ui .alt-satir { font-size: clamp(19px, 2vw, 27px); font-weight: 500; margin-top: calc(clamp(52px, 7.5vw, 124px) * -.3); text-shadow: 0 1px 8px var(--derin); }
 .zemberek-ui .baslik nav { pointer-events: auto; width: max-content; }
 
 /* Program: karton rulosu */
