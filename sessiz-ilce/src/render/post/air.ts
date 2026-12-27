@@ -41,5 +41,5 @@ void main(){
 /** 3×3 derinliğe duyarlı yumuşatma: yürüyüşteki titreme desenini siler, bina kenarından taşırmaz. (Bu proje için yazıldı.) */
 export const AIR_BLUR_FRAG = /* glsl */`
 varying vec2 vUv; uniform sampler2D tAir, tDepth; uniform vec2 uTexel, uNF;
-float z(vec2 u){ float d = texture2D(tDepth, u).r; return uNF.x * uNF.y / (uNF.y - d * (uNF.y - uNF.x)); }
+float z(vec2 u){ return mix(uNF.x, uNF.y, texture2D(tDepth, u).r); }
 void main(){ float c = z(vUv); vec4 s = vec4(0.); float w = 0.; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 u = vUv + vec2(float(x), float(y)) * uTexel * 1.35; float k = exp(-abs(z(u) - c) * 1.2) + 1e-4; s += texture2D(tAir, u) * k; w += k; } gl_FragColor = s / w; }`;

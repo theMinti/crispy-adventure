@@ -74,7 +74,7 @@ export class Foliage implements RenderModule {
     const sim = this.sim = ctx.sim, w = sim.world; if (w.trees.length !== this.treeN) this.index();
     if (sim.rev.trees !== this.rev) { this.rev = sim.rev.trees; for (let i = 0; i < w.trees.length; i++) { const f = w.trees[i].felled; if (f !== undefined && this.state[i] === 0) { if (ctx.time - f < FALL) this.fell(i, this.lastYaw.get(i) ?? Math.atan2(w.trees[i].z - ctx.plz, w.trees[i].x - ctx.plx), f); else { this.state[i] = 2; this.dirty = true; } } else if (f === undefined && this.state[i] === 2) { this.state[i] = 0; this.dirty = true; } } }
     const month = sim.time.month * 4 + (sim.time.date >> 3); if (month !== this.month) { this.month = month; this.dirty = true; }
-    const lod = this.q === 'low' || ctx.camera.position.distanceTo(ctx.focus) > (this.q === 'medium' ? 46 : 62) ? 1 : 0; if (lod !== this.lodNow) { this.lodNow = lod; for (const b of this.all()) b.lod(lod); }
+    const lod = this.q === 'low' || ctx.dist > (this.q === 'medium' ? 46 : 62) ? 1 : 0; if (lod !== this.lodNow) { this.lodNow = lod; for (const b of this.all()) b.lod(lod); }
     if (this.dirty || Math.hypot(ctx.focus.x - this.fx, ctx.focus.z - this.fz) > 4 || Math.abs(ctx.viewRadius - this.fr) > 3 || this.P.copy(ctx.camera.position).sub(ctx.focus).distanceToSquared(this.cam) > 6) this.fill(ctx);
     let sig = sim.crops.length; for (const c of sim.crops) sig = (sig * 31 + c.x * 7 + c.z * 13 + Math.round(c.grow * 100) + Math.round(c.water * 40) * 3 + Math.round(c.health * 20) * 5 + c.kind.length) % 1e9; if (sig !== this.cropSig) { this.cropSig = sig; this.fillCrops(); }
     this.animate(ctx); this.burst.update(); this.drift.uFocus.value.set(ctx.focus.x, ctx.focus.z, Math.min(70, ctx.viewRadius * 2), 0);

@@ -9,7 +9,7 @@ export class Game implements GameApi {
   get lang(): 0 | 1 { return this.settings.lang; }
   constructor(private canvas: HTMLCanvasElement, private ui: HTMLElement, private boot: HTMLElement) {
     let s: Partial<Settings> = {}; try { s = JSON.parse(store.get(SET) ?? '{}'); } catch { /* bozuk ayar */ } this.settings = { ...DEF, quality: touch.on ? 'medium' : DEF.quality, lang: navigator.language?.startsWith('tr') ? 0 : /^tr/.test(document.documentElement.lang) ? 0 : 1, ...s }; this.view = new View(canvas); this.sim = this.menuSim();
-    this.panels = new Panels(ui, this); this.hud = new Hud(ui, this); this.bench = new Bench(ui, this); this.bench.onClose = () => { if (this.inGame && !this.sim.player.dead) this.hud.setVisible(true); }; this.menus = new Menus(ui, this); this.hud.setVisible(false); this.panels.onBench = uid => this.openBench(uid); this.menus.onUi = k => this.audio.onEvent({ t: 'ui', k }); this.touch = new Touch(canvas, ui, this.host()); onTouch(() => { this.lmb = this.rmb = false; dispatchEvent(new Event('resize')); }); this.applySettings(); this.bind(canvas);
+    this.panels = new Panels(ui, this); this.hud = new Hud(ui, this); this.bench = new Bench(ui, this); this.bench.onClose = () => { if (this.inGame && !this.sim.player.dead) this.hud.setVisible(true); }; this.menus = new Menus(ui, this); this.hud.setVisible(false); this.panels.onBench = uid => this.openBench(uid); this.hud.onPanel = k => k === 'bench' ? this.openBench() : this.panels.toggle(k as Parameters<Panels['toggle']>[0]); this.menus.onUi = k => this.audio.onEvent({ t: 'ui', k }); this.touch = new Touch(canvas, ui, this.host()); onTouch(() => { this.lmb = this.rmb = false; dispatchEvent(new Event('resize')); }); this.applySettings(); this.bind(canvas);
   }
   /** Dokunmatik katmanın gördüğü oyun */
   private host(): TouchHost {
@@ -36,7 +36,7 @@ export class Game implements GameApi {
   quit(): void { this.save(); this.menus.show('load'); setTimeout(() => void this.enter(this.menuSim(), false).then(() => this.menus.show('main')), 40); }
   setPaused(p: boolean): void { if (!this.inGame) return; this.paused = p; }
   setSettings(s: Partial<Settings>): void { const q = this.settings.quality; Object.assign(this.settings, s); store.set(SET, JSON.stringify(this.settings)); this.applySettings(q !== this.settings.quality); }
-  private applySettings(q = true): void { const S = this.settings; if (q) this.view.setQuality(S.quality); this.view.shakeK = S.shake; this.view.grain(S.grain); this.view.gore = S.gore; document.documentElement.lang = S.lang ? 'en' : 'tr'; }
+  private applySettings(q = true): void { const S = this.settings; if (q) this.view.setQuality(S.quality); this.view.setPixel(S.pixel ?? 1); this.view.shakeK = S.shake; this.view.grain(S.grain); this.view.gore = S.gore; document.documentElement.lang = S.lang ? 'en' : 'tr'; }
   setBuildGhost(id: string | null): void { this.ghost.set(id, this.view.scene); document.documentElement.classList.toggle('placing', !!this.ghost.id); if (id && touch.on) { this.mx = innerWidth / 2 + 40; this.my = innerHeight * .42; } }
   private openBench(uid?: number): void { if (this.sim.player.dead) return; this.panels.close(); this.setBuildGhost(null); this.bench.open(uid); this.hud.setVisible(false); }
   // ---- girdi ---- (düğmeler mousedown/up ile: pointerdown, başka düğme basılıyken yeniden gelmez; nişan + ateş çalışmaz)

@@ -16,7 +16,7 @@ export class Weather implements RenderModule {
     const t = ctx.time, g = Math.sin(t * .37) * .5 + Math.sin(t * .83 + 1.3) * .3 + Math.sin(t * 1.9 + 4.) * .2; this.gust = 1 + g * (.10 + .22 * s.wind); const l = Math.hypot(s.dx, s.dz) || 1; env.uWind.value.set(s.dx / l, s.dz / l, c(s.wind * this.gust));   // esinti
     env.uWet.value = Math.max(s.wet, s.rain * .35); env.uRain.value = s.rain; env.uSnow.value = s.cover;
     // parçalı bulutta gölge belirgin; tam kapalıda düz ışık (gölge deseni silinir)
-    const cl = s.cloud; env.uCloud.value.set(.012, .014, .22 + .56 * cl, .40 * smooth(.04, .3, cl) * (1 - .8 * smooth(.62, .95, cl)));
+    const cl = s.cloud; env.uCloud.value.set(.012, .014, .22 + .56 * cl, .14 * smooth(.04, .3, cl) * (1 - .8 * smooth(.62, .95, cl)));
     const n = c(env.uNight.value), sky = env.uSkyColor.value, sun = env.uSunColor.value, b = 1 - .80 * n; env.uHazeColor.value.setRGB((sky.r * .72 + sun.r * .20) * b, (sky.g * .74 + sun.g * .20) * b, (sky.b * .76 + sun.b * .20) * b);
     env.uHaze.value.set(.0004 + .0075 * s.fog + .0035 * s.rain + .0060 * s.snow, .10);
     this.field?.update(ctx, s.rain, s.snow);

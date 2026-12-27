@@ -1,6 +1,6 @@
 // Yağış alanı: yağmur çizgisi, zeminde sıçrama, kar tanesi — hepsi vertex shader'da, odağın çevresine sarılan kutuda. Tür başına tek çizim çağrısı.
 import * as THREE from 'three';
-import { env, type FrameCtx, type Quality } from '../shared/env';
+import { HALF_K, env, type FrameCtx, type Quality } from '../shared/env';
 import { Rng } from '../../core/rng';
 
 // Kaynak: @earthkit/weather 0.1.0-beta.6 'precipitationDrops' https://github.com/Romainlg29/earthkit — Romain Le Gall, MIT.
@@ -17,7 +17,7 @@ float vis(vec2 xz){ vec2 u = (xz - uVisRect.xy) / uVisRect.z; vec2 e = step(vec2
 float uneven(vec2 p){ return 1. + uUneven * .5 * (sin(dot(p, vec2(.31, -.42)) + uTk * .9) + sin(dot(p, vec2(-.64, .18)) + uTk * .6)); }
 void main(){
   vec2 q = position.xy; vQ = q * 2.; float sz = mix(.35, 1., aSeed.w * aSeed.w); vS = sz; vA = 1.; vec3 p, wp;
-  vec3 b = uBox, ctr = vec3(uFocus.x, uBox.y * .5 - .2, uFocus.z); if (aNear > .5) { b = vec3(9., 9., 9.); ctr = uCamP + uFwd * 9.; }
+  vec3 b = uBox, ctr = vec3(uFocus.x, uBox.y * .5 - .2, uFocus.z); if (aNear > .5) { b = vec3(9., 9., 9.); ctr = uFocus + vec3(0., 3., 0.) - uFwd * 60.; }
   vec3 R = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), U = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
 #if KIND == 0   /* yağmur çizgisi */
   float fall = .7 + .3 * sz; vec3 dir = normalize(vec3(uSlant.x, -1., uSlant.y) + vec3(aSeed.y - .5, 0., aSeed.z - .5) * .14);
@@ -67,7 +67,7 @@ export class PrecipField {
   }
   setQuality(q: Quality): void {
     this.clear(); this.max = [...MAX[q]]; for (const k of [0, 1, 2]) {
-      const near = q === 'low' ? 0 : NEAR[k], n = this.max[k] + near, g = new THREE.InstancedBufferGeometry(), s = new Float32Array(n * 4), nr = new Float32Array(n), r = new Rng(77 + k); g.setAttribute('position', new THREE.Float32BufferAttribute([-.5, -.5, 0, .5, -.5, 0, .5, .5, 0, -.5, .5, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
+      const near = 0 * NEAR[k] /* paralel izdüşümde merceğe yakın damla olmaz */, n = this.max[k] + near, g = new THREE.InstancedBufferGeometry(), s = new Float32Array(n * 4), nr = new Float32Array(n), r = new Rng(77 + k); g.setAttribute('position', new THREE.Float32BufferAttribute([-.5, -.5, 0, .5, -.5, 0, .5, .5, 0, -.5, .5, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
       for (let i = 0; i < n; i++) { for (let c = 0; c < 4; c++) s[i * 4 + c] = r.f(); nr[i] = near && i % Math.floor(n / near) === 0 ? 1 : 0; }   // yakın taneler araya serpilir: yağış azalınca oranları korunur
       g.setAttribute('aSeed', new THREE.InstancedBufferAttribute(s, 4)); g.setAttribute('aNear', new THREE.InstancedBufferAttribute(nr, 1)); g.instanceCount = 0; this.max[k] = n;
       const m = new THREE.ShaderMaterial({ uniforms: { ...this.u, uMove: { value: k === 2 ? this.snowMove : this.move }, uSlant: { value: new THREE.Vector2() }, uOp: { value: 1 } }, defines: { KIND: k }, vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
@@ -77,10 +77,10 @@ export class PrecipField {
   private setMask(bld: number, ids: Uint16Array): void { if (bld === this.maskBld) return; this.maskBld = bld; const d = this.mask.image.data as Uint8Array; d.fill(0); if (bld > 0) for (let i = 0; i < d.length; i++) if (ids[i] === bld) d[i] = 255; this.mask.needsUpdate = true; }
   update(ctx: FrameCtx, rain: number, snow: number): void {
     const n = [rain > .01 ? .12 + .88 * rain : 0, rain > .03 ? rain : 0, snow > .01 ? .15 + .85 * snow : 0], w = env.uWind.value, u = this.u, dt = ctx.simDt; let any = false; for (const k of [0, 1, 2]) { const m = this.mesh[k]; if (!m) return; m.geometry.instanceCount = Math.round(this.max[k] * Math.min(1, n[k])); m.visible = m.geometry.instanceCount > 0; any ||= m.visible; } if (!any) return;
-    const cam = ctx.camera, d = cam.position.distanceTo(ctx.focus); u.uTk.value = ctx.time % 4096; u.uOut.value = ctx.sim.player.inBld > 0 ? 0 : 1; const sl = .06 + w.z * .42; this.move.x += w.x * sl * 18 * dt; this.move.y += w.y * sl * 18 * dt; this.snowMove.x += w.x * (.25 + w.z * 4.2) * dt; this.snowMove.y += w.y * (.25 + w.z * 4.2) * dt;
+    const cam = ctx.camera, d = ctx.dist; u.uTk.value = ctx.time % 4096; u.uOut.value = ctx.sim.player.inBld > 0 ? 0 : 1; const sl = .06 + w.z * .42; this.move.x += w.x * sl * 18 * dt; this.move.y += w.y * sl * 18 * dt; this.snowMove.x += w.x * (.25 + w.z * 4.2) * dt; this.snowMove.y += w.y * (.25 + w.z * 4.2) * dt;
     (this.mesh[0]!.material.uniforms.uSlant.value as THREE.Vector2).set(w.x, w.y).multiplyScalar(sl); this.setMask(ctx.sim.player.inBld, ctx.sim.world.bld);
     // kutu basamaklı büyür: yakınlaşırken taneler her karede yer değiştirmesin
-    const S = clampStep(d * 1.45); (u.uBox.value as THREE.Vector3).set(S, 15, S); (u.uFocus.value as THREE.Vector3).copy(ctx.focus); (u.uCamP.value as THREE.Vector3).copy(cam.position); cam.getWorldDirection(u.uFwd.value as THREE.Vector3); u.uPx.value = 2 * Math.tan(cam.fov * Math.PI / 360) * d / Math.max(360, innerHeight);
+    const S = clampStep(d * 1.45); (u.uBox.value as THREE.Vector3).set(S, 15, S); (u.uFocus.value as THREE.Vector3).copy(ctx.focus); (u.uCamP.value as THREE.Vector3).copy(cam.position); cam.getWorldDirection(u.uFwd.value as THREE.Vector3); u.uPx.value = 2 * HALF_K * d / Math.max(360, innerHeight);
     const sky = env.uSkyColor.value, sun = env.uSunColor.value, nt = env.uNight.value, g = .85 * (1 - nt) + .06; (u.uAmb.value as THREE.Vector3).set(sky.r + .12 * (1 - nt), sky.g + .12 * (1 - nt), sky.b + .12 * (1 - nt)).multiplyScalar(g + .25 * nt); (u.uSun.value as THREE.Vector3).set(sun.r, sun.g, sun.b).multiplyScalar(.10 * (1 - nt));
     this.mesh[0]!.material.uniforms.uOp.value = .75 + .25 * rain;
   }

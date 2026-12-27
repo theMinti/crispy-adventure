@@ -15,12 +15,13 @@ float siCloud(vec3 p){
   return 1. - uCloud.w * smoothstep(1. - uCloud.z - .12, 1. - uCloud.z + .16, n);
 }
 float siVis(vec3 p){ vec2 u = (p.xz - uVisRect.xy) / uVisRect.z; vec2 e = step(vec2(0.), u) * step(u, vec2(1.)); return mix(1., texture2D(uVis, u).r * e.x * e.y, uVisRect.w); }
-/* görülmeyen yer: soğuk, soluk, koyu; ama okunur */
-vec3 siFow(vec3 c, vec3 p){ float l = dot(c, vec3(.299, .587, .114)); vec3 h = mix(vec3(l), c, .62) * vec3(.5, .54, .61); return mix(h, c, siVis(p)); }
-vec3 siHaze(vec3 c, vec3 p, vec3 cam){ float d = 1. - exp(-uHaze.x * max(0., distance(p, cam) - 20.)); d *= exp(-max(p.y, 0.) * uHaze.y); return mix(c, uHazeColor, clamp(d, 0., .9)); }
-/* Kamera kesiti: oyuncu ile kamera arasındaki, y0'dan yüksek parçalar için 0 (kalsın)..1 (at). Bayer benzeri eşikle at: if(siCut(p,1.1) > siDither(gl_FragCoord.xy)) discard; */
-float siCut(vec3 p, float y0){ vec2 d = p.xz - uPlayer.xz; float t = dot(d, uCut.xy), s = abs(dot(d, vec2(-uCut.y, uCut.x))); float up = max(p.y - 1., 0.); float w = uCut.z;
-  return uCut.w * smoothstep(y0 - .1, y0 + .25, p.y) * smoothstep(.0, .8, t) * (1. - smoothstep(w * .75, w * 1.15, s)) * (1. - smoothstep(up * 1.05 + 2.2, up * 1.05 + 4.2, t)); }
+/* görülmeyen yer: soluk, koyu gri; ama okunur */
+vec3 siFow(vec3 c, vec3 p){ float l = dot(c, vec3(.299, .587, .114)); vec3 h = mix(vec3(l), c, .55) * vec3(.60, .61, .63); return mix(h, c, siVis(p)); }
+/* paralel izdüşümde pus her yerde aynı kalınlıkta */
+vec3 siHaze(vec3 c, vec3 p, vec3 cam){ float d = 1. - exp(-uHaze.x * 16.); d *= exp(-max(p.y, 0.) * uHaze.y); return mix(c, uHazeColor, clamp(d, 0., .9)); }
+/* Görme çemberi: oyuncunun önünü kapatan (kameraya ondan yakın) ve y0'dan yüksek parçalar, ekranda oyuncunun çevresindeki dairede 0 (kalsın)..1 (at). Bayer benzeri eşikle at: if(siCut(p,1.1) > siDither(gl_FragCoord.xy)) discard; */
+float siCut(vec3 p, float y0){ vec3 V = vec3(uCut.x * .866, .5, uCut.y * .866), d = p - uPlayer - vec3(0., .9, 0.); float t = dot(d, V), r = length(d - V * t);
+  return uCut.w * smoothstep(y0 - .1, y0 + .25, p.y) * smoothstep(.25, .6, dot(p.xz - uPlayer.xz, uCut.xy)) * (1. - smoothstep(uCut.z * .92, uCut.z, r)); }
 float siDither(vec2 c){ return fract(52.9829189 * fract(dot(floor(c), vec2(.06711056, .00583715)))); }`; // IGN: Jimenez 2014 formülü
 
 export function bindEnv(shader: { uniforms: Record<string, THREE.IUniform> }): void { for (const k in env) shader.uniforms[k] = (env as any)[k]; }

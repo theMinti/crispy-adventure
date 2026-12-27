@@ -4,17 +4,18 @@ import { env, type FrameCtx } from '../shared/env';
 import { clamp, smooth } from '../../core/math';
 type V3 = [number, number, number];
 export interface Grade { exposure: number; wb: V3; slope: V3; offset: number; power: number; sat: number; sh: V3; hi: V3; split: number; black: number; vig: number; bloom: number; thr: number; night: number; ao: number; grain: number; low: number /*alçak sis /m*/; dust: number /*yaygın pus /m*/; sun: number /*huzme çarpanı*/ }
-const B: Grade = { exposure: 1.68, wb: [1.02, .995, .95], slope: [1.12, 1.12, 1.12], offset: -.012, power: 1.40, sat: 1.22, sh: [-.03, .0, .045], hi: [.05, .02, -.04], split: 1, black: .004, vig: .30, bloom: .45, thr: 1.9, night: 0, ao: 2.6, grain: .034, low: 0, dust: .0003, sun: .7 };
+// Tablo: düz, soluk, az kontrastlı gündüz (izometrik klasiklerin boyanmış karo duygusu); geceler gerçekten karanlık.
+const B: Grade = { exposure: 2.12, wb: [1.01, 1, .97], slope: [1.06, 1.06, 1.06], offset: -.006, power: 1.26, sat: 1.16, sh: [-.012, .002, .012], hi: [.02, .012, -.018], split: 1, black: .0, vig: .10, bloom: .16, thr: 2.4, night: 0, ao: 1.5, grain: .012, low: 0, dust: 0, sun: .4 };
 const G = (o: Partial<Grade>): Grade => ({ ...B, ...o });
 export const LOOKS: Record<string, Grade> = {
   noon: G({}),
-  golden: G({ exposure: 1.66, wb: [1.09, .985, .87], power: 1.46, sat: 1.24, sh: [-.04, .0, .06], hi: [.10, .035, -.09], vig: .30, bloom: .55, thr: 1.9, low: .0008, dust: .0007, sun: .6 }),
-  dusk: G({ exposure: 1.45, wb: [.98, .97, 1.05], power: 1.24, sat: 1.05, sh: [-.045, -.01, .08], hi: [.08, .02, -.05], vig: .40, bloom: .75, thr: 1.0, night: .35, low: .010, dust: .0018, grain: .042 }),
-  night: G({ exposure: 1.38, wb: [.96, .99, 1.05], power: 1.16, sat: 1.05, sh: [-.02, .0, .040], hi: [.09, .035, -.08], black: .004, vig: .44, bloom: .95, thr: .75, night: .8, ao: 2.0, grain: .052, low: .009, dust: .0018, sun: .8 }),
-  overcast: G({ exposure: 1.52, wb: [.985, 1, 1.01], power: 1.36, sat: 1.0, sh: [-.02, .004, .03], hi: [.01, .012, -.008], vig: .32, low: .001, dust: .0004 }),
-  rain: G({ exposure: 1.62, wb: [.95, 1, 1.05], power: 1.30, sat: .86, sh: [-.035, .006, .05], hi: [.0, .015, .0], vig: .38, bloom: .6, thr: 1.4, low: .006, dust: .0022, grain: .040 }),
-  snow: G({ exposure: 1.5, wb: [.97, 1, 1.035], power: 1.30, sat: .92, sh: [-.03, .006, .04], hi: [.015, .008, .0], vig: .26, bloom: .4, thr: 2.2, low: .004, dust: .0030 }),
-  fog: G({ exposure: 1.6, wb: [.99, 1, 1.0], power: 1.18, sat: .82, sh: [-.02, .004, .03], hi: [.01, .01, .0], vig: .30, bloom: .75, thr: 1.2, low: .044, dust: .0045 }),
+  golden: G({ exposure: 1.95, wb: [1.06, .99, .90], sat: 1.14, sh: [-.02, .0, .025], hi: [.05, .02, -.05], bloom: .22, thr: 2.2 }),
+  dusk: G({ exposure: 1.62, wb: [.99, .98, 1.03], power: 1.24, sat: 1.0, sh: [-.02, -.004, .04], hi: [.04, .01, -.03], vig: .18, bloom: .45, thr: 1.2, night: .35, low: .003, dust: .0005, grain: .016 }),
+  night: G({ exposure: 1.42, wb: [.97, .99, 1.04], power: 1.30, sat: .96, sh: [-.012, .0, .026], hi: [.05, .02, -.05], black: .004, vig: .24, bloom: .6, thr: .85, night: .8, ao: 1.3, grain: .02, low: .003, dust: .0005, sun: .5 }),
+  overcast: G({ exposure: 2.2, wb: [.985, 1, 1.01], power: 1.24, sat: 1.0, sh: [-.01, .002, .014], hi: [.0, .006, .0] }),
+  rain: G({ exposure: 2.25, wb: [.96, 1, 1.035], power: 1.24, sat: .86, sh: [-.018, .004, .026], hi: [.0, .01, .0], vig: .16, bloom: .25, thr: 1.8, low: .003, dust: .001, grain: .016 }),
+  snow: G({ exposure: 2.05, wb: [.98, 1, 1.025], power: 1.24, sat: .92, sh: [-.015, .004, .02], hi: [.008, .005, .0], bloom: .2, thr: 2.6, low: .002, dust: .001 }),
+  fog: G({ exposure: 2.1, wb: [.99, 1, 1.0], power: 1.16, sat: .82, sh: [-.01, .002, .015], hi: [.005, .006, .0], vig: .14, bloom: .4, thr: 1.6, low: .044, dust: .0045 }),
 };
 const KEYS = Object.keys(B) as (keyof Grade)[];
 function mixInto(a: Grade, b: Grade, t: number): void { if (t <= 0) return; for (const k of KEYS) { const x = a[k], y = b[k]; if (typeof x === 'number') (a as any)[k] = x + ((y as number) - x) * t; else for (let i = 0; i < 3; i++) (x as V3)[i] += ((y as V3)[i] - (x as V3)[i]) * t; } }

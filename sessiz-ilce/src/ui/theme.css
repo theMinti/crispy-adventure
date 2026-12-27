@@ -1,21 +1,25 @@
-/* SÖZLEŞME — arayüz teması. Fikir: karantina bürosu evrakı. Panel = açık renk, soluk yeşilimsi karbon kopya form kâğıdı (koyu dünyanın üstünde okunur);
-   seçili/etkin/uyarı = kabartma Dymo şeridi (siyah ya da bordo plastik, beyaz harf). Yuvarlak köşe, cam efekti, neon, degrade parlama yok. */
-@import '@fontsource/archivo-narrow/400.css'; @import '@fontsource/archivo-narrow/600.css'; @import '@fontsource/archivo-narrow/700.css'; @import '@fontsource/courier-prime/400.css'; @import '@fontsource/courier-prime/700.css'; @import '@fontsource/archivo-black/400.css';
+/* SÖZLEŞME — arayüz teması. İzometrik hayatta kalma klasiklerinin sade penceresi: siyah yarı saydam zemin, ince gri çerçeve, koyu başlık çubuğu,
+   beyaz düz yazı; seçili satır = pas rengi. Yuvarlak köşe, cam efekti, neon, süs yok. */
+@import '@fontsource/archivo-narrow/700.css'; @import '@fontsource/archivo-black/400.css'; /* yalnız tabela ve dükkân yazıları */
+@font-face{font-family:'PT Sans';font-weight:400 500;font-display:swap;size-adjust:92%;src:url('@fontsource/pt-sans/files/pt-sans-latin-400-normal.woff2') format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215}
+@font-face{font-family:'PT Sans';font-weight:400 500;font-display:swap;size-adjust:92%;src:url('@fontsource/pt-sans/files/pt-sans-latin-ext-400-normal.woff2') format('woff2');unicode-range:U+0100-0130,U+0132-0151,U+0154-02BA,U+1E00-1EFF,U+20A0-20AB,U+20AD-20C0}
+@font-face{font-family:'PT Sans';font-weight:600 700;font-display:swap;size-adjust:92%;src:url('@fontsource/pt-sans/files/pt-sans-latin-700-normal.woff2') format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215}
+@font-face{font-family:'PT Sans';font-weight:600 700;font-display:swap;size-adjust:92%;src:url('@fontsource/pt-sans/files/pt-sans-latin-ext-700-normal.woff2') format('woff2');unicode-range:U+0100-0130,U+0132-0151,U+0154-02BA,U+1E00-1EFF,U+20A0-20AB,U+20AD-20C0}
 :root{
-  --paper:#c9ccba; --paper-2:#bcc0ac; --paper-3:#adb29d; --ink:#1d2320; --ink-2:#48524a; --ink-3:#6e7768; --rule:#8d9581;
-  --tape:#17191a; --tape-red:#7c1f1c; --tape-blue:#22405a; --emboss:#f1efe6; --stamp:#9a2b22; --ok:#2f6a45; --warn:#a0651a; --bad:#9a2b22;
-  --night:#101412; --night-2:#1a201d; --night-ink:#d5d8c8; --night-ink-2:#939b8b;
-  --f:'Archivo Narrow',system-ui,sans-serif; --type:'Courier Prime',ui-monospace,monospace; --head:'Archivo Black','Archivo Narrow',sans-serif; --u:calc(1px*var(--ui,1));
+  --paper:#151515; --paper-2:#262626; --paper-3:#343434; --ink:#ececec; --ink-2:#adadad; --ink-3:#777; --rule:#3d3d3d; --edge:#5c5c5c;
+  --tape:#5b3a20; --tape-red:#7c1f1c; --tape-blue:#5f95bd; --emboss:#fff; --stamp:#c0392b; --ok:#6fbf73; --warn:#dd9c45; --bad:#ea6a55;
+  --night:#0b0b0b; --night-2:#1a1a1a; --night-ink:#ececec; --night-ink-2:#a9a9a9; --glass:rgba(10,10,10,.82); --lcd:#b5dccd;
+  --f:'PT Sans',system-ui,sans-serif; --type:'PT Sans',system-ui,sans-serif; --head:'PT Sans',system-ui,sans-serif; --u:calc(1px*var(--ui,1));
 }
 .si{font:400 calc(15*var(--u))/1.35 var(--f);color:var(--ink);-webkit-font-smoothing:antialiased}
 .si *{box-sizing:border-box}.si button,.si input,.si select{font:inherit;color:inherit}
-.si .paper{background:var(--paper);background-image:repeating-linear-gradient(0deg,transparent 0 calc(27*var(--u)),rgba(72,82,74,.07) calc(27*var(--u)) calc(28*var(--u)));border:1px solid #6a7262;box-shadow:0 calc(10*var(--u)) calc(34*var(--u)) rgba(0,0,0,.5)}
-.si .tape{display:inline-block;background:var(--tape);color:var(--emboss);font-weight:700;padding:calc(3*var(--u)) calc(8*var(--u));text-shadow:0 1px 0 rgba(255,255,255,.35),0 -1px 0 rgba(0,0,0,.6);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),inset 0 -1px 0 rgba(0,0,0,.5)}
-.si .tape.red{background:var(--tape-red)}.si .tape.blue{background:var(--tape-blue)}
+.si .paper{background:var(--glass);border:1px solid var(--edge)}
+.si .tape{display:inline-block;background:rgba(0,0,0,.78);border:1px solid var(--edge);color:var(--emboss);font-weight:700;padding:calc(2*var(--u)) calc(8*var(--u))}
+.si .tape.red{background:var(--tape-red)}.si .tape.blue{background:#27465c}
 .si .typed{font-family:var(--type)}
-.si .btn{background:var(--paper-2);border:1px solid var(--ink-2);padding:calc(7*var(--u)) calc(14*var(--u));font-weight:600;cursor:pointer;text-align:left}
-.si .btn:hover:not(:disabled){background:var(--paper-3)}.si .btn:active:not(:disabled){transform:translateY(1px)}.si .btn.on,.si .btn.main{background:var(--tape);color:var(--emboss);border-color:#000;text-shadow:0 -1px 0 rgba(0,0,0,.6)}.si .btn:disabled{opacity:.45;cursor:not-allowed}
+.si .btn{background:var(--paper-2);border:1px solid var(--edge);padding:calc(7*var(--u)) calc(14*var(--u));font-weight:600;cursor:pointer;text-align:left}
+.si .btn:hover:not(:disabled){background:var(--paper-3)}.si .btn:active:not(:disabled){transform:translateY(1px)}.si .btn.on,.si .btn.main{background:var(--tape);color:var(--emboss);border-color:#8a5a34}.si .btn:disabled{opacity:.45;cursor:not-allowed}
 .si :focus-visible{outline:2px solid var(--tape-blue);outline-offset:2px}
-.si .meter{height:calc(7*var(--u));background:rgba(29,35,32,.18);position:relative}.si .meter>i{position:absolute;inset:0 auto 0 0;background:var(--ink)}
-.si ::-webkit-scrollbar{width:calc(9*var(--u));height:calc(9*var(--u))}.si ::-webkit-scrollbar-thumb{background:var(--ink-3)}.si ::-webkit-scrollbar-track{background:rgba(29,35,32,.12)}
+.si .meter{height:calc(7*var(--u));background:rgba(255,255,255,.16);position:relative}.si .meter>i{position:absolute;inset:0 auto 0 0;background:var(--ink)}
+.si ::-webkit-scrollbar{width:calc(9*var(--u));height:calc(9*var(--u))}.si ::-webkit-scrollbar-thumb{background:var(--ink-3)}.si ::-webkit-scrollbar-track{background:rgba(255,255,255,.06)}
 @media (prefers-reduced-motion:reduce){.si *{animation:none!important;transition:none!important}}

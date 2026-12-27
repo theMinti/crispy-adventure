@@ -10,7 +10,7 @@ vec2 tN(vec4 b){ return b.xy * 2. - 1.; }
 
 void tGrass(float w, vec2 p, float wear){
   vec4 a, b; tTile(${L.grass}, p, a, b); float dry = clamp(.5 + (n0.r - .5) * 2.0 + (n2.r - .5) * 1.3 + wear * .4, 0., 1.), cl = smoothstep(.36, .60, n2.r * .5 + n3.r * .5);
-  vec3 gr = mix(${C(0x474d30)}, ${C(0x66643c)}, dry), st = mix(${C(0x7d7349)}, ${C(0x94835a)}, dry), so = ${C(0x43382a)};
+  vec3 gr = mix(${C(0x4a5a2b)}, ${C(0x686c36)}, dry), st = mix(${C(0x7d7349)}, ${C(0x94835a)}, dry), so = ${C(0x43382a)};
   vec3 c = mix(so, mix(gr, st, a.y * mix(.55, 1., dry)), smoothstep(.12, .62, a.x)); c = mix(c, so * mix(.9, 1.35, a.x), clamp((1. - cl) * .38 + wear * .75, 0., .9)); c *= mix(.80, 1.14, n1.r);
   tMix(w, c, tN(b) * 1.1, .95, a.z, a.w * .8 + .1 + (cl - .5) * .16, .42, .06);
 }

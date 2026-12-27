@@ -65,7 +65,7 @@ uniform sampler2D tScene, tBloom, tAir, tDepth, tVein; uniform vec2 uTexel, uAir
 uniform float uExposure, uOffset, uPower, uSat, uSplit, uBlack, uNight, uVignette, uBloom, uGrain, uSharp, uFlash, uLens; uniform vec3 uWb, uSlope, uShadowTint, uHighTint;
 /* oyuncu durumu, 0..1 */ uniform float uHurt, uBeat, uBleed, uPanic, uTired, uLid, uWoozy, uInfect, uPain, uDead, uCrit, uPale;
 ${TONE}${LENS}
-float vz(float d){ return uNF.x * uNF.y / (uNF.y - d * (uNF.y - uNF.x)); }
+float vz(float d){ return mix(uNF.x, uNF.y, d); } // paralel izdüşüm: derinlik doğrusal
 /* düşük çözünürlüklü havayı derinliğe duyarlı büyüt (birleşik bilateral, 4 örnek) */
 vec4 airAt(vec2 uv){
   float c = vz(texture2D(tDepth, uv).r); vec2 g = uv / uAirTexel - .5, i = floor(g), q = g - i; vec4 s = vec4(0.); float w = 0.;
@@ -120,5 +120,9 @@ void main(){
   if (uDead > .001) col *= 1. - sat(uDead * 1.05) * smoothstep(1.05 - uDead * .95, 1.25 - uDead * .55, r + .18) * .94;
   // --- film greni. Parlaklık tepkisi: glsl-film-grain https://github.com/mattdesl/glsl-film-grain (Matt DesLauriers, MIT) örneğindeki "parlakta azalan gren"; gürültü olarak simplex yerine iki ölçekli hash.
   l = lumi(sat(col)); float fr = floor(uT * 24.), n = hash12(gl_FragCoord.xy + fr * 13.7) * .62 + hash12(floor(gl_FragCoord.xy * .5) + fr * 7.3) * .38 - .5, resp = smoothstep(.05, .7, l); col += n * (uGrain * (1. - .72 * resp * resp) * (.35 + .65 * smoothstep(0., .12, l)) + .004);
+#ifdef PIXEL
+  // boyanmış karo duygusu: kanal başına 56 basamak, 4×4 Bayer düzeniyle dağıtılmış
+  { ivec2 b = ivec2(gl_FragCoord.xy) & 3; int m = b.x ^ b.y; float th = (float(((m & 1) << 3) | ((b.y & 1) << 2) | (m & 2) | ((b.y >> 1) & 1)) + .5) / 16.; col = floor(sat(col) * 56. + th) / 56.; }
+#endif
   gl_FragColor = vec4(sat(col), 1.);
 }`;

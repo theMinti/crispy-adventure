@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 import type { SimView, SimEvent } from '../../core/types';
 
+/** İzometrik kamera (klasik 2:1): eğim 30°, paralel izdüşüm. CAM_D yalnız göz konumudur, büyüklüğü değiştirmez. */
+export const CAM_D = 400, PITCH = Math.PI / 6, HALF_K = Math.tan(14 * Math.PI / 180);
 export type Quality = 'low' | 'medium' | 'high' | 'ultra';
 /** Her karede modüllere geçirilen bağlam. */
 export interface FrameCtx {
@@ -10,7 +12,7 @@ export interface FrameCtx {
   time: number;          // sim zamanı, sn (interpolasyonlu)
   alpha: number;         // tik interpolasyonu 0..1: konum = lerp(px,x,alpha), yön = lerpAngle(pyaw,yaw,alpha)
   sim: SimView;
-  camera: THREE.PerspectiveCamera; focus: THREE.Vector3 /*kameranın baktığı zemin noktası*/; viewRadius: number /*kırpma yarıçapı, m*/;
+  camera: THREE.OrthographicCamera; dist: number /*yakınlık: ekran yarı yüksekliği = dist·HALF_K metre*/; focus: THREE.Vector3 /*kameranın baktığı zemin noktası*/; viewRadius: number /*kırpma yarıçapı, m*/;
   plx: number; plz: number;  // oyuncunun interpolasyonlu konumu
   quality: Quality;
 }
@@ -68,7 +70,7 @@ export const env = {
   uHazeColor: { value: new THREE.Color(0.62, 0.65, 0.66) }, // [hava]
   uHaze: { value: new THREE.Vector2(0.0, 0.25) },        // [hava] yoğunluk, yükseklik düşüşü
   uPlayer: { value: new THREE.Vector3(0, 0, 0) },        // [oyun]
-  uCut: { value: new THREE.Vector4(1, 0, 3.2, 1) },      // [oyun] xy: oyuncudan kameraya yatay birim yön, z: yarıçap m, w: açık 0..1
+  uCut: { value: new THREE.Vector4(1, 0, 3.2, 1) },      // [oyun] xy: oyuncudan kameraya yatay birim yön, z: görme çemberinin yarıçapı m, w: açık 0..1
   uInBld: { value: 0 },                                  // [oyun] oyuncunun içinde olduğu bina id'si (0: dışarıda)
 };
 export type Env = typeof env;

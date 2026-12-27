@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import type { World } from '../../core/types';
 import { bindEnv, WORLD_PARS_GLSL } from '../shared/worldfx';
+import { CAM_D } from '../shared/env';
 import { POLE_WIRES } from './road';
 
 export interface Pole { id: number; x: number; z: number; yaw: number; links: number[] }
@@ -32,7 +33,7 @@ void main(){ vec3 c = vec3(.012) + (uSkyColor * .035 + uSunColor * .012) * (1. -
 #include <colorspace_fragment>
 }` });
     bindEnv(this.mat); this.mesh = new THREE.Mesh(g, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 6; this.mesh.name = 'street-wires'; const sz = new THREE.Vector2();
-    this.mesh.onBeforeRender = (r, _s, cam) => { r.getDrawingBufferSize(sz); this.mat.uniforms.uPx.value = 2 / (cam.projectionMatrix.elements[5] * sz.y); };
+    this.mesh.onBeforeRender = (r, _s, cam) => { r.getDrawingBufferSize(sz); this.mat.uniforms.uPx.value = 2 / (cam.projectionMatrix.elements[5] * sz.y) / CAM_D; };
   }
   dispose(): void { this.mesh.geometry.dispose(); this.mat.dispose(); }
 }

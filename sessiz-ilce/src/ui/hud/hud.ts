@@ -4,7 +4,7 @@ import { ITEMS, isGun, itemName, meleeOf } from '../../data/items';
 import { SKILLS, xpNeed } from '../../data/skills';
 import { CALS, PLATFORMS, fits, gunStat, issues } from '../../data/weapons';
 import { L, applyScale, attr, clock, cls, h, num, pct, put, show, sty, svg, txt } from './dom';
-import { GLYPH, MOOD_ICON } from './icons';
+import { GLYPH, HAND_ICON, MOOD_ICON, WINS, seg7 } from './icons';
 import { MODE_N, MOOD_T } from './text';
 import { NoiseGauge } from './noise';
 import { Cursor } from './cursor';
@@ -21,7 +21,7 @@ export class Hud {
   private veil = h('div', { class: 'hud-veil' }, h('span', { class: 'tape' })); private slips: Slip[] = []; private msgEl = h('div', { class: 'hud-msgs', role: 'log', 'aria-live': 'polite' }); private sayEl = h('div', { class: 'hud-say typed', hidden: true }); private sayT = 0;
   private moodEl = h('div', { class: 'hud-moods' }); private mood = new Map<MoodId, { el: HTMLElement; tip: HTMLElement; n: HTMLElement; lv: number }>();
   private hp = this.bar(); private en = this.bar(); private ld = this.bar(); private skills = new Map<SkillId, [number, number]>(); private gains: Gain[] = []; private gainEl = h('div', { class: 'hud-gains' });
-  private ck = { el: h('div', { class: 'hud-clock hud-plate' }), day: h('span'), time: h('b'), wx: h('span', { class: 'hud-wx' }), wxt: h('span'), temp: h('span'), sp: [] as HTMLElement[], pause: h('button', { type: 'button' }, svg(GLYPH.pause)), note: h('span', { class: 'hud-sleep' }), fps: h('span', { class: 'hud-fps' }) }; private wxKey = '';
+  private ck = { el: h('div', { class: 'hud-clock hud-plate' }), day: h('span', { class: 'hud-day' }), time: h('b'), wx: h('span', { class: 'hud-wx' }), wxt: h('span', { class: 'hud-wxt' }), temp: h('span', { class: 'hud-temp' }), sp: [] as HTMLElement[], pause: h('button', { type: 'button' }, svg(GLYPH.pause)), note: h('span', { class: 'hud-sleep' }), fps: h('span', { class: 'hud-fps' }) }; private wxKey = '';
   private wp = { el: h('div', { class: 'hud-weapon hud-plate' }), name: h('b'), sub: h('span'), rounds: h('div', { class: 'hud-rounds' }), count: h('div', { class: 'hud-count' }), res: h('span'), cond: this.bar(), warn: h('span', { class: 'tape red' }), left: h('span', { class: 'hud-left' }) };
   private bar10: { el: HTMLElement; img: HTMLImageElement; n: HTMLElement; ph: HTMLElement; key: string }[] = []; private hint = { el: h('div', { class: 'hud-hint', hidden: true }), k: h('kbd'), t: h('span'), more: h('small') }; private task = { el: h('div', { class: 'hud-task hud-plate', hidden: true }), n: h('span'), r: h('span'), bar: h('i'), b: h('button', { type: 'button' }) };
 
@@ -32,10 +32,19 @@ export class Hud {
     put(this.wp.el, this.wp.warn, h('div', { class: 'hud-w-top' }, this.wp.name, this.wp.count), this.wp.rounds, h('div', { class: 'hud-w-mid' }, this.wp.sub, this.wp.res), this.wp.cond.el, this.wp.left);
     this.wp.el.onclick = () => { if (touch.on) api.cmd({ t: 'firemode' }); }; put(this.hint.el, this.hint.k, this.hint.t, this.hint.more); this.hint.el.onclick = e => { const l = api.interacts(); if (!touch.on || !l[0]) return; if (e.target === this.hint.more) { const r = this.hint.el.getBoundingClientRect(); this.context.open(l, r.left, r.top - 60); } else api.cmd({ t: 'interact', it: l[0] }); }; put(this.task.el, h('div', null, this.task.n, this.task.r, this.task.b), h('div', { class: 'hud-taskbar' }, this.task.bar)); this.task.b.onclick = () => api.cmd({ t: 'cancel' });
     const hot = h('div', { class: 'hud-hotbar' }); for (let i = 0; i < 8; i++) { const img = h('img', { alt: '', draggable: 'false' }), n = h('small'), ph = h('em'), b = h('button', { class: 'hud-slot', type: 'button', onclick: () => this.useHotbar(i), oncontextmenu: (e: Event) => { e.preventDefault(); e.stopPropagation(); if (api.sim.player.hotbar[i]) api.cmd({ t: 'hotbar', slot: i, uid: 0 }); } }, h('i', null, i + 1), img, ph, n); hot.append(b); this.bar10.push({ el: b, img, n, ph, key: '?' }); }
-    put(this.el, this.veil, this.ck.el, this.msgEl, this.sayEl, h('div', { class: 'hud-bl' }, this.noise.el, h('div', { class: 'hud-vitals' }, this.moodEl, h('div', { class: 'hud-plate hud-bars' }, this.hp.el, this.en.el, this.ld.el))), h('div', { class: 'hud-bc' }, this.task.el, this.hint.el, hot), h('div', { class: 'hud-br' }, this.gainEl, this.wp.el));
+    put(this.el, this.veil, this.side(), this.ck.el, this.moodEl, this.msgEl, this.sayEl, h('div', { class: 'hud-bl' }, this.noise.el, h('div', { class: 'hud-vitals' }, h('div', { class: 'hud-plate hud-bars' }, this.hp.el, this.en.el, this.ld.el))), h('div', { class: 'hud-bc' }, this.task.el, this.hint.el, hot), h('div', { class: 'hud-br' }, this.gainEl, this.wp.el));
     this.cursor = new Cursor(this.el, api); this.context = new ContextMenu(this.el, api);
-    const load = Object.values(ICONS)[0]; if (load) void load().then(m => { this.iconUrl = (m as { iconUrl?: Hud['iconUrl'] }).iconUrl; this.bar10.forEach(b => { b.key = '?'; }); this.el.dataset.icons = '1'; }).catch(e => console.info('simgeler yüklenemedi', e));
+    const load = Object.values(ICONS)[0]; if (load) void load().then(m => { this.iconUrl = (m as { iconUrl?: Hud['iconUrl'] }).iconUrl; this.bar10.forEach(b => { b.key = '?'; }); this.hands.forEach(b => { b.key = '?'; }); this.el.dataset.icons = '1'; }).catch(e => console.info('simgeler yüklenemedi', e));
     this.words();
+  }
+  private lcd = ''; private hands: { el: HTMLElement; img: HTMLImageElement; bar: HTMLElement; key: string }[] = []; private wins: HTMLElement[] = [];
+  /** Sol sütundan pencere açma isteği (oyun kabuğu bağlar) */ onPanel?: (k: string) => void;
+  private side(): HTMLElement {
+    for (const hand of ['right', 'left'] as const) { const img = h('img', { alt: '', draggable: 'false', hidden: true }), bar = h('i'), el = h('button', { type: 'button', class: 'hud-hand', onclick: () => { if (this.api.sim.player[hand]) this.api.cmd({ t: 'unequip', hand }); else this.onPanel?.('inv'); } }, svg(HAND_ICON), img, bar); if (hand === 'left') el.querySelector('svg')!.style.transform = 'scaleX(-1)'; this.hands.push({ el, img, bar, key: '?' }); }
+    this.wins = WINS.map(([k, , , icon]) => h('button', { type: 'button', class: 'hud-win', 'data-k': k, onclick: () => this.onPanel?.(k) }, svg(icon))); return h('div', { class: 'hud-side' }, ...this.hands.map(x => x.el), ...this.wins);
+  }
+  private handSlots(): void {
+    const p = this.api.sim.player; [p.right, p.left].forEach((it, i) => { const S = this.hands[i], key = it ? `${it.uid}|${it.id}|${it.gun ? Object.values(it.gun.parts).map(q => q.id).join() : ''}` : ''; sty(S.bar, 'transform', `scaleX(${Math.max(0, Math.min(1, it?.cond ?? 0)).toFixed(2)})`); if (S.key === key) return; S.key = key; cls(S.el, 'has', !!it); const nm = it ? L(this.api, itemName(it)) : i ? this.t('Sol el boş', 'Left hand empty') : this.t('Sağ el boş', 'Right hand empty'); S.el.title = nm; attr(S.el, 'aria-label', nm); let url = ''; if (it && this.iconUrl) try { url = this.iconUrl(it, 96); } catch { /* simge yok */ } show(S.img, !!url); if (url) S.img.src = url; });
   }
   // ---- dış arayüz ----
   setVisible(b: boolean): void { this.a3 = this.a10 = 9; this.visible = b; this.el.hidden = !b; if (!b) this.context.close(); }
@@ -57,7 +66,7 @@ export class Hud {
   private t(a: string, b: string): string { return this.api.lang ? b : a; }
   private bar(): { el: HTMLElement; n: HTMLElement; v: HTMLElement; i: HTMLElement } { const n = h('span'), v = h('b'), i = h('i'); return { el: h('div', { class: 'hud-bar' }, n, h('div', { class: 'hud-track' }, i), v), n, v, i }; }
   /** Dil değişince sabit sözcükler */
-  private words(): void { txt(this.hp.n, this.t('Can', 'Health')); txt(this.en.n, this.t('Nefes', 'Stamina')); txt(this.ld.n, this.t('Yük', 'Load')); txt(this.wp.cond.n, this.t('Durum', 'Condition')); txt(this.veil.firstElementChild!, this.t('Duraklatıldı', 'Paused')); txt(this.task.b, this.t('Bırak', 'Stop')); this.ck.pause.title = this.t('Duraklat', 'Pause'); this.ck.pause.setAttribute('aria-label', this.ck.pause.title); this.ck.sp.forEach(b => { b.title = this.t(`Zaman hızı ${b.dataset.v}×`, `Time speed ${b.dataset.v}×`); }); for (const m of this.mood.values()) m.lv = 0; this.wxKey = ''; this.bar10.forEach(b => { b.key = '?'; }); }
+  private words(): void { txt(this.hp.n, this.t('Can', 'Health')); txt(this.en.n, this.t('Nefes', 'Stamina')); txt(this.ld.n, this.t('Yük', 'Load')); txt(this.wp.cond.n, this.t('Durum', 'Condition')); txt(this.veil.firstElementChild!, this.t('Duraklatıldı', 'Paused')); txt(this.task.b, this.t('Bırak', 'Stop')); this.ck.pause.title = this.t('Duraklat', 'Pause'); this.ck.pause.setAttribute('aria-label', this.ck.pause.title); this.ck.sp.forEach(b => { b.title = this.t(`Zaman hızı ${b.dataset.v}×`, `Time speed ${b.dataset.v}×`); }); for (const m of this.mood.values()) m.lv = 0; this.wxKey = ''; this.bar10.forEach(b => { b.key = '?'; }); this.hands.forEach(b => { b.key = '?'; }); this.wins.forEach((b, i) => { b.title = `${L(this.api, WINS[i][1])} (${WINS[i][2]})`; b.setAttribute('aria-label', b.title); }); }
 
   // ---- kare ----
   update(dt: number): void {
@@ -66,7 +75,7 @@ export class Hud {
     cls(this.veil, 'on', api.paused);
     if (!api.paused) { for (let i = this.slips.length - 1; i >= 0; i--) { const s = this.slips[i]; if ((s.t -= dt) < .35) s.el.classList.add('out'); if (s.t < 0) { s.el.remove(); this.slips.splice(i, 1); } } if (this.sayT > 0 && (this.sayT -= dt) <= 0) show(this.sayEl, false); for (let i = this.gains.length - 1; i >= 0; i--) if ((this.gains[i].t -= dt) < 0) { this.gains[i].el.remove(); this.gains.splice(i, 1); } }
     const tk = api.sim.player.task; show(this.task.el, !!tk); if (tk) { sty(this.task.bar, 'transform', `scaleX(${Math.min(1, tk.dur ? tk.t / tk.dur : 0).toFixed(3)})`); txt(this.task.n, L(api, tk.name)); const left = Math.max(0, tk.dur - tk.t); txt(this.task.r, left >= 10 ? num(left, api.lang, 0) + this.t(' sn', ' s') : num(left, api.lang, 1) + this.t(' sn', ' s')); }
-    if ((this.a10 += dt) > .1) { this.a10 = 0; this.vitals(); this.weapon(); this.hints(!!tk); this.clock(); } if ((this.a3 += dt) > .33) { this.a3 = 0; this.moods(); this.hotbar(); this.learn(); }
+    if ((this.a10 += dt) > .1) { this.a10 = 0; this.vitals(); this.weapon(); this.hints(!!tk); this.clock(); } if ((this.a3 += dt) > .33) { this.a3 = 0; this.moods(); this.hotbar(); this.handSlots(); this.learn(); }
   }
   /** Bekletmeden hepsini yaz (tezgâh, kayıt açılışı). */
   refresh(): void { this.a10 = this.a3 = 9; this.update(0); }
@@ -83,7 +92,7 @@ export class Hud {
     }
   }
   private clock(): void {
-    const { sim, lang } = this.api, { time: T, weather: w } = sim; txt(this.ck.time, clock(T.hour, lang)); txt(this.ck.day, lang ? `Day ${T.day}` : `${T.day}. gün`); txt(this.ck.temp, `${num(w.temp, lang, 0)}°C`);
+    const { sim, lang } = this.api, { time: T, weather: w } = sim; { const c = clock(T.hour, lang); if (c !== this.lcd) { this.lcd = c; this.ck.time.replaceChildren(...[...c].map(seg7)); this.ck.time.setAttribute('aria-label', c); } } txt(this.ck.day, lang ? `Day ${T.day}` : `${T.day}. gün`); txt(this.ck.temp, `${num(w.temp, lang, 0)}°C`);
     const night = T.hour < 6 || T.hour >= 20, s: [keyof typeof GLYPH, T2] = w.snow > .15 ? ['snow', ['Karlı', 'Snow']] : w.rain > .55 ? ['rain', ['Sağanak', 'Heavy rain']] : w.rain > .08 ? ['rain', ['Yağmurlu', 'Rain']] : w.fog > .35 ? ['fog', ['Sisli', 'Fog']] : w.cloud > .6 ? ['cloud', ['Bulutlu', 'Overcast']] : night ? ['moon', ['Açık gece', 'Clear night']] : ['sun', w.cloud > .25 ? ['Parçalı bulutlu', 'Partly cloudy'] : ['Açık', 'Clear']];
     const k = s[0] + s[1][lang]; if (k !== this.wxKey) { this.wxKey = k; this.ck.wx.replaceChildren(svg(GLYPH[s[0]])); txt(this.ck.wxt, s[1][lang]); }
     const sleep = sim.player.act === 'sleep'; show(this.ck.note, sleep); if (sleep) txt(this.ck.note, this.t(`Uyuyorsun, ${num(T.speed, 0, 0)}×`, `Asleep, ${num(T.speed, 1, 0)}×`)); cls(this.ck.pause, 'on', this.api.paused); for (const b of this.ck.sp) cls(b, 'on', !this.api.paused && !sleep && +b.dataset.v! === T.speed);

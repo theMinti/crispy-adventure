@@ -60,7 +60,7 @@ export class Light implements RenderModule {
     const R = Math.min(64, Math.ceil(clamp(ctx.viewRadius * 0.92, 18, 64) / 6) * 6), c = sh.camera; if (R !== this.shR) { this.shR = R; c.left = c.bottom = -R; c.right = c.top = R; c.near = 1; c.far = 190; c.updateProjectionMatrix(); }
     const d = S.dir, X = this.cx.set(0, 1, 0).cross(d).normalize(), Y = this.cy.copy(d).cross(X).normalize(), tx = 2 * R / sh.mapSize.x, f = ctx.focus, a = Math.round((f.x * X.x + f.z * X.z) / tx) * tx, b = Math.round((f.x * Y.x + f.z * Y.z) / tx) * tx, e = f.x * d.x + f.z * d.z;
     this.v.copy(X).multiplyScalar(a).addScaledVector(Y, b).addScaledVector(d, e); s.target.position.copy(this.v); s.position.copy(this.v).addScaledVector(d, 95); s.updateMatrixWorld(); s.target.updateMatrixWorld();
-    const eco = this.q === 'low' || this.q === 'medium'; sh.autoUpdate = !eco; if (eco) sh.needsUpdate = (this.frame & 1) === 0 || this.frame < 3; sh.intensity = 1 - 0.35 * clamp(ctx.sim.weather.cloud - 0.6, 0, 0.4) * 2.5;
+    const eco = this.q === 'low' || this.q === 'medium'; sh.autoUpdate = !eco; if (eco) sh.needsUpdate = (this.frame & 1) === 0 || this.frame < 3; sh.intensity = 0.5 * (1 - 0.5 * clamp(ctx.sim.weather.cloud - 0.6, 0, 0.4) * 2.5); // soluk gölge: düz ışık, ama yere basma duygusu kalsın
   }
 
   /** Şimşek: 2–3 kısa vuruş; gök ışığına eklenir, pencerelerden içeri de düşer. */

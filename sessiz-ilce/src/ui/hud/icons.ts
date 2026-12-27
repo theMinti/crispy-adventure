@@ -35,3 +35,19 @@ export const GLYPH = {
   dice: '<rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M8.5 8.500v.1M15.5 8.500v.1M12 12v.1M8.5 15.5v.1M15.5 15.5v.1" stroke-width="2.6"/>',
   prev: '<path d="M14 6l-6 6 6 6"/>', next: '<path d="M10 6l6 6-6 6"/>',
 };
+
+/** Sol sütun: pencere anahtarı, ad, tuş, simge */
+export const WINS: [string, [string, string], string, string][] = [
+  ['inv', ['Envanter', 'Inventory'], 'I', '<path d="M8 6V5a4 4 0 0 1 8 0v1"/><path d="M5 9.500a3.500 3.500 0 0 1 3.500-3.500h7A3.500 3.500 0 0 1 19 9.500V20H5z"/><path d="M8 13.500h8V20M8 13.500V20M10.500 16h3M9 9.500h6"/>'],
+  ['health', ['Sağlık', 'Health'], 'H', '<path d="M12 20.500S3.500 15.500 3.500 9.300A4.600 4.600 0 0 1 12 6.800a4.600 4.600 0 0 1 8.500 2.500c0 6.200-8.500 11.200-8.500 11.200z"/><path d="M6.500 12h3l1.500-3 2 5.500 1.500-2.500h3"/>'],
+  ['skills', ['Beceriler', 'Skills'], 'K', '<circle cx="12" cy="6.500" r="3.500"/><path d="M5 20.500c0-5 3-8 7-8s7 3 7 8z"/>'],
+  ['craft', ['Üretim', 'Crafting'], 'J', '<path d="M13 8.500L4.500 17a2.100 2.100 0 0 0 3 3l8.500-8.500"/><path d="M11 6l3-3 6.500 5.500-2.500 3-2.500-1-2 1.500z"/>'],
+  ['build', ['İnşa', 'Build'], 'B', '<path d="M3 20.500h18M5 20.500V11l7-6.500 7 6.500v9.500"/><path d="M9.500 20.500V14h5v6.500"/>'],
+  ['map', ['Harita', 'Map'], 'M', '<path d="M3.500 6l5.500-2.500 6 2.500 5.500-2.500V18L15 20.500 9 18l-5.500 2.500z"/><path d="M9 3.500V18M15 6v14.500"/>'],
+  ['bench', ['Silah tezgâhı', 'Gun bench'], 'V', '<path d="M2.500 8.500h18V12h-8l-1 3h-3l-2 5h-4l2-8z"/><path d="M17 8.500V7M11.500 12c.3 1.200-.2 2.200-1 3"/>'],
+  ['help', ['Yardım', 'Help'], 'F1', '<path d="M8.500 9a3.500 3.500 0 1 1 5.200 3c-1.200.8-1.700 1.400-1.700 2.800"/><path d="M12 18.500v.1" stroke-width="2.800"/>'],
+];
+export const HAND_ICON = '<path d="M7.500 21v-4L4.500 12.500c-.8-1.400 1-2.500 2-1.300L8.500 13.500V5.500a1.300 1.300 0 0 1 2.600 0V11 4.300a1.300 1.300 0 0 1 2.600 0V11 5.300a1.300 1.300 0 0 1 2.600 0V12 8a1.200 1.200 0 0 1 2.400 0v7c0 2-1.200 3-1.700 4v2z"/>';
+/** Yedi parçalı rakam; sönük parçalar da belli belirsiz görünür. */
+const SEG = ['M2 1h7l-1.500 2h-4z', 'M9.500 1.500v7l-2-1.200V3.500z', 'M9.500 9.500v7l-2-2v-3.800z', 'M2 17h7l-1.500-2h-4z', 'M1.500 9.500v7l2-2v-3.800z', 'M1.500 1.500v7l2-1.200V3.500z', 'M2.200 9l1.400-1h4l1.400 1-1.400 1h-4z'], ON: Record<string, string> = { 0: '012345', 1: '12', 2: '01346', 3: '01236', 4: '1256', 5: '02356', 6: '023456', 7: '012', 8: '0123456', 9: '012356' };
+export function seg7(c: string): SVGSVGElement { const t = document.createElement('template'), on = ON[c]; t.innerHTML = on ? `<svg class="hud-seg7" viewBox="0 0 11 18" aria-hidden="true">${SEG.map((d, i) => `<path d="${d}"${on.includes(String(i)) ? '' : ' class="off"'}/>`).join('')}</svg>` : `<svg class="hud-seg7" viewBox="0 0 3 18" aria-hidden="true"><path d="M.5 5h2v2h-2zM.5 11h2v2h-2z"/></svg>`; return t.content.firstChild as SVGSVGElement; }

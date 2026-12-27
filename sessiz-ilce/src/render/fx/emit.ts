@@ -1,6 +1,6 @@
 // Yayıcı çekirdek: parçacık havuzları, sürekli alev örnekleri, 3 sabit PointLight. Reçeteler index.ts / events.ts içinde.
 import * as THREE from 'three';
-import { env, type FrameCtx, type Quality } from '../shared/env';
+import { CAM_D, HALF_K, env, type FrameCtx, type Quality } from '../shared/env';
 import { PuffAtlas } from './bake';
 import { Pool } from './pool';
 import { Marks } from './marks';
@@ -93,7 +93,7 @@ export class Emitter {
     const sc = env.uSunColor.value, U = this.U, sI = (this.sun ? this.sun.intensity : 3) * .36, sC = this.sun ? this.sun.color : sc; U.uSunI.value.set(sC.r, sC.g, sC.b).multiplyScalar(sI);
     const hI = (this.hemi ? this.hemi.intensity : 1.4) * .42, hs = this.hemi ? this.hemi.color : env.uSkyColor.value, hg = this.hemi ? this.hemi.groundColor : env.uGroundColor.value; U.uSkyI.value.set(hs.r, hs.g, hs.b).multiplyScalar(hI); U.uGndI.value.set(hg.r, hg.g, hg.b).multiplyScalar(hI);
     for (let i = 0; i < NL; i++) { const l = this.lights[i], on = l.intensity > .02; U.uPL.value[i].set(l.position.x, l.position.y, l.position.z, on ? l.distance : 0); U.uPLc.value[i].set(l.color.r, l.color.g, l.color.b).multiplyScalar(l.intensity * .3); }
-    U.uPx.value = 2 * Math.tan(cam.fov * Math.PI / 360) / (typeof innerHeight === 'number' ? innerHeight : 720);
+    U.uPx.value = 2 * ctx.dist * HALF_K / CAM_D / (typeof innerHeight === 'number' ? innerHeight : 720);
     cam.getWorldDirection(this.D); const D = this.D, c = cam.position, dist = c.distanceTo(this.focus), nr = Math.max(1, dist - this.rad), fr = dist + this.rad, w = env.uWind.value, k = (.12 + w.z) * 2.2;
     this.puffs.collect(this.now, this.focus.x, this.focus.z, this.rad, true, c.x, c.y, c.z, D.x, D.y, D.z, nr, fr, w.x * k, w.y * k); this.glows.collect(this.now, this.focus.x, this.focus.z, this.rad, false, c.x, c.y, c.z, D.x, D.y, D.z, nr, fr, w.x * k, w.y * k);
     this.fg.instanceCount = this.fn; if (this.fn) for (let i = 0; i < 3; i++) { const a = i === 0 ? this.fa : i === 1 ? this.fb : this.fc; a.clearUpdateRanges(); a.addUpdateRange(0, this.fn * 4); a.needsUpdate = true; }

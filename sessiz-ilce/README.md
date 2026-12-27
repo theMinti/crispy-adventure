@@ -16,6 +16,15 @@ npm run dev
 
 Dağıtım için iki seçenek var: `npm run build` çıktıyı `dist/` klasörüne, `npm run build:single` ise tek bir HTML dosyası olarak `dist-single/` klasörüne yazar. İkisi de herhangi bir statik sunucuda çalışır.
 
+## Görünüm
+
+İzometrik hayatta kalma klasiklerini, en çok da Project Zomboid'i andıran bir bakış hedeflendi; ondan alınmış hiçbir görsel, model ya da simge yok.
+
+- **Kamera** 2:1 dimetrik, perspektifsiz (30° eğim, 45° dönüş). Sahne oyun pikseline göre çizilir, kamera piksel ızgarasına oturur; böylece yürürken doku titremez. Kod: `src/game/view.ts`.
+- **Piksel dokusu** Ayarlar'da: Kapalı, İnce, Kalın.
+- **Kesit.** Oyuncunun önünde kalan duvar, çatı ve ağaçlar yuvarlak bir pencereden saydamlaşır. Görüş alanının dışı grileşir. Kod: `src/render/shared/worldfx.ts`.
+- **Arayüz.** Siyah yarı saydam pencereler, solda el gözleri ve pencere simgeleri, sağda saat ile durum kareleri. Renkler `src/ui/theme.css` içinde.
+
 ## Neler var
 
 - **Modüler silah tezgâhı.** 11 ateşli silah platformu ve 4 yakın dövüş sapı, 193 parça. Namlu, mekanizma, tetik, dipçik, kundak, şarjör, dürbün, namlu ucu ve alt ray ayrı ayrı sökülüp takılır. Parçalar çap, ray ve bağlantı tipine göre uyar ya da uymaz; adaptörler uyumsuz parçaları birleştirir. Parça değişince silahın dağılımı, tepmesi, gürültüsü, ağırlığı ve arıza oranı değişir.

@@ -130,4 +130,4 @@ export interface GameApi {
   newGame(g: NewGame): void; save(): void; load(): boolean; hasSave(): boolean; quit(): void; setPaused(p: boolean): void; setSettings(s: Partial<Settings>): void;
   /** inşa hayaleti: null kapatır */ setBuildGhost(id: string | null): void; stat(k: string): number;
 }
-export interface Settings { quality: 'low' | 'medium' | 'high' | 'ultra'; lang: 0 | 1; master: number; sfx: number; ambience: number; music: number; shake: number; gore: number; fps: boolean; uiScale: number; edgePan: boolean; grain: number; lefty?: boolean /*telefonda kumandalar ayna*/ }
+export interface Settings { quality: 'low' | 'medium' | 'high' | 'ultra'; lang: 0 | 1; master: number; sfx: number; ambience: number; music: number; shake: number; gore: number; fps: boolean; uiScale: number; edgePan: boolean; grain: number; pixel?: 0 | 1 | 2 /*piksel dokusu: kapalı, ince, kalın*/; lefty?: boolean /*telefonda kumandalar ayna*/ }

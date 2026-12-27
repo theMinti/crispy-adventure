@@ -69,7 +69,7 @@ void main(){
   float fade = smoothstep(0., max(g.y, .001), t) * (1. - smoothstep(loop ? .82 : .45, 1., u));
   float frame = loop ? 2.6 + 1.7 * sin(t * .42 + seed * 6.28) + 2.2 * smoothstep(.8, 1., u) : ${ATLAS_ROWS - 1}. * pow(u, .72);
   vA = vec4(col.rgb, col.a * fade * mix(leak * .5, 1., vis)); vB = vec4(d.z * exp(-t / max(d.w, .01)) * mix(leak * .4, 1., vis), s, u, seed); vF = vec4(var, frame, 0., loop ? smoothstep(.75, 1., u) * .7 : u * u * .55);
-  vHaze.y = floor(g.z) * .1; vHaze.z = min(st, 2.5); vHaze.x = clamp((1. - exp(-uHaze.x * max(0., distance(p, cameraPosition) - 20.))) * exp(-max(p.y, 0.) * uHaze.y), 0., .85);
+  vHaze.y = floor(g.z) * .1; vHaze.z = min(st, 2.5); vHaze.x = clamp((1. - exp(-uHaze.x * 16.)) * exp(-max(p.y, 0.) * uHaze.y), 0., .85);
   if (vA.a < .003 && vB.x < .02) { kill(); return; }
   gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.);
   vec4 o = projectionMatrix * viewMatrix * vec4(wp + normalize(cameraPosition - p) * (s * .6 + .1), 1.); gl_Position.z = o.z / o.w * gl_Position.w; // hacmin ön yüzüne kaydır
